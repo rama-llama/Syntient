@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NeuroBridge: learn computational neuroscience by building neurons</title>
+  <meta name="description" content="Free, in-browser lessons that teach Python, math and machine learning through working models of neurons. Start with the leaky integrate-and-fire neuron.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..700&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-head">
+    <a class="brand" href="./" aria-label="NeuroBridge home">
+      <svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 15 H9 C11 15 11 12 13 12 L15 12 L16.5 2 L18 18 L19.5 15 H33" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      NeuroBridge
+    </a>
+    <span class="mode-pill">Learn mode</span>
+    <nav aria-label="Main">
+      <a href="./" aria-current="page">Home</a>
+      <a href="learn/lif/">Lesson 1</a>
+      <a href="https://github.com/rama-llama/neurobridge">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <h1>Learn the brain by building it in code.</h1>
+      <p class="lede">NeuroBridge teaches Python, math and machine learning through working models of neurons. Every lesson runs in your browser. There's nothing to install, and you don't need to know NumPy first.</p>
+
+      <figure class="scope" aria-labelledby="scope-cap">
+        <div class="scope-controls">
+          <div class="ctrl">
+            <label for="hero-I">Input current into the neuron</label>
+            <output id="hero-I-out" for="hero-I">1.8 nA</output>
+            <input id="hero-I" type="range" min="0" max="4" step="0.05" value="1.8">
+          </div>
+          <div class="scope-readout" aria-live="polite">
+            <div><b id="hero-rate">0</b><span>spikes per second</span></div>
+            <div><b id="hero-theory">0</b><span>theory predicts</span></div>
+          </div>
+        </div>
+        <div id="hero-plot"></div>
+        <figcaption id="scope-cap" class="scope-caption">A leaky integrate-and-fire neuron, running live in your browser at one tenth of real speed. Below 1.5 nA the voltage levels off under threshold and the neuron stays silent. Above it, the neuron fires.</figcaption>
+      </figure>
+      <p style="margin-top:1.5rem"><a class="btn primary" href="learn/lif/" style="text-decoration:none">Start lesson 1: the integrate-and-fire neuron</a></p>
+    </section>
+
+    <section class="section" aria-labelledby="path-h">
+      <h2 id="path-h">The path</h2>
+      <p class="muted">Each lesson teaches the Python and math it needs at the moment you need it, then ends by handing you the same model in a real research tool.</p>
+      <ol class="track-list">
+        <li class="open">
+          <span class="n">1</span>
+          <div>
+            <h3><a href="learn/lif/">The leaky integrate-and-fire neuron</a></h3>
+            <p>Differential equations, the Euler method, f–I curves, noise, and your first simulator in NumPy. Ends with the model in Brian2.</p>
+          </div>
+          <span class="state" id="lif-state">Open</span>
+        </li>
+        <li class="later">
+          <span class="n">2</span>
+          <div><h3>Hodgkin–Huxley: where spikes come from</h3><p>Ion channels, gating variables, and solving four coupled equations.</p></div>
+          <span class="state">Coming next</span>
+        </li>
+        <li class="later">
+          <span class="n">3</span>
+          <div><h3>Synapses and small networks</h3><p>Connecting neurons, excitation and inhibition, and what makes a network oscillate.</p></div>
+          <span class="state">Planned</span>
+        </li>
+        <li class="later">
+          <span class="n">4</span>
+          <div><h3>Real spike data with Python</h3><p>Loading recordings, spike trains and tuning curves with NumPy and pandas.</p></div>
+          <span class="state">Planned</span>
+        </li>
+        <li class="later">
+          <span class="n">5</span>
+          <div><h3>Machine learning on neural data</h3><p>Decoding behavior from neurons with scikit-learn, then a first neural network.</p></div>
+          <span class="state">Planned</span>
+        </li>
+        <li class="later">
+          <span class="n">6</span>
+          <div><h3>Into the research toolbox</h3><p>NEURON, Brian2 and Allen Brain Observatory data, used the way labs use them.</p></div>
+          <span class="state">Planned</span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section" aria-labelledby="modes-h">
+      <h2 id="modes-h">One tool, two ways in</h2>
+      <div class="two-modes">
+        <div class="now">
+          <h3>Learn mode</h3>
+          <p>Guided lessons with live simulations, challenges that check your work, and Python you write and run in the page. When something goes wrong, the lesson explains why it matters.</p>
+        </div>
+        <div>
+          <h3>Research mode <span class="muted" style="font: 400 1rem var(--body)">(in planning)</span></h3>
+          <p>The same models and checks, for your own data and experiments: reproducible runs, a record of every setting, and code you can take into your lab's tools.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <p>NeuroBridge is open source. Read the code or report a problem on <a href="https://github.com/rama-llama/neurobridge">GitHub</a>. Your progress is saved in this browser only.</p>
+  </footer>
+
+  <script type="module" src="assets/js/hero.js"></script>
+</body>
+</html>
