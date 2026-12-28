@@ -1,6 +1,6 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
 // All of them read the shared state S and call act.* to change it.
-import { css, rgb, netCss, theme } from './color.js';
+import { css, rgb, netCss, theme } from './color.js?v=2';
 import { niceTicks } from '../plot.js';
 
 let S, act;
@@ -139,8 +139,12 @@ export const scalp = {
     if (S.scalp === 'fmri' && c && S.region >= 0) { const n = c.r.shape[2]; for (let i = 0; i < nc; i++) out[i] = c.r[(S.band * nc + i) * n + S.region]; return { out, kind: 'div', max: .8 }; }
     const o = S.band * nc * nt;
     if (S.scalp === 'now') {
-      const t = nowIndex(nt, e.step);
-      for (let i = 0; i < nc; i++) { let m = 0, s = 0; for (let k = 0; k < nt; k++) m += Math.log(e.power[o + i * nt + k] + 1e-9); m /= nt; for (let k = 0; k < nt; k++) s += (Math.log(e.power[o + i * nt + k] + 1e-9) - m) ** 2; out[i] = (Math.log(e.power[o + i * nt + t] + 1e-9) - m) / (Math.sqrt(s / nt) || 1); }
+      const t = nowIndex(nt, e.step), key = `${S.version},${S.band}`;
+      if (this.key !== key) {   // each electrode's usual level and spread, worked out once
+        this.key = key; this.log = new Float32Array(nc * nt); this.base = [];
+        for (let i = 0; i < nc; i++) { let m = 0, s = 0; for (let k = 0; k < nt; k++) m += this.log[i * nt + k] = Math.log(e.power[o + i * nt + k] + 1e-9); m /= nt; for (let k = 0; k < nt; k++) s += (this.log[i * nt + k] - m) ** 2; this.base.push([m, Math.sqrt(s / nt) || 1]); }
+      }
+      for (let i = 0; i < nc; i++) out[i] = (this.log[i * nt + t] - this.base[i][0]) / this.base[i][1];
       return { out, kind: 'div', max: 2.5 };
     }
     for (let i = 0; i < nc; i++) { let m = 0; for (let k = 0; k < nt; k++) m += e.power[o + i * nt + k]; out[i] = Math.sqrt(m / nt); }

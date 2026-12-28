@@ -1,7 +1,7 @@
-import { startEngine } from './engine.js';
-import { Brain3D } from './brain3d.js';
-import * as P from './panels.js';
-import { rgb, netRgb, netCss, ramp, setTheme, theme } from './color.js';
+import { startEngine } from './engine.js?v=2';
+import { Brain3D } from './brain3d.js?v=2';
+import * as P from './panels.js?v=2';
+import { rgb, netRgb, netCss, ramp, setTheme, theme } from './color.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -170,7 +170,7 @@ function linksPanel(body) {
 }
 
 function buildViews() {
-  const grid = $('views'); grid.replaceChildren(); live.length = 0; brain = null;
+  const grid = $('views'); grid.replaceChildren(); live.length = 0; brain = null; watch.disconnect(); seen.clear(); stale.clear();
   const list = $('views-list'); list.replaceChildren();
   const shown = VIEWS.filter((q) => q.need(S.info)), open = shown.filter((q) => !S.hidden.has(q.id));
   for (const q of shown) { const i = el('input', { type: 'checkbox', checked: !S.hidden.has(q.id) }); i.onchange = () => { S.hidden[i.checked ? 'delete' : 'add'](q.id); S.big = null; buildViews(); refresh(); }; list.append(el('label', { className: 'tick' }, i, ' ' + q.title)); }
@@ -199,7 +199,7 @@ function buildViews() {
     if (v.png) tools.append(el('button', { type: 'button', title: 'Save picture', ariaLabel: `Save ${q.title} as a picture`, innerHTML: '<svg viewBox="0 0 16 16"><path d="M8 2v8M4.5 7 8 10.5 11.500 7M3 13.500h10"/></svg>', onclick: () => savePng(q, v.png()) }));
     const big = el('button', { type: 'button', title: 'Enlarge', ariaLabel: `Enlarge ${q.title}`, innerHTML: '<svg viewBox="0 0 16 16"><path d="M9.500 2.500h4v4M6.500 13.500h-4v-4M13.500 2.500 9 7M2.500 13.500 7 9"/></svg>' });
     big.onclick = () => { S.big = S.big === q.id ? null : q.id; showBig(); }; tools.append(big); head.append(tools);
-    grid.append(sec); live.push({ q, v, sec });
+    grid.append(sec); live.push({ q, v, sec }); watch.observe(sec);
   }
   if (!open.length) grid.append(el('p', { className: 'none', textContent: 'Every view is hidden. Turn some on under Views.' }));
   showBig();
@@ -207,11 +207,14 @@ function buildViews() {
 function showBig() { document.body.classList.toggle('one', !!S.big); live.forEach(({ q, sec }) => sec.classList.toggle('big', q.id === S.big)); }
 
 // ----------------------------------------------------------------- updating
+// Views scrolled out of sight are skipped while time runs, then caught up
+const seen = new Set(), stale = new Set();
+const watch = new IntersectionObserver((list) => list.forEach((e) => { if (!e.isIntersecting) return seen.delete(e.target); seen.add(e.target); if (stale.delete(e.target)) live.find((q) => q.sec === e.target)?.v.time?.(); }));
 let queued = false;
 function refresh() { if (queued || !S.res) return; queued = true; requestAnimationFrame(() => { queued = false; live.forEach(({ v }) => v.full()); sidebar(); }); }
 function tick() {
   $('time').value = S.t; $('time-out').textContent = `${clock(S.t)} / ${clock(S.duration)}`; $('time').setAttribute('aria-valuetext', clock(S.t));
-  live.forEach(({ v }) => v.time?.()); wantEeg(); if (S.conn === 'now') wantWindow();
+  live.forEach(({ v, sec }) => { if (seen.has(sec)) v.time?.(); else stale.add(sec); }); wantEeg(); if (S.conn === 'now') wantWindow();
 }
 function latest(fn) { let busy = false, again = false; const go = async () => { if (busy) { again = true; return; } busy = true; try { await fn(); } catch (e) { console.warn(e); } busy = false; if (again) { again = false; go(); } }; return go; }
 const wantEeg = latest(async () => {
