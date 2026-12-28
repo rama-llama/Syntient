@@ -266,3 +266,8 @@ textarea.code { width: 100%; min-height: 28rem; resize: vertical; white-space: p
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* home: picture of the workbench */
+.shot { display: block; margin: 1.6rem 0 .5rem; border: 1px solid var(--rule-strong); border-radius: var(--radius-panel); overflow: hidden; }
+.shot img { width: 100%; height: auto; }
+.hero .btn-row { margin: 1.4rem 0 0; }

@@ -328,6 +328,7 @@ for (const t of [$('drop'), document.body]) { t.addEventListener('dragover', (e)
 document.addEventListener('click', (e) => document.querySelectorAll('details.menu[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (S.big) { S.big = null; showBig(); } document.querySelectorAll('details.menu[open]').forEach((d) => { d.open = false; }); });
 
+if (innerWidth <= 860) $('set-fmri').open = false;
 (async () => {
   try {
     const { engine: en, native } = await startEngine((m) => { $('cover-text').textContent = m; }); engine = en;

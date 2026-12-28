@@ -1,12 +1,74 @@
 # NeuroBridge
 
-Learn computational neuroscience by building neurons in code. NeuroBridge teaches Python, math and machine learning through working models of neurons, all running in the browser with nothing to install.
+One place to explore brain data, and to learn how it works. Everything runs on your own computer.
 
 **Live site:** https://rama-llama.github.io/neurobridge/
 
-This is **Learn mode**, the first half of NeuroBridge. **Research mode** (reproducible workflows on your own data, with the same models and checks) is in planning.
+- **Workbench** (`workbench/`): fMRI and EEG together, with linked 3D and 2D views.
+- **Learn** (`learn/`): lessons that teach Python, math and machine learning through working models of neurons.
 
-## What's here
+## Workbench
+
+| View | Shows |
+|---|---|
+| Brain | 3D surface or network, colored by connection, signal, EEG link, network or hub score |
+| Connections | Region-by-region correlation for the whole scan or a 60-second window |
+| Strongest links | Closest and most opposed regions, with 95% intervals |
+| Region signal | fMRI signal, and what the EEG rhythm predicts for it |
+| Spectrogram, spectrum, scalp map, recording | The EEG in frequency, space and time |
+| Network ring, every region over time, scan slices | The whole network, the whole scan, the original images |
+
+**Files it opens:** `.nii`, `.nii.gz` (cleaned 4D scan, region atlas), `.tsv` atlas labels, `.json` sidecar, `.edf`, `.bdf`, and `.csv` or `.tsv` tables.
+
+**Checks while opening:** scan timing in the header against the JSON file, atlas and scan in different spaces, regions lost or without names, left-right orientation, flat channels.
+
+**Methods**
+
+- fMRI: linear detrend, cosine-basis band-pass, optional whole-brain average removal, Pearson or Ledoit-Wolf partial correlation.
+- Intervals: Fisher z, counting only the frequencies the filter kept. Approximate.
+- Networks: strongest positive links, then degree, clustering, betweenness and Louvain communities.
+- EEG: average reference, zero-phase FIR filter, Welch spectra, 2-second Hann windows for power over time.
+- EEG and fMRI: log band power, convolved with the standard blood response, correlated with each region. p values are adjusted for false discovery rate across every rhythm, electrode and region.
+
+**Limits**
+
+- The scan should already be cleaned and aligned (for example with fMRIPrep). EEG recorded inside a scanner needs its scanner artifacts removed first.
+- The nearest electrode isn't the source of a region's activity. There is no source localization yet.
+- The brain surface is a drawing. Region positions are real, the folds aren't.
+- The sample is simulated. This is a research tool and isn't for diagnosis.
+
+### Run it on your computer
+
+Needs Python 3 and NumPy. Same page, but faster and able to open larger files:
+
+```bash
+cd python
+python3 -m neurobridge
+```
+
+It listens on your computer only. The engine also works on its own:
+
+```python
+from neurobridge import Session
+s = Session()
+s.open([("bold.nii.gz", open("bold.nii.gz", "rb").read())])
+result = s.analyze(lo=0.01, hi=0.1)
+```
+
+### How it's built
+
+```
+python/neurobridge/    analysis engine (NumPy only)
+python/tests/          checks against SciPy, scikit-learn, NetworkX and known answers
+assets/js/wb/          views: brain3d.js (WebGL2), panels.js (canvas), app.js, engine.js
+workbench/             the page
+```
+
+The website runs the same Python files in a background worker through [Pyodide](https://pyodide.org).
+
+## Learn
+
+### What's here
 
 | Page | What it does |
 |---|---|
@@ -40,7 +102,11 @@ python3 -m http.server 8000
 
 ## Tests
 
-The simulator core (`assets/js/lif.js`) is checked against an independent NumPy implementation and against closed-form results.
+```bash
+python3 python/tests/test_engine.py    # needs numpy, scipy, scikit-learn, networkx
+```
+
+The lesson simulator (`assets/js/lif.js`) is checked against an independent NumPy implementation and against closed-form results.
 
 ```bash
 python3 reference/lif_reference.py   # regenerates reference/expected.json
@@ -81,4 +147,4 @@ Things to verify by hand before showing this to other students:
 - Lesson 2: Hodgkin–Huxley
 - Accounts, saved progress across devices, leaderboards
 - Python foundations track for students who've never coded
-- Research mode (after reviewing existing tools such as brainlife.io, EBRAINS, Galaxy and Neuromatch Academy)
+- Workbench: neuron recordings (NWB), simulations next to real data, machine learning on any view's data

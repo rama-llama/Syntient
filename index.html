@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NeuroBridge: learn computational neuroscience by building neurons</title>
-  <meta name="description" content="Free, in-browser lessons that teach Python, math and machine learning through working models of neurons. Start with the leaky integrate-and-fire neuron.">
+  <title>NeuroBridge: a neuroscience workbench, and lessons to learn it</title>
+  <meta name="description" content="Explore fMRI and EEG together in one linked workbench, and learn computational neuroscience by building neurons in code. Runs in your browser.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,9 +18,9 @@
       <svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 15 H9 C11 15 11 12 13 12 L15 12 L16.5 2 L18 18 L19.5 15 H33" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       NeuroBridge
     </a>
-    <span class="mode-pill">Learn mode</span>
     <nav aria-label="Main">
       <a href="./" aria-current="page">Home</a>
+      <a href="workbench/">Workbench</a>
       <a href="learn/lif/">Lesson 1</a>
       <a href="https://github.com/rama-llama/neurobridge">GitHub</a>
     </nav>
@@ -28,8 +28,16 @@
 
   <main id="main">
     <section class="hero">
-      <h1>Learn the brain by building it in code.</h1>
-      <p class="lede">NeuroBridge teaches Python, math and machine learning through working models of neurons. Every lesson runs in your browser. There's nothing to install, and you don't need to know NumPy first.</p>
+      <h1>One workbench for brain data.</h1>
+      <p class="lede">Open fMRI and EEG side by side. Click a region, and its connections, its signal and the nearest EEG electrode all follow. The analysis is Python, running on your own computer.</p>
+      <p class="btn-row"><a class="btn primary" href="workbench/" style="text-decoration:none">Open the workbench</a> <a class="btn" href="learn/lif/" style="text-decoration:none">Start lesson 1</a></p>
+      <a class="shot" href="workbench/"><picture><source srcset="assets/workbench-dark.webp" media="(prefers-color-scheme: dark)"><img src="assets/workbench-light.webp" width="1512" height="900" alt="The NeuroBridge workbench showing simulated data: a 3D brain with electrodes, a connection matrix, the strongest links, a region's signal and an EEG spectrogram."></picture></a>
+      <p class="scope-caption">The workbench with its simulated sample.</p>
+    </section>
+
+    <section class="section" aria-labelledby="learn-h">
+      <h2 id="learn-h">Learn the brain by building it in code</h2>
+      <p class="muted">NeuroBridge also teaches Python, math and machine learning through working models of neurons. You don't need to know NumPy first.</p>
 
       <figure class="scope" aria-labelledby="scope-cap">
         <div class="scope-controls">
@@ -93,19 +101,19 @@
       <h2 id="modes-h">One tool, two ways in</h2>
       <div class="two-modes">
         <div class="now">
-          <h3>Learn mode</h3>
+          <h3>Learn</h3>
           <p>Guided lessons with live simulations, challenges that check your work, and Python you write and run in the page. When something goes wrong, the lesson explains why it matters.</p>
         </div>
         <div>
-          <h3>Research mode <span class="muted" style="font: 400 1rem var(--body)">(in planning)</span></h3>
-          <p>The same models and checks, for your own data and experiments: reproducible runs, a record of every setting, and code you can take into your lab's tools.</p>
+          <h3>Workbench</h3>
+          <p>Your own fMRI scans and EEG recordings, with linked views, settings you control, and a Python script that repeats what you did. Neuron recordings and simulations are planned next.</p>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="site-foot">
-    <p>NeuroBridge is open source. Read the code or report a problem on <a href="https://github.com/rama-llama/neurobridge">GitHub</a>. Your progress is saved in this browser only.</p>
+    <p>Read the code or report a problem on <a href="https://github.com/rama-llama/neurobridge">GitHub</a>. Your progress is saved in this browser only.</p>
   </footer>
 
   <script type="module" src="assets/js/hero.js"></script>
