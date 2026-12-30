@@ -1,0 +1,87 @@
+/* Every color, font and corner on the site, in one place. Nothing else sets a color:
+   the other styles, the canvas and WebGL drawings, and saved pictures all read these.
+   theme.js puts data-theme="dark" or "light" on <html>. */
+
+:root {
+  color-scheme: dark;
+  /* surfaces */
+  --bg: #25282d;            /* the page and the canvas */
+  --dots: #3c4149;          /* the dot grid */
+  --surface: #32363d;       /* a module */
+  --bar: #3e434b;           /* a module's title bar, and anything pointed at */
+  --plot: #1b1d21;          /* behind every chart */
+  --rule: #545b66;          /* edges and lines */
+  --field-edge: #8a92a0;    /* around boxes people type or choose in, so they're easy to find */
+  /* words */
+  --ink: #f0eee8;
+  --text-2: #b3b9c3;
+  --fail: #ff9a94;
+  /* data. Each kind keeps its color everywhere */
+  --neu: #ff8f66;           /* neurons */
+  --mate: #cf6192;          /* the second neuron */
+  --trial: #f0cb5b;         /* trials, responses, input */
+  --trial-line: #f0cb5b;    /* the same, for lines and dots in charts */
+  --fmri: #497ef7;
+  --eeg: #b9a4ff;
+  --model: #e4e7ec;
+  /* the main button */
+  --main: #f0cb5b;
+  --on-main: #1b1d21;
+  /* charts */
+  --plot-grid: #2d3138;
+  --plot-axis: #7d8592;     /* axis lines, and anything in the background */
+  --spike-quiet: #a8644c;   /* spikes of neurons that aren't chosen */
+  --too-fast: #5a2b2b;      /* gaps too short for one neuron */
+  --scale-both: #c3d3ff #497ef7 #2b4384 #3a3f47 #84472f #ff8f66 #ffd3c2;   /* below, middle, above */
+  --scale-one: #1f2128 #453c6b #8a78cc #b9a4ff #ece6ff;                    /* low to high */
+  --groups: #5b8dff #ff8f66 #2fb39a #f0cb5b #e06a9c #8fbf5a #b9a4ff #ef6a63;  /* networks, always with their names */
+  --group-none: #6f7784;
+  --condition: 0.76 0.14;   /* lightness and strength of the color wheel for trial types */
+  --brain: #59606c;         /* parts of the 3D brain with no data */
+  --brain-mark: #ffffff;
+  --on-scan: #d9dce0;       /* lines and letters over a scan, which is always black to white */
+  --shadow: 0 10px 22px rgb(0 0 0 / .28);
+  --cable-shadow: rgb(0 0 0 / .3);
+  --veil: rgb(0 0 0 / .5);  /* behind a dialog */
+
+  /* the same in every theme */
+  --sans: "IBM Plex Sans Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --plot-font: 13px "IBM Plex Sans Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  --corner: 3px;
+  --dot-grid: radial-gradient(circle, var(--dots) 1.2px, transparent 1.6px) 0 0 / 20px 20px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #c9cdd2;
+  --dots: #aeb3ba;
+  --surface: #e6e8eb;
+  --bar: #d8dbdf;
+  --plot: #f6f7f8;
+  --rule: #90969f;
+  --field-edge: #6b727c;
+  --ink: #1c1f24;
+  --text-2: #50565f;
+  --fail: #a11a2c;
+  --neu: #b23c10;
+  --mate: #916288;
+  --trial: #7a5a00;
+  --trial-line: #a88653;    /* lighter than --trial: beside orange, #7a5a00 looks the same to red-green colorblind people */
+  --fmri: #0f1186;
+  --eeg: #5b3fc0;
+  --model: #3a4049;
+  --main: #7a5a00;
+  --on-main: #ffffff;
+  --plot-grid: #e0e3e7;
+  --plot-axis: #7b828c;
+  --spike-quiet: #c4775b;
+  --too-fast: #efd3cf;
+  --scale-both: #0f1186 #4a63d2 #aebcf0 #e6e8eb #f0b9a2 #cc5a2c #7a2408;
+  --scale-one: #f1eff9 #c5b9ea #8069d0 #5b3fc0 #2c1780;
+  --groups: #2b57d9 #cf5a24 #0b7d68 #a67c00 #b8447c #4f7f1f #6a4ce2 #b8322f;
+  --group-none: #9aa1ab;
+  --condition: 0.56 0.14;
+  --brain: #c3c8cf;
+  --brain-mark: #0d1429;
+}

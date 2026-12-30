@@ -1,9 +1,9 @@
 // How sure are we? One plain answer for every view. The statistics come from python/neurobridge/sure.py;
 // this file turns them into words.
 //   level: yes (the data settle it), no (they don't), none (looked, found nothing), raw (as recorded), rough (no number possible)
-import { ci, num, pval, samples, scalp } from './panels.js?v=6';
-import * as U from './neurons.js?v=6';
-import * as W from './model-views.js?v=6';
+import { ci, num, pval, samples, scalp } from './panels.js?v=7';
+import * as U from './neurons.js?v=7';
+import * as W from './model-views.js?v=7';
 
 export const LEVEL = { yes: ['✓', 'Clear'], no: ['~', 'Not clear'], none: ['○', 'Nothing found'], raw: ['●', 'As recorded'], rough: ['?', 'Rough guide'], wait: ['…', 'Working it out'] };
 let S;
@@ -113,14 +113,14 @@ const VERDICT = {
     return answer(q.steady >= 0.8 && (!q.q || k >= 0.95 * all) ? 'yes' : 'no', q.q ? `${k.toLocaleString()} of ${plural(all, 'link')} are clearer than chance. In another scan like this one, ${again}.` : `In another scan like this one, ${again}.`, `${why} ${q.q ? 'Links no clearer than chance are dashed.' : 'Links with less than an even chance of coming back are dashed.'}`);
   }),
   carpet() { const f = S.res.fmri, [n, nt] = f.ts.shape; let v = 0; for (let t = 0; t < nt; t++) { let m = 0; for (let i = 0; i < n; i++) m += f.ts[i * nt + t]; v += (m / n) ** 2 / nt; } return answer('rough', `${pct(v)} of the signal is shared by the whole brain. By luck it would be about ${pct(1 / n)}.`, 'A shared signal can be movement, breathing or real activity, and this view can’t tell which. Check the head movement numbers from whatever program cleaned the scan.'); },
-  slices() { const b = VERDICT.brain(); return b === WAIT ? b : answer(b.level, `Colours: ${b.say}`, `The grey picture is the scan as recorded. ${b.why} The outlines are only as good as the match between the atlas and this person’s brain, which isn’t checked beyond a rough overlap.`); },
+  slices() { const b = VERDICT.brain(); return b === WAIT ? b : answer(b.level, `Colors: ${b.say}`, `The grey picture is the scan as recorded. ${b.why} The outlines are only as good as the match between the atlas and this person’s brain, which isn’t checked beyond a rough overlap.`); },
 
   spectro() {
     const q = got('eeg'); if (!q) return WAIT; const why = 'One square rests on a single 2-second look, so it can easily be several times too high or too low. Trust patches of many squares, not single ones.'; if (!q.change) return answer('rough', 'The recording is too short to check.', why);
     const at = S.band * S.info.eeg.names.length + S.elec, p = q.change.p[at], x = q.change.size[at], yes = p < 0.05; return answer(yes ? 'yes' : 'none', yes ? `${rhythmName()} at ${lead()} really comes and goes: ${num(x, 1)} times the wobble a steady signal shows (p ${pval(p)}).` : `${rhythmName()} at ${lead()} changes no more than a steady signal would.`, `${why} Even a perfectly steady signal looks patchy here, and this check allows for that. ${yes ? 'Blinks and muscles can cause changes too.' : WARN}`);
   },
   scalp() {
-    if (S.scalp === 'fmri' && S.res.coupling && S.region >= 0) return coupled(); if (S.scalp === 'now') return answer('rough', 'Each colour rests on a single 2-second look, so it can be far off.', 'Switch to “Average” to see where the rhythm is strongest over the whole recording, with a proper check. Colours between electrodes are filled in, not measured.');
+    if (S.scalp === 'fmri' && S.res.coupling && S.region >= 0) return coupled(); if (S.scalp === 'now') return answer('rough', 'Each color rests on a single 2-second look, so it can be far off.', 'Switch to “Average” to see where the rhythm is strongest over the whole recording, with a proper check. Colours between electrodes are filled in, not measured.');
     const q = got('eeg'); if (!q) return WAIT; const s = q.strongest; if (!s) return answer('rough', 'The recording is too short to check.', ''); const nc = S.info.eeg.names.length, o = S.band * nc, V = scalp.values().out, t = s.top[S.band]; let k = -1; for (let i = 0; i < nc; i++) k += s.tied[o + i];
     return answer(k ? 'no' : 'yes', k ? `Strongest at ${S.info.eeg.names[t]}, but ${plural(k, 'other electrode')} can’t be told apart from it.` : `Clearly strongest at ${S.info.eeg.names[t]}.`, `The electrodes were compared across 20 stretches of the recording, adjusting for the number of electrodes. ${lead()}: ${num(V[S.elec], 1)} µV, 95% interval ${num(s.lo[o + S.elec], 1)} to ${num(s.hi[o + S.elec], 1)}. The strongest electrode still isn’t proof of where in the brain the rhythm starts.`);
   },

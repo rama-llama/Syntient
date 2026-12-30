@@ -8,59 +8,56 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..700&family=JetBrains+Mono:wght@400;600&display=swap">
-  <link rel="stylesheet" href="assets/css/site.css?v=2">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:ital,wght@0,400;0,600;1,400&display=swap">
+  <link rel="stylesheet" href="assets/css/theme.css?v=7">
+  <link rel="stylesheet" href="assets/css/site.css?v=7">
+  <script src="assets/js/theme.js?v=7"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-head">
-    <a class="brand" href="./" aria-label="NeuroBridge home">
-      <svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 15 H9 C11 15 11 12 13 12 L15 12 L16.5 2 L18 18 L19.5 15 H33" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      NeuroBridge
-    </a>
-    <nav aria-label="Main">
-      <a href="./" aria-current="page">Home</a>
-      <a href="workbench/">Workbench</a>
-      <a href="learn/lif/">Lesson 1</a>
-      <a href="https://github.com/rama-llama/neurobridge">GitHub</a>
-    </nav>
+    <a class="brand" href="./" aria-label="NeuroBridge home">NeuroBridge</a>
+    <nav class="switch" aria-label="Main"><a href="workbench/">Workbench</a><a href="learn/lif/">Learn</a></nav>
+    <span class="where"></span>
+    <details class="menu theme-menu"><summary class="btn">Theme</summary></details>
   </header>
 
   <main id="main">
     <section class="hero">
       <h1>One workbench for brain data.</h1>
       <p class="lede">Start with a blank canvas and add only the views you want: spikes from single neurons, 3D brains, EEG maps. Everything stays linked, and your data stays on your own computer.</p>
-      <p class="btn-row"><a class="btn primary" href="workbench/" style="text-decoration:none">Open the workbench</a> <a class="btn" href="learn/lif/" style="text-decoration:none">Start lesson 1</a></p>
-      <a class="shot" href="workbench/"><picture><source srcset="assets/workbench-dark.webp?v=6" media="(prefers-color-scheme: dark)"><img src="assets/workbench-light.webp?v=6" width="1512" height="900" alt="The NeuroBridge workbench showing simulated data: spikes from 48 neurons, a list of them, one neuron's response to moving stripes, its tuning curve, and a map of possible connections."></picture></a>
-      <p class="scope-caption">The workbench with a simulated neuron recording. You choose which views to add.</p>
+      <p class="btn-row"><a class="btn primary" href="workbench/">Open the workbench</a> <a class="btn" href="learn/lif/">Start lesson 1</a></p>
+      <a class="shot" href="workbench/"><img class="for-dark" src="assets/workbench-dark.webp?v=7" width="1512" height="900" loading="lazy" alt="The NeuroBridge workbench showing simulated data: spikes from 48 neurons, a list of them, one neuron's response to moving stripes, its tuning curve, and a map of possible connections."><img class="for-light" src="assets/workbench-light.webp?v=7" width="1512" height="900" loading="lazy" alt="The NeuroBridge workbench showing simulated data: spikes from 48 neurons, a list of them, one neuron's response to moving stripes, its tuning curve, and a map of possible connections."></a>
+      <p class="caption">The workbench with a simulated neuron recording. You choose which views to add.</p>
     </section>
 
     <section class="section" aria-labelledby="learn-h">
       <h2 id="learn-h">Learn the brain by building it in code</h2>
       <p class="muted">NeuroBridge also teaches Python, math and machine learning through working models of neurons. You don't need to know NumPy first.</p>
 
-      <figure class="scope" aria-labelledby="scope-cap">
-        <div class="scope-controls">
+      <figure class="mod live" aria-labelledby="scope-cap">
+        <div class="mod-head"><h3>A neuron, running live</h3><span class="detail">one tenth of real speed</span></div>
+        <div id="hero-plot"></div>
+        <div class="mod-body live-foot">
           <div class="ctrl">
             <label for="hero-I">Input current into the neuron</label>
             <output id="hero-I-out" for="hero-I">1.8 nA</output>
             <input id="hero-I" type="range" min="0" max="4" step="0.05" value="1.8">
           </div>
-          <div class="scope-readout" aria-live="polite">
+          <div class="readouts">
             <div><b id="hero-rate">0</b><span>spikes per second</span></div>
             <div><b id="hero-theory">0</b><span>theory predicts</span></div>
           </div>
+          <figcaption id="scope-cap" class="caption">A leaky integrate-and-fire neuron, running live in your browser at one tenth of real speed. Below 1.5 nA the voltage levels off under threshold and the neuron stays silent. Above it, the neuron fires.</figcaption>
         </div>
-        <div id="hero-plot"></div>
-        <figcaption id="scope-cap" class="scope-caption">A leaky integrate-and-fire neuron, running live in your browser at one tenth of real speed. Below 1.5 nA the voltage levels off under threshold and the neuron stays silent. Above it, the neuron fires.</figcaption>
       </figure>
-      <p style="margin-top:1.5rem"><a class="btn primary" href="learn/lif/" style="text-decoration:none">Start lesson 1: the integrate-and-fire neuron</a></p>
+      <p class="btn-row"><a class="btn" href="learn/lif/">Start lesson 1: the integrate-and-fire neuron</a></p>
     </section>
 
     <section class="section" aria-labelledby="path-h">
       <h2 id="path-h">The path</h2>
       <p class="muted">Each lesson teaches the Python and math it needs at the moment you need it, then ends by handing you the same model in a real research tool.</p>
-      <ol class="track-list">
+      <ol class="track-list mod">
         <li class="open">
           <span class="n">1</span>
           <div>
@@ -100,13 +97,13 @@
     <section class="section" aria-labelledby="modes-h">
       <h2 id="modes-h">One tool, two ways in</h2>
       <div class="two-modes">
-        <div class="now">
-          <h3>Learn</h3>
-          <p>Guided lessons with live simulations, challenges that check your work, and Python you write and run in the page. When something goes wrong, the lesson explains why it matters.</p>
+        <div class="mod">
+          <div class="mod-head"><h3>Learn</h3></div>
+          <p class="mod-body">Guided lessons with live simulations, challenges that check your work, and Python you write and run in the page. When something goes wrong, the lesson explains why it matters.</p>
         </div>
-        <div>
-          <h3>Workbench</h3>
-          <p>Your own neuron recordings, fMRI scans and EEG, on a canvas you build yourself. Every view explains how to read it, and you can export a Python script that repeats what you did.</p>
+        <div class="mod">
+          <div class="mod-head"><h3>Workbench</h3></div>
+          <p class="mod-body">Your own neuron recordings, fMRI scans and EEG, on a canvas you build yourself. Every view explains how to read it, and you can export a Python script that repeats what you did.</p>
         </div>
       </div>
     </section>
@@ -116,6 +113,6 @@
     <p>Read the code or report a problem on <a href="https://github.com/rama-llama/neurobridge">GitHub</a>. Your progress is saved in this browser only.</p>
   </footer>
 
-  <script type="module" src="assets/js/hero.js"></script>
+  <script type="module" src="assets/js/hero.js?v=7"></script>
 </body>
 </html>

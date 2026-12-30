@@ -8,34 +8,77 @@
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..700&family=JetBrains+Mono:wght@400;600&display=swap">
-  <link rel="stylesheet" href="../../assets/css/site.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:ital,wght@0,400;0,600;1,400&display=swap">
+  <link rel="stylesheet" href="../../assets/css/theme.css?v=7">
+  <link rel="stylesheet" href="../../assets/css/site.css?v=7">
+  <script src="../../assets/js/theme.js?v=7"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-head">
-    <a class="brand" href="../../" aria-label="NeuroBridge home">
-      <svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 15 H9 C11 15 11 12 13 12 L15 12 L16.5 2 L18 18 L19.5 15 H33" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      NeuroBridge
-    </a>
-    <span class="mode-pill">Learn mode</span>
-    <nav aria-label="Main">
-      <a href="../../">Home</a>
-      <a href="../../workbench/">Workbench</a>
-      <a href="./" aria-current="page">Lesson 1</a>
-      <a href="https://github.com/rama-llama/neurobridge">GitHub</a>
-    </nav>
+    <a class="brand" href="../../" aria-label="NeuroBridge home">NeuroBridge</a>
+    <nav class="switch" aria-label="Main"><a href="../../workbench/">Workbench</a><a href="./" aria-current="page">Learn</a></nav>
+    <span class="where">Lesson 1, the integrate-and-fire neuron</span>
+    <details class="menu theme-menu"><summary class="btn">Theme</summary></details>
   </header>
 
   <main id="main" class="lesson">
     <div class="lesson-head">
-      <h1>The leaky integrate-and-fire neuron</h1>
-      <p class="lede">The simplest model of a spiking neuron that's still used in research. You'll learn the equation, run it, break it, and write your own simulator in Python.</p>
+      <h1>Build a neuron from three parts</h1>
+      <p class="lede">A neuron adds up what it receives, leaks a little, and fires when it has had enough. Follow the cable from left to right and see each part do its job.</p>
       <ul class="lesson-meta">
-        <li>Lesson 1 of the single-neuron track</li>
         <li>About 60–90 minutes</li>
         <li>You'll need: algebra, and the idea of a derivative</li>
       </ul>
+    </div>
+
+    <div class="parts">
+      <section class="mod part" aria-labelledby="part-1">
+        <div class="mod-head"><h2 id="part-1">Input current</h2></div>
+        <div id="p-input"></div>
+        <div class="mod-body">
+          <div class="ctrl"><label for="p-I"><b>How strong is it?</b></label><output id="p-I-out" for="p-I"></output><input id="p-I" type="range" min="0" max="4" step="0.01" value="1.8"></div>
+          <p style="margin-top:14px">This is the push. Think of water pouring into a bucket.</p>
+        </div>
+        <svg class="cable" viewBox="0 0 46 46" aria-hidden="true"><path class="shade" d="M1 2C23 13 23 13 45 2"/><path d="M1 2C23 13 23 13 45 2" stroke="var(--trial-line)"/></svg>
+      </section>
+      <section class="mod part" aria-labelledby="part-2">
+        <div class="mod-head"><h2 id="part-2">Leaky membrane</h2></div>
+        <div id="p-membrane"></div>
+        <div class="mod-body">
+          <p class="eq-line">τ · dV/dt = −(V − E) + R · I</p>
+          <p>The bucket has a hole. The higher the voltage climbs, the faster it leaks back toward rest.</p>
+        </div>
+        <svg class="cable" viewBox="0 0 46 46" aria-hidden="true"><path class="shade" d="M1 2C23 13 23 13 45 2"/><path d="M1 2C23 13 23 13 45 2" stroke="var(--neu)"/></svg>
+      </section>
+      <section class="mod part" aria-labelledby="part-3">
+        <div class="mod-head"><h2 id="part-3">Threshold</h2></div>
+        <div id="p-out"></div>
+        <div class="mod-body">
+          <p class="big"><b id="p-rate">0</b> spikes per second</p>
+          <p id="p-say"></p>
+        </div>
+      </section>
+    </div>
+    <div class="pair-row">
+      <section class="mod" aria-labelledby="same-h">
+        <div class="mod-head"><h2 id="same-h">The same three parts in Python</h2></div>
+        <div class="split">
+          <pre id="p-code" tabindex="0" aria-label="Python code"></pre>
+          <div class="mod-body">
+            <p>Each line has the color of the part it belongs to. The grey lines set things up.</p>
+            <button type="button" class="btn primary" id="p-run">Run</button>
+            <p class="result" id="p-result" role="status"></p>
+          </div>
+        </div>
+      </section>
+      <section class="mod" aria-labelledby="try-h">
+        <div class="mod-head"><h2 id="try-h">Challenge</h2></div>
+        <div class="mod-body">
+          <p>Find the smallest current that makes this neuron fire.</p>
+          <p><b id="p-goal" role="status"></b></p>
+        </div>
+      </section>
     </div>
 
     <nav class="toc" aria-label="Lesson sections">
@@ -69,6 +112,7 @@
       <!-- 1 -->
       <section id="idea" aria-labelledby="idea-h">
         <h2 id="idea-h">The idea</h2>
+        <p>This is the leaky integrate-and-fire neuron, the simplest model of a spiking neuron that's still used in research. You'll learn the equation, run it, break it, and write your own simulator in Python.</p>
         <p>A neuron's membrane separates charged ions inside the cell from those outside. That makes a voltage across it, the <em>membrane potential</em>. At rest it sits around −65 mV.</p>
         <p>Input current pushes charge onto the membrane and the voltage rises. But the membrane also leaks: charge seeps back out, pulling the voltage back toward rest. The further the voltage is from rest, the faster it leaks.</p>
         <p>Think of a bucket with a hole in the bottom. Pour water in (input current) and the level rises (voltage). The higher the level, the faster water drains out (leak). Pour steadily and the level settles where inflow equals outflow. If that level is above a line painted on the bucket (threshold), the neuron fires a spike and the bucket is emptied (reset).</p>
@@ -95,8 +139,8 @@
         <h2 id="lab-h">Neuron lab</h2>
         <p>Everything else in this lesson uses this simulator. Move the sliders and watch the trace. Hover over a chart, or focus it and use the arrow keys, to read exact values.</p>
 
-        <div class="lab" id="neuron-lab">
-          <div class="lab-title">
+        <div class="mod" id="neuron-lab">
+          <div class="mod-head">
             <h3>Simulated neuron, 500 ms</h3>
             <div class="btn-row" role="group" aria-label="Presets">
               <button class="btn" type="button" data-preset="defaults">Defaults</button>
@@ -108,12 +152,13 @@
           <div class="lab-grid">
             <div>
               <div class="legend" aria-hidden="true">
-                <span><i style="background:var(--accent)"></i>membrane voltage</span>
-                <span><i style="background:var(--spike);width:3px;height:12px"></i>spike (drawn)</span>
-                <span><i class="dash" style="color:var(--plot-axis)"></i>threshold</span>
+                <span><i style="background:var(--neu)"></i>membrane voltage</span>
+                <span><i class="tall" style="background:var(--model)"></i>spike (drawn)</span>
+                <span><i class="dash"></i>threshold</span>
               </div>
               <div id="v-plot"></div>
               <div id="i-plot"></div>
+              <div class="mod-body">
               <div class="readouts" aria-live="polite">
                 <div><b id="r-count">0</b><span>spikes</span></div>
                 <div><b id="r-rate">0</b><span>rate (Hz, 1 / mean ISI)</span></div>
@@ -122,6 +167,7 @@
                 <div><b id="r-cv">–</b><span>ISI CV</span></div>
               </div>
               <div id="lab-checks"></div>
+              </div>
             </div>
             <div class="controls">
               <fieldset>
@@ -146,7 +192,7 @@
               <fieldset>
                 <legend>Noise</legend>
                 <div class="ctrl"><label for="c-sigma">Voltage noise σ</label><output id="o-sigma"></output><input id="c-sigma" type="range" min="0" max="8" step="0.1" value="0"></div>
-                <div class="btn-row"><span class="muted" style="font-size:.9rem">Seed <b id="o-seed">1</b></span><button class="btn" id="new-seed" type="button">New random seed</button></div>
+                <div class="btn-row"><span class="muted">Seed <b id="o-seed">1</b></span><button class="btn" id="new-seed" type="button">New random seed</button></div>
               </fieldset>
             </div>
           </div>
@@ -164,12 +210,14 @@
         </div>
         <p>If V<sub>∞</sub> is below threshold, the neuron never fires, however long you wait. The smallest current that makes V<sub>∞</sub> reach threshold is the <em>rheobase</em>.</p>
 
-        <div class="challenge" id="ch-rheobase" data-item="rheobase">
-          <h3>Find the rheobase <span class="status">Not done</span></h3>
+        <div class="mod challenge" id="ch-rheobase" data-item="rheobase">
+          <div class="mod-head"><h3>Find the rheobase</h3><span class="status">Not done</span></div>
+          <div class="mod-body">
           <p>With the default settings (E_L = −65 mV, V_th = −50 mV, R = 10 MΩ), what's the rheobase current in nA? Work it out from V<sub>∞</sub> = E_L + R·I, then check it in the lab: try a current just below it and just above it.</p>
-          <div class="answer"><label for="a-rheobase" class="visually-hidden">Rheobase in nA</label><input id="a-rheobase" inputmode="decimal" placeholder="nA"><button class="btn primary" type="button" data-check="rheobase">Check answer</button></div>
+          <div class="answer"><label for="a-rheobase" class="visually-hidden">Rheobase in nA</label><input id="a-rheobase" inputmode="decimal" placeholder="nA"><button class="btn" type="button" data-check="rheobase">Check answer</button></div>
           <p class="feedback" role="status"></p>
           <details class="hint"><summary>Hint</summary>Set V<sub>∞</sub> equal to V_th and solve for I. You should get (V_th − E_L) / R.</details>
+          </div>
         </div>
       </section>
 
@@ -182,30 +230,35 @@
           <math display="block"><mrow><mi>T</mi><mo>=</mo><msub><mi>t</mi><mi>ref</mi></msub><mo>+</mo><msub><mi>τ</mi><mi>m</mi></msub><mi>ln</mi><mo>(</mo><mfrac><mrow><msub><mi>E</mi><mi>L</mi></msub><mo>+</mo><mi>R</mi><mi>I</mi><mo>−</mo><msub><mi>V</mi><mi>reset</mi></msub></mrow><mrow><msub><mi>E</mi><mi>L</mi></msub><mo>+</mo><mi>R</mi><mi>I</mi><mo>−</mo><msub><mi>V</mi><mi>th</mi></msub></mrow></mfrac><mo>)</mo><mspace width="1.5em"/><mi>f</mi><mo>=</mo><mfrac><mn>1</mn><mi>T</mi></mfrac></mrow></math>
         </div>
         <p>The chart compares that formula with the simulator, for whatever membrane settings are in the lab right now. The marked point is your current I₀.</p>
-        <div class="lab">
+        <div class="mod">
+          <div class="mod-head"><h3>Firing rate against input</h3></div>
           <div class="legend" aria-hidden="true">
-            <span><i style="background:var(--accent)"></i>formula</span>
-            <span><i class="dot" style="background:var(--spike)"></i>simulator, dt = 0.1 ms</span>
-            <span><i class="dot" style="background:var(--ink)"></i>your I₀</span>
+            <span><i style="background:var(--model)"></i>formula</span>
+            <span><i class="dot" style="background:var(--neu)"></i>simulator, dt = 0.1 ms</span>
+            <span><i class="dot" style="background:var(--trial-line)"></i>your I₀</span>
           </div>
           <div id="fi-plot"></div>
-          <p class="muted" style="font-size:.95rem;margin:.4rem 0 0" id="fi-note"></p>
+          <p class="mod-body muted" style="margin:0" id="fi-note"></p>
         </div>
         <p>The simulator sits a little below the formula at high rates. It only checks the threshold once every 0.1 ms, so each spike lands up to one step late. Small errors like this are why you always check a simulator against something exact.</p>
 
-        <div class="challenge" id="ch-target-rate" data-item="target-rate">
-          <h3>Fire at 40 Hz <span class="status">Not done</span></h3>
+        <div class="mod challenge" id="ch-target-rate" data-item="target-rate">
+          <div class="mod-head"><h3>Fire at 40 Hz</h3><span class="status">Not done</span></div>
+          <div class="mod-body">
           <p>In the lab, use a constant input with no noise and make the neuron fire at 40 Hz (within ±1 Hz). You can change any membrane setting. This completes by itself when the lab hits the target.</p>
           <p class="feedback" role="status" id="fb-target"></p>
           <details class="hint"><summary>Hint</summary>Rearrange the period formula for I. With defaults, T = 25 ms, so τ_m·ln(…) must equal 23 ms. Solve for the ratio, then for I.</details>
+          </div>
         </div>
 
-        <div class="challenge" id="ch-max-rate" data-item="max-rate">
-          <h3>The speed limit <span class="status">Not done</span></h3>
+        <div class="mod challenge" id="ch-max-rate" data-item="max-rate">
+          <div class="mod-head"><h3>The speed limit</h3><span class="status">Not done</span></div>
+          <div class="mod-body">
           <p>Set t_ref = 5 ms. What's the highest firing rate this neuron can reach, no matter how strong the input? Answer in Hz, then test it in the lab with the current at maximum.</p>
-          <div class="answer"><label for="a-max-rate" class="visually-hidden">Maximum rate in Hz</label><input id="a-max-rate" inputmode="decimal" placeholder="Hz"><button class="btn primary" type="button" data-check="max-rate">Check answer</button></div>
+          <div class="answer"><label for="a-max-rate" class="visually-hidden">Maximum rate in Hz</label><input id="a-max-rate" inputmode="decimal" placeholder="Hz"><button class="btn" type="button" data-check="max-rate">Check answer</button></div>
           <p class="feedback" role="status"></p>
           <details class="hint"><summary>Hint</summary>With enormous current, the climb from reset to threshold takes almost no time. What's left of T?</details>
+          </div>
         </div>
       </section>
 
@@ -216,10 +269,12 @@
         <p>Two things change with noise. The spikes come at irregular times: the ISI CV readout measures how irregular, 0 for a perfect clock and about 1 for completely random firing. And the neuron can now fire below rheobase, whenever the jitter happens to carry it over threshold. Some neuroscientists argue this "noise-driven" regime is how much of the cortex normally works.</p>
         <div class="aside"><p>The noise comes from a seeded random number generator. The same seed always gives the same trace, which is how a scientist makes a random simulation reproducible. Press "New random seed" to get a different version of the noise.</p></div>
 
-        <div class="challenge" id="ch-noise-driven" data-item="noise-driven">
-          <h3>Fire below threshold <span class="status">Not done</span></h3>
+        <div class="mod challenge" id="ch-noise-driven" data-item="noise-driven">
+          <div class="mod-head"><h3>Fire below threshold</h3><span class="status">Not done</span></div>
+          <div class="mod-body">
           <p>In the lab, with constant input, set I₀ below the rheobase for your current settings and use noise to get at least 5 spikes per second. This completes by itself.</p>
           <p class="feedback" role="status" id="fb-noise"></p>
+          </div>
         </div>
       </section>
 
@@ -232,36 +287,41 @@
         </div>
         <p>It assumes the slope stays the same for the whole step. The slope actually changes, so every step adds a little error. Small steps keep the error small, but cost more computation. Too large a step is a disaster.</p>
         <p>The explorer below charges the membrane with 1.2 nA, under threshold so nothing spikes, and compares Euler with the exact solution V(t) = V<sub>∞</sub> + (E_L − V<sub>∞</sub>)·e<sup>−t/τ</sup>.</p>
-        <div class="lab" id="euler-lab">
+        <div class="mod" id="euler-lab">
+          <div class="mod-head"><h3>Step size explorer</h3></div>
           <div class="lab-grid">
             <div>
               <div class="legend" aria-hidden="true">
-                <span><i style="background:var(--accent)"></i>exact solution</span>
-                <span><i class="dot" style="background:var(--spike)"></i>Euler steps</span>
+                <span><i style="background:var(--model)"></i>exact solution</span>
+                <span><i class="dot" style="background:var(--neu)"></i>Euler steps</span>
               </div>
               <div id="euler-plot"></div>
+              <div class="mod-body">
               <div class="readouts">
                 <div><b id="e-steps">0</b><span>steps for 100 ms</span></div>
                 <div><b id="e-err">0</b><span>largest error (mV)</span></div>
                 <div><b id="e-factor">0</b><span>factor 1 − Δt/τ</span></div>
               </div>
               <div id="euler-check"></div>
+              </div>
             </div>
             <div class="controls">
               <div class="ctrl"><label for="e-dt">Time step Δt</label><output id="o-edt"></output><input id="e-dt" type="range" min="0" max="100" step="1" value="20"></div>
               <div class="ctrl"><label for="e-tau">Time constant τ_m</label><output id="o-etau"></output><input id="e-tau" type="range" min="2" max="40" step="0.5" value="10"></div>
-              <p class="muted" style="font-size:.92rem;margin:.3rem 0 0">Each Euler step multiplies the distance from V<sub>∞</sub> by (1 − Δt/τ). Watch that factor as you drag Δt.</p>
+              <p class="muted" style="margin:0">Each Euler step multiplies the distance from V<sub>∞</sub> by (1 − Δt/τ). Watch that factor as you drag Δt.</p>
             </div>
           </div>
         </div>
         <p>The rule of thumb is Δt ≤ τ/10. When a step is larger than τ the factor goes negative, so each step overshoots V<sub>∞</sub> to the other side. Past a certain step size the overshoot grows instead of shrinking, and the numbers explode. That's called <em>numerical instability</em>.</p>
 
-        <div class="challenge" id="ch-euler-unstable" data-item="euler-unstable">
-          <h3>Break the Euler method <span class="status">Not done</span></h3>
+        <div class="mod challenge" id="ch-euler-unstable" data-item="euler-unstable">
+          <div class="mod-head"><h3>Break the Euler method</h3><span class="status">Not done</span></div>
+          <div class="mod-body">
           <p>For τ_m = 10 ms, what's the smallest Δt (in ms) at which forward Euler becomes unstable, meaning the error grows instead of shrinking? Use the explorer, then explain it with the factor (1 − Δt/τ).</p>
-          <div class="answer"><label for="a-euler" class="visually-hidden">Smallest unstable time step in ms</label><input id="a-euler" inputmode="decimal" placeholder="ms"><button class="btn primary" type="button" data-check="euler-unstable">Check answer</button></div>
+          <div class="answer"><label for="a-euler" class="visually-hidden">Smallest unstable time step in ms</label><input id="a-euler" inputmode="decimal" placeholder="ms"><button class="btn" type="button" data-check="euler-unstable">Check answer</button></div>
           <p class="feedback" role="status"></p>
           <details class="hint"><summary>Hint</summary>The error shrinks when |1 − Δt/τ| &lt; 1 and grows when it's bigger than 1.</details>
+          </div>
         </div>
       </section>
 
@@ -270,17 +330,20 @@
         <h2 id="py-h">Write it in Python</h2>
         <p>Time to build the simulator yourself. The code below runs real Python with NumPy, right in this page. Fill in the two <code>TODO</code>s, then run the tests. They compare your spikes and voltage with NeuroBridge's own simulator.</p>
         <p class="muted">If you're new to NumPy: <code>np.zeros(n)</code> makes an array of n zeros, and <code>V[k]</code> is the k-th element (counting from 0). A <code>for</code> loop over <code>range(n - 1)</code> runs k = 0, 1, …, n − 2.</p>
-        <div class="lab" id="py-lab">
+        <div class="mod" id="py-lab">
+          <div class="mod-head"><h3>Your simulator</h3><span class="detail">Python and NumPy</span></div>
           <label for="py-code" class="visually-hidden">Python code editor</label>
           <textarea id="py-code" class="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <div class="mod-body">
           <div class="btn-row">
-            <button class="btn primary" id="py-run" type="button">Run and test</button>
+            <button class="btn" id="py-run" type="button">Run and test</button>
             <button class="btn" id="py-reset" type="button">Restore starter code</button>
             <button class="btn" id="py-solution" type="button">Show a solution</button>
-            <span class="muted" id="py-status" role="status" style="font-size:.92rem"></span>
+            <span class="muted" id="py-status" role="status"></span>
           </div>
           <pre class="console" id="py-out" aria-live="polite" aria-label="Python output">Output appears here. The first run downloads Python (about 15 MB), which takes a few seconds.</pre>
           <div id="py-results"></div>
+          </div>
           <div id="py-plot"></div>
         </div>
       </section>
@@ -305,7 +368,7 @@
         <h2 id="next-h">What LIF leaves out</h2>
         <p>A good modeler knows what their model can't do. LIF is useful because it's simple, and that simplicity has costs:</p>
         <ul class="next-list">
-          <li><b>No real spike.</b> The spike is drawn on, not simulated. The orange lines in the lab are decoration, so LIF can't tell you anything about a spike's shape.</li>
+          <li><b>No real spike.</b> The spike is drawn on, not simulated. The tall lines in the lab are decoration, so LIF can't tell you anything about a spike's shape.</li>
           <li><b>No adaptation.</b> Many real neurons slow down during a long input. LIF fires at a perfectly steady rate. Adding a slow "adaptation current" fixes this. The adaptive exponential (AdEx) model is one popular way to do it.</li>
           <li><b>One point in space.</b> Real neurons have dendrites, where inputs far from the cell body are weakened on the way. LIF treats the whole cell as a single point.</li>
           <li><b>A hard threshold.</b> Real thresholds are soft and shift with recent activity.</li>
@@ -317,9 +380,9 @@
   </main>
 
   <footer class="site-foot">
-    <p>Your progress is saved in this browser only.</p>
+    <p>Your progress is saved in this browser only. Read the code on <a href="https://github.com/rama-llama/neurobridge">GitHub</a>.</p>
   </footer>
 
-  <script type="module" src="../../assets/js/lif-lesson.js"></script>
+  <script type="module" src="../../assets/js/lif-lesson.js?v=7"></script>
 </body>
 </html>

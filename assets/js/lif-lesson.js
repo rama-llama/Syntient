@@ -1,12 +1,12 @@
 // Lesson 1: the leaky integrate-and-fire neuron — page logic.
 import { DEFAULTS, makeInput, simulate, spikeStats, analyticRate, rheobase, fiCurve, eulerCheck } from './lif.js';
-import { Plot } from './plot.js';
+import { Plot } from './plot.js?v=7';
 import { markDone, isDone, lessonProgress, resetLesson, LESSONS } from './progress.js';
-import { initPythonLab } from './pylab.js';
+import { initPythonLab } from './pylab.js?v=7';
+import { startParts } from './lif-parts.js?v=7';
 
 const LESSON = 'lif';
 const $ = (id) => document.getElementById(id);
-const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const T_LAB = 500;
 const SPIKE_TOP = 20;
 
@@ -39,7 +39,7 @@ const PRESETS = {
 
 const vPlot = new Plot($('v-plot'), {
   height: 270, xLabel: 'time (ms)', yLabel: 'voltage (mV)', yDomain: [-85, 25], xDomain: [0, T_LAB],
-  ariaLabel: 'Membrane voltage over one second of simulation',
+  ariaLabel: 'Membrane voltage over half a second of simulation',
   tooltip: (x, data, nearest) => {
     const l = data.lines[0]; const i = nearest(l.x);
     return `<b>t = ${l.x[i].toFixed(1)} ms</b><br>V = ${l.y[i].toFixed(2)} mV`;
@@ -48,7 +48,7 @@ const vPlot = new Plot($('v-plot'), {
 const iPlot = new Plot($('i-plot'), {
   height: 130, xLabel: 'time (ms)', yLabel: 'current (nA)', xDomain: [0, T_LAB], yPad: 0.2,
   margin: { top: 8, right: 18, bottom: 40, left: 58 },
-  ariaLabel: 'Input current over one second of simulation',
+  ariaLabel: 'Input current over half a second of simulation',
   tooltip: (x, data, nearest) => {
     const l = data.lines[0]; const i = nearest(l.x);
     return `<b>t = ${l.x[i].toFixed(1)} ms</b><br>I = ${l.y[i].toFixed(2)} nA`;
@@ -60,8 +60,8 @@ const fiPlot = new Plot($('fi-plot'), {
   tooltip: (x, data, nearest) => {
     const f = data.lines[0], s = data.points[0];
     const i = nearest(f.x), j = nearest(s.x);
-    return `<b>I = ${f.x[i].toFixed(2)} nA</b><br><span class="sw" style="background:${f.color}"></span>formula: ${f.y[i].toFixed(1)} Hz` +
-      `<br><span class="sw" style="background:${s.color}"></span>simulator at ${s.x[j].toFixed(1)} nA: ${s.y[j].toFixed(1)} Hz`;
+    return `<b>I = ${f.x[i].toFixed(2)} nA</b><br><span class="sw" style="background:var(${f.color})"></span>formula: ${f.y[i].toFixed(1)} Hz` +
+      `<br><span class="sw" style="background:var(${s.color})"></span>simulator at ${s.x[j].toFixed(1)} nA: ${s.y[j].toFixed(1)} Hz`;
   },
 });
 
@@ -95,17 +95,17 @@ function runLab() {
 
   const tr = decimate(run.t, run.V, 900);
   vPlot.set({
-    lines: [{ x: tr.x, y: tr.y, color: css('--accent'), width: 1.6, label: 'V' }],
-    vlines: [{ x: run.spikes, y0: p.Vth, y1: SPIKE_TOP, color: css('--spike'), width: 1.5 }],
+    lines: [{ x: tr.x, y: tr.y, color: '--neu', width: 1.8, label: 'V' }],
+    vlines: [{ x: run.spikes, y0: p.Vth, y1: SPIKE_TOP, color: '--model', width: 1.75 }],
     hlines: [
-      { y: p.Vth, label: `threshold ${p.Vth} mV`, color: css('--plot-axis') },
-      { y: p.EL, label: `rest ${p.EL} mV`, color: css('--plot-axis'), dash: [2, 5], labelBelow: true },
+      { y: p.Vth, label: `threshold ${p.Vth} mV` },
+      { y: p.EL, label: `rest ${p.EL} mV`, dash: [2, 5], labelBelow: true },
     ],
   });
   const ti = decimate(run.t, I, 600);
   iPlot.set({
-    lines: [{ x: ti.x, y: ti.y, color: css('--input'), width: 1.6, label: 'I' }],
-    hlines: [{ y: rheobase(p), label: `rheobase ${rheobase(p).toFixed(2)} nA`, color: css('--plot-axis') }],
+    lines: [{ x: ti.x, y: ti.y, color: '--trial-line', label: 'I' }],
+    hlines: [{ y: rheobase(p), label: `rheobase ${rheobase(p).toFixed(2)} nA` }],
   });
 
   const constant = input.kind === 'constant';
@@ -153,9 +153,9 @@ function renderFI() {
   const currents = [];
   for (let I = 0; I <= 6.0001; I += 0.25) currents.push(+I.toFixed(2));
   const sim = fiCurve(q, currents);
-  const pts = [{ x: sim.map((d) => d.I), y: sim.map((d) => d.rate), color: css('--spike'), r: 4 }];
-  if (input.kind === 'constant') pts.push({ x: [input.I0], y: [analyticRate(q, input.I0)], color: css('--ink'), r: 5.5 });
-  fiPlot.set({ lines: [{ x: fx, y: fy, color: css('--accent'), width: 2, label: 'formula' }], points: pts });
+  const pts = [{ x: sim.map((d) => d.I), y: sim.map((d) => d.rate), color: '--neu', r: 4 }];
+  if (input.kind === 'constant') pts.push({ x: [input.I0], y: [analyticRate(q, input.I0)], color: '--trial-line', r: 6 });
+  fiPlot.set({ lines: [{ x: fx, y: fy, color: '--model', label: 'formula' }], points: pts });
   const rh = rheobase(q);
   $('fi-note').textContent = `Rheobase for the lab's settings: ${rh.toFixed(2)} nA. With t_ref = ${q.tref} ms the rate can never pass ${q.tref > 0 ? Math.round(1000 / q.tref) + ' Hz' : 'any limit (t_ref is 0)'}.` +
     (input.kind === 'constant' ? '' : ' Your I₀ isn\'t marked because the lab input isn\'t constant.');
@@ -292,11 +292,11 @@ function runEuler() {
   }
   ePlot.set({
     lines: [
-      { x: ex, y: ey, color: css('--accent'), width: 2, label: 'exact' },
-      { x: px, y: py, color: css('--spike'), width: 1.2, label: 'Euler', dash: [3, 3] },
+      { x: ex, y: ey, color: '--model', label: 'exact' },
+      { x: px, y: py, color: '--neu', width: 1.2, label: 'Euler', dash: [3, 3] },
     ],
-    points: [{ x: px, y: py, color: css('--spike'), r: dt >= 2 ? 4.5 : 2.5 }],
-    hlines: [{ y: vinf, label: `V∞ = ${vinf} mV`, color: css('--plot-axis') }],
+    points: [{ x: px, y: py, color: '--neu', r: dt >= 2 ? 4.5 : 2.5 }],
+    hlines: [{ y: vinf, label: `V∞ = ${vinf} mV` }],
   });
   const c = eulerCheck(dt, tau);
   $('e-steps').textContent = n;
@@ -435,7 +435,6 @@ initPythonLab({
   onPass: () => markDone(LESSON, 'python-lab'),
   reference: (params, I) => simulate(params, I),
   makeInput,
-  css,
 });
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { runLab(); runEuler(); });
+startParts();
 void LESSONS;

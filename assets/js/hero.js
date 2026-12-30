@@ -1,6 +1,6 @@
 // Home page: a live LIF neuron. Slowed 10× so each spike is visible.
 import { DEFAULTS, membraneStep, analyticRate, simulate, makeInput } from './lif.js';
-import { Plot } from './plot.js';
+import { Plot } from './plot.js?v=7';
 import { lessonProgress } from './progress.js';
 
 const p = { ...DEFAULTS };
@@ -12,7 +12,6 @@ const slider = document.getElementById('hero-I');
 const out = document.getElementById('hero-I-out');
 const rateEl = document.getElementById('hero-rate');
 const theoryEl = document.getElementById('hero-theory');
-const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
 const plot = new Plot(document.getElementById('hero-plot'), {
   height: 250,
@@ -58,11 +57,11 @@ function advance(simMs) {
 function render(xs, ys, spk, t0) {
   plot.opts.xDomain = [t0, t0 + WINDOW];
   plot.set({
-    lines: [{ x: xs, y: ys, color: css('--accent'), width: 2, label: 'V' }],
-    vlines: [{ x: spk.filter((s) => s >= t0), y0: p.Vth, y1: SPIKE_TOP, color: css('--spike'), width: 2 }],
+    lines: [{ x: xs, y: ys, color: '--neu', label: 'V' }],
+    vlines: [{ x: spk.filter((s) => s >= t0), y0: p.Vth, y1: SPIKE_TOP, color: '--model', width: 2 }],
     hlines: [
-      { y: p.Vth, label: 'threshold −50 mV', color: css('--plot-axis') },
-      { y: p.EL, label: 'rest −65 mV', color: css('--plot-axis'), dash: [2, 5], labelBelow: true },
+      { y: p.Vth, label: 'threshold −50 mV' },
+      { y: p.EL, label: 'rest −65 mV', dash: [2, 5], labelBelow: true },
     ],
   });
 }

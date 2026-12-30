@@ -1,5 +1,5 @@
 // The canvas: an empty space people add views to, then move and resize as they like.
-import { COLS, bottom, fit, place, reading, restore, spot, tidy } from './layout.js?v=6';
+import { COLS, bottom, fit, place, reading, restore, spot, tidy } from './layout.js?v=7';
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const icon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -43,9 +43,9 @@ export function createCanvas({ grid, say, views, make, changed, openGallery, sur
 
   // "How sure?" sits under every view, and opens to say what the answer rests on
   function sureLine(q, v, box) {
-    const mark = el('i', { ariaHidden: 'true' }), name = el('b'), what = el('span', { className: 'what' }), why = el('p', { hidden: true }), btn = el('button', { type: 'button', ariaExpanded: 'false', onclick: () => { why.hidden = !why.hidden; btn.ariaExpanded = String(!why.hidden); } }, el('span', { className: 'ask', textContent: 'How sure? ' }), mark, name, ' ', what);
+    const mark = el('i', { ariaHidden: 'true' }), name = el('b'), what = el('span', { className: 'what' }), why = el('p', { hidden: true }), btn = el('button', { type: 'button', ariaExpanded: 'false', onclick: () => { why.hidden = !why.hidden; btn.ariaExpanded = String(!why.hidden); } }, el('span', { className: 'line' }, el('span', { className: 'visually-hidden', textContent: 'How sure? ' }), mark, name, ' ', what));
     box.append(btn, why); const full = v.full;
-    v.sure = () => { const r = sure(q); box.hidden = !r; if (!r) return; box.dataset.level = r.level; mark.textContent = r.mark; name.textContent = r.name; what.textContent = r.say; why.textContent = r.why; btn.title = r.say; };
+    v.sure = () => { const r = sure(q); box.hidden = !r; if (!r) return; box.dataset.level = r.level; mark.textContent = r.mark; name.textContent = r.name; what.textContent = r.say; why.textContent = r.why; btn.title = `How sure are we? ${r.say} Click for the reason.`; };
     v.full = () => { full(); v.sure(); };
   }
 

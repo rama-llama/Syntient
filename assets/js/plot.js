@@ -1,7 +1,7 @@
 // NeuroBridge — small canvas plotter (no dependencies).
 // One y-axis per chart, recessive grid, thin marks, hover crosshair + tooltip.
-// Colors come from CSS custom properties on the chart's container, so light and
-// dark themes are chosen in CSS, not here.
+// Give colors as names from assets/css/theme.css, such as '--neu'. They are looked up
+// at each draw, so a chart follows the theme by itself.
 
 function niceStep(span, target) {
   const raw = span / Math.max(target, 1);
@@ -41,8 +41,10 @@ export class Plot {
       ariaLabel: 'Chart',
       tooltip: null, // (x, data) => html string, or null for default
       margin: { top: 14, right: 18, bottom: 44, left: 58 },
+      bare: false, // no axes, labels or margins
       ...opts,
     };
+    if (this.opts.bare) this.opts.margin = { top: 0, right: 0, bottom: 0, left: 0 };
     this.data = { lines: [], points: [], vlines: [], hlines: [], bands: [] };
     this.el.classList.add('plot');
     this.canvas = document.createElement('canvas');
@@ -60,8 +62,8 @@ export class Plot {
     this.canvas.addEventListener('blur', () => { this.hoverX = null; this.tip.hidden = true; this.draw(); });
     this._ro = new ResizeObserver(() => this.draw());
     this._ro.observe(this.el);
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    mq.addEventListener?.('change', () => this.draw());
+    addEventListener('themechange', () => this.draw());
+    document.fonts?.ready.then(() => this.draw());
   }
 
   set(data) {
@@ -69,10 +71,7 @@ export class Plot {
     this.draw();
   }
 
-  _css(name, fallback) {
-    const v = getComputedStyle(this.el).getPropertyValue(name).trim();
-    return v || fallback;
-  }
+  _css(name) { return getComputedStyle(this.el).getPropertyValue(name).trim(); }
 
   _domains() {
     const { lines, points, hlines } = this.data;
@@ -124,20 +123,21 @@ export class Plot {
     const sy = (y) => m.top + (1 - (y - d.y0) / (d.y1 - d.y0)) * ph;
     this._sx = sx; this._sy = sy;
 
-    const grid = this._css('--plot-grid', '#e3e8ee');
-    const axis = this._css('--plot-axis', '#8b95a5');
-    const text2 = this._css('--text-2', '#555');
-    const font = this._css('--plot-font', '12px system-ui, sans-serif');
+    const grid = this._css('--plot-grid');
+    const axis = this._css('--plot-axis');
+    const text2 = this._css('--text-2');
+    const font = this._css('--plot-font');
     ctx.font = font;
 
     // bands (shaded x-ranges, e.g. refractory windows or stimulus on)
     for (const b of this.data.bands) {
-      ctx.fillStyle = b.color;
+      ctx.fillStyle = this._css(b.color);
       const xa = Math.max(sx(b.x0), m.left), xb = Math.min(sx(b.x1), m.left + pw);
       if (xb > xa) ctx.fillRect(xa, m.top, xb - xa, ph);
     }
 
     // grid + tick labels
+    if (!this.opts.bare) {
     ctx.lineWidth = 1;
     ctx.strokeStyle = grid;
     ctx.fillStyle = text2;
@@ -156,7 +156,7 @@ export class Plot {
       ctx.fillText(fmt(t), x, m.top + ph + 7);
     }
     // baseline axis
-    ctx.strokeStyle = axis;
+    ctx.lineWidth = 1; ctx.strokeStyle = axis;
     ctx.beginPath(); ctx.moveTo(m.left, m.top + ph + 0.5); ctx.lineTo(m.left + pw, m.top + ph + 0.5); ctx.stroke();
 
     // axis titles
@@ -167,13 +167,14 @@ export class Plot {
       ctx.textBaseline = 'middle'; ctx.fillText(this.opts.yLabel, 0, 0); ctx.restore();
     }
 
+    }
     ctx.save();
     ctx.beginPath(); ctx.rect(m.left, m.top - 2, pw, ph + 4); ctx.clip();
 
     // horizontal reference lines (threshold, rest...)
     for (const r of this.data.hlines) {
       const y = Math.round(sy(r.y)) + 0.5;
-      ctx.strokeStyle = r.color || axis;
+      ctx.strokeStyle = r.color ? this._css(r.color) : text2;
       ctx.lineWidth = 1;
       ctx.setLineDash(r.dash || [4, 4]);
       ctx.beginPath(); ctx.moveTo(m.left, y); ctx.lineTo(m.left + pw, y); ctx.stroke();
@@ -182,7 +183,7 @@ export class Plot {
 
     // vertical marks (spikes)
     for (const v of this.data.vlines) {
-      ctx.strokeStyle = v.color;
+      ctx.strokeStyle = this._css(v.color);
       ctx.lineWidth = v.width || 1.5;
       ctx.beginPath();
       for (const x of v.x) {
@@ -194,8 +195,8 @@ export class Plot {
 
     // lines
     for (const l of this.data.lines) {
-      ctx.strokeStyle = l.color;
-      ctx.lineWidth = l.width || 2;
+      ctx.strokeStyle = this._css(l.color);
+      ctx.lineWidth = l.width || 2.2;
       ctx.lineJoin = 'round';
       ctx.setLineDash(l.dash || []);
       ctx.beginPath();
@@ -211,13 +212,13 @@ export class Plot {
     }
 
     // points (≥ 8 px markers with a surface ring)
-    const surface = this._css('--surface', '#fff');
+    const surface = this._css('--plot');
     for (const p of this.data.points) {
       const r = p.r || 4;
       for (let i = 0; i < p.x.length; i++) {
         if (!Number.isFinite(p.y[i])) continue;
         ctx.beginPath(); ctx.arc(sx(p.x[i]), sy(p.y[i]), r, 0, Math.PI * 2);
-        ctx.fillStyle = p.color; ctx.fill();
+        ctx.fillStyle = this._css(p.color); ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = surface; ctx.stroke();
       }
     }
@@ -250,7 +251,7 @@ export class Plot {
         const i = this._nearest(l.x, this.hoverX);
         if (i < 0 || !Number.isFinite(l.y[i])) continue;
         ctx.beginPath(); ctx.arc(sx(l.x[i]), sy(l.y[i]), 4, 0, Math.PI * 2);
-        ctx.fillStyle = l.color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = surface; ctx.stroke();
+        ctx.fillStyle = this._css(l.color); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = surface; ctx.stroke();
       }
     }
   }
@@ -267,6 +268,7 @@ export class Plot {
     if (!g) return;
     this.hoverX = Math.min(Math.max(x, g.d.x0), g.d.x1);
     this.draw();
+    if (this.opts.bare) return;
     let html = '';
     if (this.opts.tooltip) html = this.opts.tooltip(this.hoverX, this.data, (xs) => this._nearest(xs, this.hoverX));
     else {
@@ -274,7 +276,7 @@ export class Plot {
       for (const l of this.data.lines) {
         if (l.hover === false) continue;
         const i = this._nearest(l.x, this.hoverX);
-        if (i >= 0) html += `<br><span class="sw" style="background:${l.color}"></span>${l.label || ''}: ${fmt(l.y[i])}`;
+        if (i >= 0) html += `<br><span class="sw" style="background:var(${l.color})"></span>${l.label || ''}: ${fmt(l.y[i])}`;
       }
     }
     this.tip.innerHTML = html;

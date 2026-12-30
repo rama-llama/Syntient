@@ -19,6 +19,8 @@ The canvas starts empty. **Add a view** lists what the open data can show, each 
 | Time between spikes, rhythm, spike shape, cell types | | |
 | Model neuron: scorecard, next to the recording, gaps, inside the model | | |
 
+**Theme** (on every page) switches between dark, light and matching the computer. Colors mean the same everywhere: orange neurons, pink second neuron, yellow trials and responses, blue fMRI, violet EEG, grey model.
+
 **Files it opens**
 
 - Neurons: `.nwb` with sorted units. Or a `.csv` of spikes (`unit`, `time` in seconds, optional `area`), with an optional `.csv` of trials (`start`, `stop`, and any columns that describe them).
@@ -101,6 +103,7 @@ python/neurobridge/    analysis engine (NumPy, plus h5py for .nwb)
 python/tests/          checks against SciPy, scikit-learn, NetworkX and known answers
 assets/js/wb/          canvas.js and layout.js (the blank canvas), neurons.js and panels.js (views),
                        sure.js (the "How sure?" line), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
+assets/css/theme.css   every color, font and corner, for dark and light
 wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm
 wasm/model.c           the model neuron, compiled to assets/js/wb/model.wasm (checked against python/neurobridge/model.py)
 workbench/             the page
@@ -117,7 +120,7 @@ The website runs the same Python files in a background worker through [Pyodide](
 | `index.html` | Home page with a live integrate-and-fire neuron you can drive with a slider |
 | `learn/lif/` | Lesson 1: the leaky integrate-and-fire neuron |
 
-Lesson 1 covers:
+Lesson 1 opens with the neuron in three parts (input, leaky membrane, threshold), each with its lines of Python, and then covers:
 
 1. The model equation and what each term means
 2. **Neuron lab**: an interactive simulator (constant, step and sine input; membrane settings; seeded voltage noise; spike statistics)
@@ -148,7 +151,7 @@ python3 -m http.server 8000
 python3 python/tests/test_engine.py    # needs numpy, scipy, scikit-learn, networkx
 python3 python/tests/test_neurons.py   # needs h5py and scipy too
 python3 python/tests/test_sure.py      # intervals and false alarms on known answers
-node --test tests/*.test.mjs           # canvas layout, pair statistics, the model neuron and "How sure?"
+node --test tests/*.test.mjs           # canvas layout, pair statistics, the model neuron, "How sure?" and themes
 python3 tests/e2e/workbench_e2e.py     # clicks through the workbench (needs playwright and Chrome)
 ```
 
@@ -156,7 +159,7 @@ The lesson simulator (`assets/js/lif.js`) is checked against an independent NumP
 
 ```bash
 python3 reference/lif_reference.py   # regenerates reference/expected.json
-node --test tests/*.test.mjs         # 14 tests
+node --test tests/*.test.mjs
 ```
 
 ## Code layout
@@ -168,7 +171,10 @@ assets/js/progress.js     challenge progress in localStorage
 assets/js/hero.js         home page live neuron
 assets/js/lif-lesson.js   lesson 1 page logic (lab, f–I, Euler explorer, challenges, export)
 assets/js/pylab.js        in-browser Python lab and its grader
-assets/css/site.css       all styles
+assets/js/lif-parts.js    the three-part opening of lesson 1
+assets/js/theme.js        dark, light or match my computer
+assets/css/theme.css      every color, font and corner
+assets/css/site.css       styles shared by all pages
 reference/                NumPy reference implementation + expected outputs
 tests/                    Node tests
 ```

@@ -1,6 +1,6 @@
 // 3D brain on the GPU (WebGL2, no dependencies). The folded surface is a
 // schematic drawn from maths, not a scan. Region centres are real coordinates.
-import { theme } from './color.js?v=6';
+import { theme } from './color.js?v=7';
 
 // ------------------------------------------------------------------- shape
 const P = new Uint8Array(512);
@@ -218,7 +218,7 @@ export class Brain3D {
 
   _pass(w, h, ids) {
     const gl = this.gl, { mvp, rot } = this._camera(w, h), glass = this.mode === 'glass', S = this.prog.surf, B = this.prog.ball, E = this.prog.edge;
-    const mark = theme.dark ? [1, 1, 1] : [0.05, 0.08, 0.16];
+    const mark = theme.mark.map((v) => v / 255);
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     const surf = (alpha) => {
       gl.useProgram(S.p); gl.bindVertexArray(this.vao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex);

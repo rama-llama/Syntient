@@ -1,14 +1,14 @@
-import { startEngine } from './engine.js?v=6';
-import { Brain3D } from './brain3d.js?v=6';
-import * as P from './panels.js?v=6';
-import * as U from './neurons.js?v=6';
-import * as W from './model-views.js?v=6';
-import * as H from './sure.js?v=6';
-import { loadModel } from './model.js?v=6';
-import { loadPairs } from './pairs.js?v=6';
-import { createCanvas } from './canvas.js?v=6';
-import { SKETCH } from './sketches.js?v=6';
-import { rgb, netRgb, netCss, ramp, setTheme, theme } from './color.js?v=6';
+import { startEngine } from './engine.js?v=7';
+import { Brain3D } from './brain3d.js?v=7';
+import * as P from './panels.js?v=7';
+import * as U from './neurons.js?v=7';
+import * as W from './model-views.js?v=7';
+import * as H from './sure.js?v=7';
+import { loadModel } from './model.js?v=7';
+import { loadPairs } from './pairs.js?v=7';
+import { createCanvas } from './canvas.js?v=7';
+import { SKETCH } from './sketches.js?v=7';
+import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -93,7 +93,7 @@ function paintBrain() {
   } else brain.setColors(new Uint8Array(4));
   if (S.info.eeg && (S.elecs || !f)) {
     const mm = S.info.eeg.mm, V = f ? null : P.scalp.values();
-    for (let i = 0; i < mm.length / 3; i++) balls.push({ p: [mm[i * 3], mm[i * 3 + 1], mm[i * 3 + 2]], r: i === S.elec ? 4.2 : 2.8, c: V ? rgb(V.kind, V.out[i] / V.max) : i === S.elec ? rgb('amt', theme.dark ? 0.8 : 0.66) : theme.dark ? [140, 151, 170] : [120, 131, 150], id: 5000 + i, on: i === S.elec });
+    for (let i = 0; i < mm.length / 3; i++) balls.push({ p: [mm[i * 3], mm[i * 3 + 1], mm[i * 3 + 2]], r: i === S.elec ? 4.2 : 2.8, c: V ? rgb(V.kind, V.out[i] / V.max) : hex(i === S.elec ? P.ink.eeg : P.ink.axis), id: 5000 + i, on: i === S.elec });
   }
   brain.setMarks(balls, edges); brain.draw();
 }
@@ -107,13 +107,13 @@ const angles = () => trials() || (S.res?.neu && S.res.neu.trials?.labels.length 
 // ask: the question a view answers. uses: which settings it needs on the left. lack: why it can't be shown, if it can't.
 const html = (f) => () => el('span', { className: 'nets', innerHTML: f() });
 const VIEWS = [
-  { id: 'raster', kind: NEU, title: 'Spike raster', ask: 'When did every neuron fire?', w: 8, h: 4, p: U.spikes, bar: rasterBar, uses: ['unit'], clock: true, help: 'Each row is a neuron and each tick is one spike. Coloured bars along the top mark trials. Click a row to choose that neuron. Drag sideways to move through time.' },
+  { id: 'raster', kind: NEU, title: 'Spike raster', ask: 'When did every neuron fire?', w: 8, h: 4, p: U.spikes, bar: rasterBar, uses: ['unit'], clock: true, help: 'Each row is a neuron and each tick is one spike. The background is lighter while a trial runs, and the coloured bars along the top show which kind. Click a row to choose that neuron. Drag sideways to move through time.' },
   { id: 'cells', kind: NEU, title: 'Neuron list', ask: 'Which neurons are here, and how good are they?', w: 4, h: 4, custom: cellsPanel, uses: [], help: 'Rate is spikes per second. Short gaps are spikes closer than 1.5 ms, which one healthy neuron shouldn’t produce, so more than about 0.5% suggests two neurons were mixed together. Click a row to choose a neuron.' },
-  { id: 'response', kind: NEU, title: 'Response to trials', ask: 'What does this neuron do when something happens?', w: 5, h: 4, p: U.response, bar: responseBar, foot: responseFoot, uses: ['unit', 'group'], lack: trials, help: 'Top: every trial is a row, lined up so the event starts at zero. Bottom: the average rate. The pale band is a 95% interval, found by resampling trials. If the band is wide, more trials are needed.' },
-  { id: 'tuning', kind: NEU, title: 'Tuning curve', ask: 'Which condition does this neuron prefer?', w: 4, h: 3, p: U.tuning, foot: tuningFoot, uses: ['unit', 'group'], lack: angles, help: 'Average rate for each condition, with 95% intervals. The dashed line is the rate just before trials. The p value comes from shuffling the condition labels, and is adjusted for testing every neuron.' },
+  { id: 'response', kind: NEU, title: 'Response to trials', ask: 'What does this neuron do when something happens?', tone: 'trial', w: 5, h: 4, p: U.response, bar: responseBar, foot: responseFoot, uses: ['unit', 'group'], lack: trials, help: 'Top: every trial is a row, lined up so the event starts at zero. Bottom: the average rate. The pale band is a 95% interval, found by resampling trials. If the band is wide, more trials are needed.' },
+  { id: 'tuning', kind: NEU, title: 'Tuning curve', ask: 'Which condition does this neuron prefer?', tone: 'trial', w: 4, h: 3, p: U.tuning, foot: tuningFoot, uses: ['unit', 'group'], lack: angles, help: 'Average rate for each condition, with 95% intervals. The dashed line is the rate just before trials. The p value comes from shuffling the condition labels, and is adjusted for testing every neuron.' },
   { id: 'rate', kind: NEU, title: 'Firing rate', ask: 'Is this neuron steady, or does it drift?', w: 8, h: 2, p: U.rate, sub: unitName, uses: ['unit'], clock: true, help: 'Smoothed spikes per second across the whole recording. A neuron that fades away or appears halfway may have drifted off the probe, so compare conditions with care.' },
   { id: 'population', kind: NEU, title: 'Population activity', ask: 'Do neurons rise and fall together?', w: 8, h: 4, p: U.population, bar: () => sortPick(), foot: () => legend('div', '−3', '3', 'SD from each neuron’s average'), uses: ['unit'], clock: true, help: 'Each row is a neuron, coloured by how far it is above or below its own average. Vertical stripes mean many neurons changed at once.' },
-  { id: 'path', kind: NEU, title: 'Population path', ask: 'How does the whole group move through a trial?', w: 4, h: 4, p: U.path, foot: pathFoot, uses: ['group'], lack: trials, help: 'All neurons squeezed into three dimensions with PCA. Each loop is the average path for one condition, with a dot where the trial starts. Loops that stay apart mean the group carries information about the condition. Drag to turn it.' },
+  { id: 'path', kind: NEU, title: 'Population path', ask: 'How does the whole group move through a trial?', tone: 'trial', w: 4, h: 4, p: U.path, foot: pathFoot, uses: ['group'], lack: trials, help: 'All neurons squeezed into three dimensions with PCA. Each loop is the average path for one condition, with a dot where the trial starts. Loops that stay apart mean the group carries information about the condition. Drag to turn it.' },
   { id: 'pair', kind: NEU, title: 'Two neurons', ask: 'Does one neuron fire right after another?', w: 5, h: 3, p: U.pair, foot: pairFoot, uses: ['unit', 'mate'], help: 'Spikes of the second neuron around each spike of the first. The band is what chance gives: spikes are moved at random within 10 ms windows, and 95% of shuffles stay inside it everywhere. A sharp peak just after zero fits a direct connection, but timing alone can’t prove one.' },
   { id: 'links', kind: NEU, title: 'Possible connections', ask: 'Which neurons might drive each other?', w: 4, h: 4, p: U.links, foot: linksFoot, uses: ['unit'], help: 'Every pair is checked for a sharp change 1 to 4 ms after one neuron fires. Arrows mean more spikes, flat ends mean fewer. Suppression is harder to detect, so some is missed. Two neurons on the same electrode can hide each other’s spikes and look linked. Click a line to see that pair.' },
   { id: 'gaps', kind: NEU, title: 'Time between spikes', ask: 'Is this really one neuron?', w: 4, h: 3, p: U.gaps, foot: gapsFoot, uses: ['unit'], help: 'How long the neuron waits between spikes, on a stretched scale. The red zone is under 1.5 ms, too fast for one neuron. A bump near 3 to 6 ms means it fires in bursts.' },
@@ -122,7 +122,7 @@ const VIEWS = [
   { id: 'types', kind: NEU, title: 'Cell types', ask: 'Which neurons have narrow, fast spikes?', w: 4, h: 3, p: U.types, foot: () => 'Up: spikes per second. Narrow is under 0.4 ms.', uses: ['unit'], lack: () => (S.res?.neu && S.res.neu.width.some((v) => v !== null) ? '' : 'Needs spike waveforms with a sampling rate.'), help: 'Narrow spikes with high rates are often fast-spiking inhibitory neurons, and broad ones are often excitatory. It’s a useful guess, not proof. Click a dot to choose that neuron.' },
   { id: 'score', kind: MOD, title: 'Model scorecard', ask: 'What does a simple model neuron explain, and what does it miss?', w: 4, h: 4, custom: scorePanel, uses: ['unit', 'model', 'group'], help: `A simple neuron is fitted to this one and run ${W.REPEATS} times. The bar is where 99% of runs should land, and the dot is the recording. A dot outside the bar means the real neuron probably does something the model can’t. By luck alone, even the right model misses 2 or 3 checks in 100. The model is told only the average response, from half the trials.` },
   { id: 'twin', kind: MOD, title: 'Model next to recording', ask: 'Does the model answer trials like the real neuron?', w: 5, h: 4, p: W.twin, foot: html(() => W.twin.foot()), uses: ['unit', 'model', 'group'], lack: trials, help: 'The same trials twice: recorded spikes on top, one run of the model below. The lines compare their averages, using only trials that were held back from the model. The band is where 95% of runs fall.' },
-  { id: 'both', kind: MOD, title: 'Gaps, model and real', ask: 'Does the model time its spikes like the real neuron?', w: 4, h: 3, p: W.both, foot: html(() => W.both.foot()), uses: ['unit', 'model'], help: 'How long each waits between spikes. Where orange rises above the grey band, the real neuron does something extra. Extra short gaps mean bursts.' },
+  { id: 'both', kind: MOD, title: 'Gaps, model and real', ask: 'Does the model time its spikes like the real neuron?', w: 4, h: 3, p: W.both, foot: html(() => W.both.foot()), uses: ['unit', 'model'], help: 'How long each waits between spikes. Where orange rises above the model’s band, the real neuron does something extra. Extra short gaps mean bursts.' },
   { id: 'volts', kind: MOD, title: 'Inside the model', ask: 'What makes the model fire?', w: 8, h: 3, p: W.volts, foot: html(() => W.volts.foot()), uses: ['unit', 'model'], clock: true, help: 'The model’s voltage climbs when its input pushes it, leaks back toward rest, and gives a spike at the threshold. Noise makes each run different, so its spikes won’t match the recorded ones one by one. Drag sideways to move through time.' },
   { id: 'brain', kind: BOTH, title: 'Brain', ask: 'Where in the brain is it happening?', w: 5, h: 4, custom: brainPanel, uses: ['region', 'fmri'], clock: true, help: 'Drag to turn the brain and click a region to choose it. Positions are real, but the folds are drawn, not scanned.' },
   { id: 'matrix', kind: F, title: 'Connections', ask: 'Which regions rise and fall together?', w: 4, h: 4, p: P.matrix, bar: matrixBar, foot: matrixFoot, uses: ['region', 'fmri'], clock: true, help: 'Each square is a pair of regions. Orange pairs move together and blue pairs move in opposite directions. Regions in the same network sit side by side.' },
@@ -136,7 +136,8 @@ const VIEWS = [
   { id: 'traces', kind: E, title: 'EEG recording', ask: 'What do the raw brain waves look like?', w: 6, h: 3, p: P.traces, sub: () => '10 seconds around the time below', uses: ['elec', 'eeg'], clock: true, help: 'Voltage at every electrode. Big swings at the front are usually eye blinks.' },
   { id: 'psd', kind: E, title: 'Power spectrum', ask: 'Which rhythms are strongest overall?', w: 3, h: 3, p: P.psd, foot: () => el('span', { innerHTML: `<i class="key" style="background:var(--eeg)"></i>${esc(elecName())} <i class="key" style="background:var(--plot-axis)"></i>all electrodes, µV²/Hz` }), uses: ['elec', 'band', 'eeg'], help: 'How strong each frequency is. A bump above the falling line is a real rhythm, such as alpha near 10 Hz.' },
 ];
-for (const q of VIEWS) { const why = q.lack; q.lack = () => (loaded(q.kind) ? why?.() || '' : 'no data'); q.ok = () => !q.lack(); }
+const TONE = { [NEU]: 'neu', [MOD]: 'model', [F]: 'fmri', [E]: 'eeg', [BOTH]: 'fmri' };
+for (const q of VIEWS) { q.color = `var(--${q.tone || TONE[q.kind]})`; const why = q.lack; q.lack = () => (loaded(q.kind) ? why?.() || '' : 'no data'); q.ok = () => !q.lack(); }
 const STARTS = {
   neu: [['First look', ['raster', 'cells']], ['One neuron up close', ['response', 'tuning', 'gaps', 'shape']], ['Who talks to whom', ['links', 'pair']], ['Model it', ['score', 'twin', 'both']]],
   scan: [['First look', ['brain', 'strongest', 'signal', 'spectro']], ['Networks', ['matrix', 'ring']], ['EEG rhythms', ['scalp', 'psd', 'spectro']]],
@@ -147,7 +148,7 @@ function rasterBar() { const b = sortPick(), g = seg('Time span', [['10', '10 s'
 function responseBar() { const g = seg('Conditions', [['best', 'Preferred'], ['all', 'All']], () => S.respShow, (k) => { S.respShow = k; }), y = g.sync; g.sync = () => { y(); g.hidden = S.res.neu.trials.labels.length < 2; }; return g; }
 const swatch = (c, t) => `<span><i class="key" style="background:${c}"></i>${esc(t)}</span>`;
 function condLegend() { const T = S.res.neu.trials; return T.labels.length < 2 || T.labels.length > 12 ? '' : el('span', { className: 'nets', innerHTML: T.labels.map((l, i) => swatch(U.condColor(i), l)).join('') }); }
-function responseFoot() { const T = S.res.neu.trials; if (T.labels.length < 2) return 'Band: 95% interval'; if (S.respShow === 'all') return condLegend(); const b = U.response.best(); return el('span', { className: 'nets', innerHTML: swatch(U.condColor(b), `${T.labels[b]}, with 95% interval`) + swatch('var(--plot-axis)', 'average of the others') }); }
+function responseFoot() { const T = S.res.neu.trials; if (T.labels.length < 2) return 'Band: 95% interval'; if (S.respShow === 'all') return condLegend(); const b = U.response.best(); return el('span', { className: 'nets', innerHTML: swatch('var(--trial-line)', `${T.labels[b]}, with 95% interval`) + swatch('var(--plot-axis)', 'average of the others') }); }
 function tuningFoot() {
   const t = S.res.neu.tuning, T = S.res.neu.trials, u = S.unit, yes = t.q[u] < 0.05;
   return `${unitName()}: ${yes ? `prefers ${T.labels[t.best[u]]}` : 'no clear preference'}, adjusted p ${P.pval(t.q[u])}. Selectivity ${num(t.select[u])} (chance gives up to ${num(t.chance[u])}).`;
@@ -164,7 +165,7 @@ function cellsPanel(body, head) {
   const pick = sortPick(), box = el('div', { className: 'cells' }), tb = el('tbody'); head.append(pick); let built = '';
   body.append(box);
   return { full() {
-    pick.sync(); const n = S.info.neu, r = S.res.neu, t = r.tuning?.p ? r.tuning : null, T = r.trials, key = `${S.version},${S.sort}`, area = new Set(n.area).size > 1;
+    pick.sync(); const n = S.info.neu, r = S.res.neu, t = r.tuning?.p ? r.tuning : null, T = r.trials, key = `${S.version},${S.sort},${theme.id}`, area = new Set(n.area).size > 1;
     if (built !== key) {
       built = key; tb.innerHTML = U.order().map((u) => `<tr data-u="${u}"><th scope="row"><button type="button">${esc(n.names[u])}</button></th>${area ? `<td>${esc(n.area[u])}</td>` : ''}<td class="n" title="95% interval ${num(r.rate_lo[u], 1)} to ${num(r.rate_hi[u], 1)}">${num(r.rate[u], 1)} <small>±${num((r.rate_hi[u] - r.rate_lo[u]) / 2, 1)}</small></td><td class="n${r.short[u] > 0.005 ? ' warn' : ''}">${(r.short[u] * 100).toFixed(1)}%</td>${t ? `<td>${t.q[u] < 0.05 ? `<i class="key" style="background:${U.condColor(t.best[u])}"></i>${esc(T.labels[t.best[u]])}` : '<span class="dim">–</span>'}</td>` : ''}</tr>`).join('');
       box.replaceChildren(el('table', {}, el('thead', { innerHTML: `<tr><th scope="col">Neuron</th>${area ? '<th scope="col">Area</th>' : ''}<th scope="col" class="n">Rate</th><th scope="col" class="n">Short gaps</th>${t ? '<th scope="col">Prefers</th>' : ''}</tr>` }), tb));
@@ -173,7 +174,7 @@ function cellsPanel(body, head) {
     tb.querySelectorAll('tr').forEach((q) => { const me = +q.dataset.u === S.unit; q.classList.toggle('on', me); q.querySelector('button').setAttribute('aria-pressed', me); });
   } };
 }
-function scorePanel(body) { const box = el('div', { className: 'score' }); body.append(box); return { full() { box.innerHTML = W.scoreHtml(); } }; }
+function scorePanel(body, head, sub) { const box = el('div', { className: 'score' }); body.append(box); return { full() { box.innerHTML = W.scoreHtml(); sub.textContent = W.scoreSum(); } }; }
 function elecName() { return S.elec >= 0 && S.info.eeg ? S.info.eeg.names[S.elec] : ''; }
 
 function legend(kind, a, b, label) { return el('span', { className: 'lg', innerHTML: `<span>${a}</span><i style="background:linear-gradient(90deg,${ramp(kind)})"></i><span>${b}</span> <span>${label}</span>` }); }
@@ -247,7 +248,7 @@ function linksPanel(body) {
 
 function make(q, body, head, sub) {
   let v;
-  if (q.custom) v = q.custom(body, head);
+  if (q.custom) v = q.custom(body, head, sub);
   else {
     const c = el('canvas', { className: 'fill' }), wrap = el('div', { className: 'canvas-wrap' }, c), foot = el('div', { className: 'foot' });
     c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${q.title}. ${q.ask}`); body.append(wrap); if (q.foot) body.append(foot);
@@ -279,8 +280,15 @@ function changed(ids, fresh) {
   set('sel-unit', i.neu && uses.has('unit')); set('sel-mate', i.neu && uses.has('mate')); set('sel-group', i.neu && uses.has('group') && i.neu.groups.length > 1); set('sel-model', i.neu && uses.has('model'));
   document.body.classList.toggle('plain', !$('side').querySelector(':scope > :is(section, details):not([hidden])')); document.querySelector('.wb-time').hidden = !on.some(({ q }) => q.clock);
   S.showMate = uses.has('mate'); if (S.res) pickMate();
-  on.forEach(({ sec }) => { if (!sec.dataset.seen) { sec.dataset.seen = '1'; watch.observe(sec); } }); showBig(); start(); gallery();
+  on.forEach(({ sec }) => { if (!sec.dataset.seen) { sec.dataset.seen = '1'; watch.observe(sec); } }); showBig(); start(); gallery(); viewBar();
   if (!S.res) return; fresh.forEach((id) => canvas.cards.get(id)?.v.full()); if (S.showMate) canvas.cards.get('raster')?.v.full(); sidebar(); wantResp(); wantPath(); wantModel(); wantSure(); tick();
+}
+// The bottom bar: a button for each view opened for this recording, to take it off the canvas or bring it back
+let known = [];
+function viewBar() {
+  const box = $('view-list'), at = document.activeElement?.dataset?.view; for (const id of canvas.cards.keys()) if (!known.includes(id)) known.push(id);
+  $('foot').hidden = !S.info || !known.length; box.replaceChildren(...known.map((id) => { const q = VIEWS.find((v) => v.id === id), on = canvas.has(id), b = el('button', { type: 'button', textContent: q.title, title: on ? `Take ${q.title} off the canvas` : `Put ${q.title} back on the canvas`, ariaPressed: String(on), onclick: () => (canvas.has(id) ? canvas.remove(id) : canvas.add(id)) }); b.dataset.view = id; b.style.setProperty('--tone', q.color); return b; }));
+  if (at) box.querySelector(`[data-view="${at}"]`)?.focus();
 }
 
 // ----------------------------------------------------------------- updating
@@ -340,7 +348,7 @@ async function analyse(first) {
     S.rmax = p.kind === 'partial' && S.res.fmri ? Math.max(0.05, Math.ceil([...S.res.fmri.fc].reduce((m, r) => (r < 0.999 ? Math.max(m, Math.abs(r)) : m), 0) * 20) / 20) : 0.8;
     if (S.res.eeg) S.band = Math.min(S.band, S.res.eeg.bands.length - 1);
     if (!S.res.coupling) { if (S.map === 'eeg') S.map = 'links'; if (S.scalp === 'fmri') S.scalp = 'now'; }
-    if (first) { if (S.res.neu) firstNeuron(); $('band').replaceChildren(...(S.res.eeg?.bands || []).map((b, i) => el('button', { type: 'button', textContent: b.name, title: `${b.lo} to ${b.hi} Hz`, onclick: () => act.band(i) }))); canvas.load(kindOf(S.info)); }
+    if (first) { if (S.res.neu) firstNeuron(); $('band').replaceChildren(...(S.res.eeg?.bands || []).map((b, i) => el('button', { type: 'button', textContent: b.name, title: `${b.lo} to ${b.hi} Hz`, onclick: () => act.band(i) }))); known = []; canvas.load(kindOf(S.info)); }
     refresh(); tick(); wantResp(); wantPath(); wantModel(); wantSure();
   } catch (e) { note(e.message); } finally { document.body.classList.remove('busy'); }
 }
@@ -360,7 +368,7 @@ async function show(info) {
   if (info.fmri) { const x = info.fmri.xyz; let b = 0, m = 1e9; for (let i = 0; i < x.length / 3; i++) { const d = (x[i * 3] + 25) ** 2 + (x[i * 3 + 1] + 92) ** 2 + (x[i * 3 + 2] - 12) ** 2; if (d < m) { m = d; b = i; } } S.region = b; if (info.nearest) S.elec = info.nearest[b]; }
   const parts = []; if (info.fmri) parts.push(`${info.fmri.names.length} regions, ${info.fmri.volumes} scans, TR ${+info.fmri.tr.toFixed(3)} s`); if (info.eeg) parts.push(`${info.eeg.names.length} electrodes, ${clock(info.eeg.seconds)} at ${+info.eeg.fs.toFixed(1)} Hz`);
   if (info.neu) parts.push(`${info.neu.names.length} neurons, ${info.neu.ticks.length.toLocaleString()} spikes, ${clock(info.neu.duration)}`);
-  $('data-label').innerHTML = `${info.simulated ? '<b class="sim">Simulated sample</b> ' : ''}<span>${parts.join(' · ')}</span>`;
+  $('data-label').innerHTML = `${info.simulated ? '<span class="sim">Simulated sample.</span> ' : ''}<span>${parts.join('. ')}. Everything runs on this computer.</span>`;
   exportMenu(); await analyse(true);
   const say = [...info.notes]; if (info.neu && (info.fmri || info.eeg)) say.push('The neurons and the scan share one time slider here, but nothing links their clocks. Only compare moments if they were recorded together.');
   if (!info.simulated && say.length) note(say);
@@ -370,11 +378,11 @@ function note(m) { const n = $('notes'), a = Array.isArray(m) ? m : m ? [m] : []
 // ------------------------------------------------------------------- export
 function save(name, data, type) { const a = el('a', { href: URL.createObjectURL(new Blob([data], { type })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 function savePng(q, c) {
-  const o = document.createElement('canvas'), g = o.getContext('2d'), k = devicePixelRatio || 1, cs = getComputedStyle(document.documentElement), how = H.verdict(q.id), small = `${12 * k}px "Atkinson Hyperlegible", sans-serif`, lines = [];
+  const o = document.createElement('canvas'), g = o.getContext('2d'), k = devicePixelRatio || 1, cs = getComputedStyle(document.documentElement), how = H.verdict(q.id), font = cs.getPropertyValue('--sans'), small = `${13 * k}px ${font}`, lines = [];
   g.font = small;
   if (how && how.level !== 'wait') for (const w of `How sure? ${how.name}. ${how.say}`.split(' ')) { const s = lines.length ? `${lines.at(-1)} ${w}` : w; if (lines.length && g.measureText(s).width <= c.width - 24 * k) lines[lines.length - 1] = s; else lines.push(w); }
   o.width = c.width; o.height = c.height + (34 + (lines.length && 10 + 16 * lines.length)) * k; // setting the size clears the font
-  g.fillStyle = cs.getPropertyValue('--surface'); g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 34 * k); g.fillStyle = cs.getPropertyValue('--ink'); g.font = `bold ${14 * k}px "Atkinson Hyperlegible", sans-serif`;
+  g.fillStyle = cs.getPropertyValue('--surface'); g.fillRect(0, 0, o.width, o.height); g.fillStyle = cs.getPropertyValue('--plot'); g.fillRect(0, 34 * k, c.width, c.height); g.drawImage(c, 0, 34 * k); g.fillStyle = cs.getPropertyValue('--ink'); g.font = `600 ${15 * k}px ${font}`;
   g.fillText(`${q.title}${S.info.simulated ? ' (simulated data)' : ''}`, 12 * k, 22 * k); g.font = small; g.fillStyle = cs.getPropertyValue('--text-2');
   lines.forEach((s, i) => g.fillText(s, 12 * k, c.height + (34 + 16 * (i + 1)) * k));
   o.toBlob((b) => save(`neurobridge_${q.id}.png`, b, 'image/png'));
@@ -481,7 +489,7 @@ function gallery() {
     const list = VIEWS.filter((q) => q.kind === k && loaded(k) && (!word || `${q.title} ${q.ask} ${q.help}`.toLowerCase().includes(word))); if (!list.length) continue;
     box.append(el('h3', { textContent: name }), el('ul', {}, ...list.map((q) => {
       const on = canvas.has(q.id), why = q.lack(), b = el('button', { type: 'button', disabled: !!why && !on, ariaPressed: String(on), onclick: () => { if (canvas.has(q.id)) canvas.remove(q.id); else { canvas.add(q.id, where); where = null; } } });
-      b.dataset.id = q.id; b.innerHTML = `<svg viewBox="0 0 40 28" aria-hidden="true">${SKETCH[q.id] || ''}</svg><span><b>${esc(q.title)}</b><small>${esc(why || q.ask)}</small></span><i aria-hidden="true">${on ? '✓' : why ? '' : '+'}</i>`; return el('li', {}, b);
+      b.dataset.id = q.id; b.style.setProperty('--tone', q.color); b.innerHTML = `<svg viewBox="0 0 40 28" aria-hidden="true">${SKETCH[q.id] || ''}</svg><span><b>${esc(q.title)}</b><small>${esc(why || q.ask)}</small></span><i aria-hidden="true">${on ? '✓' : why ? '' : '+'}</i>`; return el('li', {}, b);
     })));
   }
   if (!box.children.length) box.append(el('p', { className: 'side-note', textContent: 'Nothing matches. Try a simpler word.' })); box.scrollTop = top; if (focus) box.querySelector(`[data-id="${focus}"]`)?.focus();
@@ -489,9 +497,8 @@ function gallery() {
 let sayTimer; function say(t, label, fn) { const s = $('said'); s.replaceChildren(el('span', { textContent: t })); if (fn) s.append(el('button', { type: 'button', textContent: label, onclick: () => { s.classList.remove('up'); fn(); } })); s.classList.toggle('up', !!fn); clearTimeout(sayTimer); sayTimer = setTimeout(() => s.classList.remove('up'), 6000); }
 canvas = createCanvas({ grid: $('views'), say, views: VIEWS, make, changed, openGallery, sure: (q) => (S.res && q.ok() ? H.verdict(q.id) : null) });
 
-const dark = matchMedia('(prefers-color-scheme: dark)');
-const applyTheme = () => { setTheme(dark.matches); P.refreshInk(); S.version++; refresh(); wantSure(); };
-dark.addEventListener('change', applyTheme); setTheme(dark.matches); P.refreshInk();
+// A new theme only repaints. Nothing is worked out again.
+P.refreshInk(); addEventListener('themechange', () => { P.refreshInk(); refresh(); });
 $('unit').onchange = (e) => act.unit(+e.target.value); $('mate').onchange = (e) => { S.touched = true; S.mate = +e.target.value; refresh(); };
 for (const k of ['lif', 'after', 'group']) $('m-' + k).onchange = (e) => { W.model.opt[k] = e.target.checked; if (k === 'lif' && !e.target.checked) W.model.opt.after = false; W.model.hand = null; modelSide(); wantModel(); };
 for (const k of Object.keys(KNOBS)) { $('m-' + k).oninput = (e) => { $(`m-${k}-out`).textContent = +e.target.value + KNOBS[k]; }; $('m-' + k).onchange = (e) => { const p = W.model.hand || W.settings(); if (!p) return; W.model.hand = { ...p, [k]: +e.target.value }; modelSide(); wantModel(); }; }
@@ -513,7 +520,7 @@ if (innerWidth <= 860) $('set-fmri').open = false;
 // Python starts loading straight away, so it's usually ready by the time something is chosen
 const cover = (t, m) => { $('cover-title').textContent = t; $('cover-text').textContent = m; $('cover').hidden = false; };
 const ready = (async () => {
-  const [{ engine: en, native }] = await Promise.all([startEngine((m) => { $('cover-text').textContent = m; }), loadPairs(), loadModel(), document.fonts?.load('12px "Atkinson Hyperlegible"').catch(() => {})]);
+  const [{ engine: en, native }] = await Promise.all([startEngine((m) => { $('cover-text').textContent = m; }), loadPairs(), loadModel(), Promise.all(['', 'bold '].map((b) => document.fonts?.load(b + P.FONT))).catch(() => {})]);
   engine = en; $('engine-note').textContent = native ? 'Analysis is running in Python on this computer.' : 'Analysis is running in Python inside this page.';
 })();
 ready.catch((e) => console.error(e));

@@ -40,16 +40,19 @@ Static site, no build step, ES modules.
 - `neurons.js`, `panels.js` (fMRI and EEG), `model-views.js`: how views draw. Each has `draw(g, w, h)` and may have `hover`, `click`, `drag`.
 - `model.js`: fitting, running and scoring the model neuron. `python/neurobridge/model.py` is the slow reference it's checked against.
 - `sure.js`: the "How sure?" line under every view. It only puts words to numbers. The statistics are in `python/neurobridge/sure.py`, fetched when a view on the canvas needs them (`FROM`, `CALL`). Levels: `yes` clear, `no` not clear, `none` tested and nothing found, `raw` as recorded, `rough` no honest number, `wait`.
+- `assets/css/theme.css`: every color, font and corner, for dark and light. Styles, canvas and WebGL drawings and saved pictures all read it (`color.js`, `refreshInk` in `panels.js`), and a test fails if a color is set anywhere else. `theme.js` picks the theme and fires `themechange`, which repaints without recalculating.
+- `site.css` is shared by all pages, `workbench.css` is the Workbench's. Lesson 1's opening is `lif-parts.js`.
 - `canvas.js`, `layout.js`: adding, moving, resizing and remembering cards. `sketches.js`: small drawings for the "Add a view" list.
 
 **Adding a view:** write its drawing code, add an entry to `VIEWS` with `ask`, `help` and `uses`, add a sketch, add its answer to `VERDICT` in `sure.js` (a test fails without one), then test it and list it in the README.
 
 **Easy to get wrong**
 
-- Module addresses end in `?v=6`. The number must be the same everywhere, or the browser loads a module twice and state splits. When files in `assets/js/wb/` or the CSS change, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module, style and picture addresses end in `?v=7`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
 - After editing `wasm/*.c`, run `sh wasm/build.sh` (needs clang and wasm-ld) and commit the `.wasm` files.
-- Colors have meanings: orange neurons, teal second neuron, blue fMRI, violet EEG, grey model. Check light and dark mode, and phone width.
+- Colors have meanings: orange neurons, pink second neuron, yellow trials, responses and input, blue fMRI, violet EEG, pale or dark grey model. Tests check that words are readable and that these look different to colorblind people. In light mode, draw trials with `--trial-line` and write with `--trial`. Check light and dark mode, and phone width.
+- One filled button per screen. Titles 38px, buttons 42px, corners 3px, dots every 20px.
 - "Nothing found" must never read as proof of nothing. Say what could be missed.
 - Numbers quoted in the "How sure?" text (false alarm rates, links found in the sample) were measured. If you change a method in `sure.py`, measure again and update the text and README.
 - Never count fMRI samples as images or as waves kept by the filter. Use `connect.independent`, which gives a number for each pair (`neff`). Test anything new on slow (1/f) noise as well as even noise: even noise hid an 89% false alarm rate.
@@ -83,13 +86,14 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 - Model neuron next to a recorded one: 4 views, including the scorecard
 - "How sure are we?": an answer under all 28 views, drawn intervals, and an export
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
+- Patchbay step 1: the new look on every page, with dark, light and match-my-computer
 
 **On the `accounts` branch, not merged**
 - Optional sign-in, saved progress, account and privacy pages, database rules (design: `docs/accounts-design.md` on that branch)
 - Tested only against a stand-in for Firebase. Real sign-in and the rules have not been tested, and the rules are not published.
 - GitHub and Microsoft sign-in are off until their keys are in Firebase. ORCID is wanted too, but needs Firebase's Identity Platform upgrade, so ask first (cost).
 - The privacy page still needs a contact address.
-- It is behind `main`. Expect conflicts in `workbench/index.html`, `index.html` and `README.md`.
+- It is well behind `main`, which has a new look since. Expect conflicts in every page, the styles and `README.md`.
 
 **Not proven yet**
 - No real recording has been analyzed, only simulated data and a tiny test `.nwb` file.
@@ -105,8 +109,15 @@ Build these before testing on real data, in this order:
 1. ~~Neuron recordings~~ done
 2. ~~Model neuron next to the data~~ done
 3. ~~"How sure are we?"~~ done
-4. **Compare two conditions** ← next. Reuse `sure.py` for the interval on the difference
-5. "Explain this view"
-6. Machine learning on any view's data
+4. **Patchbay**, a redesign where views are modules joined by cables. One step at a time, each waiting for the owner's OK:
+   - ~~1 Look and themes~~ done
+   - **2a Free canvas** ← next: an id per card so a view can be opened twice, move, zoom, group, undo. Old saved layouts must still open
+   - 2b Cables: drawn only where data really flows, and reconnecting changes the analysis
+   - 3a Appearance settings and theme editor, 3b Analysis settings (measure "How sure?" again for each)
+   - 4 Build your own modules and charts. Plan it with the owner before coding
+   - Show the owner designs for zoom controls, settings panels, the command bar and the phone layout before building them
+5. Compare two conditions. Reuse `sure.py` for the interval on the difference
+6. "Explain this view"
+7. Machine learning on any view's data
 
 After that: a real public dataset (license first), then finishing accounts and the final version on Firebase. Still undecided: the product's new name, the support address, and a license for the code.

@@ -8,21 +8,21 @@
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..700&family=JetBrains+Mono:wght@400;600&display=swap">
-  <link rel="stylesheet" href="../assets/css/site.css?v=6">
-  <link rel="stylesheet" href="../assets/css/workbench.css?v=6">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:ital,wght@0,400;0,600;1,400&display=swap">
+  <link rel="stylesheet" href="../assets/css/theme.css?v=7">
+  <link rel="stylesheet" href="../assets/css/site.css?v=7">
+  <link rel="stylesheet" href="../assets/css/workbench.css?v=7">
+  <script src="../assets/js/theme.js?v=7"></script>
 </head>
 <body class="wb plain">
   <a class="skip" href="#views">Skip to views</a>
-  <header class="wb-head">
-    <a class="brand" href="../" aria-label="NeuroBridge home">
-      <svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 15 H9 C11 15 11 12 13 12 L15 12 L16.5 2 L18 18 L19.5 15 H33" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      NeuroBridge
-    </a>
-    <h1>Workbench</h1>
+  <header class="site-head wb-head">
+    <a class="brand" href="../" aria-label="NeuroBridge home">NeuroBridge</a>
+    <nav class="switch" aria-label="Main"><a href="./" aria-current="page">Workbench</a><a href="../learn/lif/">Learn</a></nav>
+    <h1 class="visually-hidden">Workbench</h1>
     <div class="wb-data" id="data-label"></div>
     <div class="wb-actions">
-      <button type="button" id="add-btn" class="btn primary" hidden>Add a view</button>
+      <button type="button" id="add-btn" class="btn" hidden>Add a view</button>
       <details class="menu" id="data-menu"><summary class="btn">Data</summary><div class="menu-body">
         <button type="button" id="open-btn"><b>Open your files</b><span>neurons, fMRI, EEG or tables</span></button>
         <button type="button" id="s-neurons"><b>Simulated neurons</b><span>48 neurons on a probe</span></button>
@@ -32,6 +32,7 @@
         <button type="button" id="tidy"><b>Tidy up</b><span>close the gaps between views</span></button>
         <button type="button" id="clear"><b>Clear the canvas</b><span>remove every view</span></button>
       </div></details>
+      <details class="menu theme-menu"><summary class="btn">Theme</summary></details>
       <details class="menu" id="export-menu" hidden><summary class="btn">Export</summary><div class="menu-body" id="export-list"></div></details>
     </div>
   </header>
@@ -101,11 +102,16 @@
     </aside>
   </div>
 
-  <footer class="wb-time" hidden>
-    <button type="button" id="play" class="btn" aria-label="Play">Play</button>
-    <label class="visually-hidden" for="time">Time in the recording</label>
-    <input type="range" id="time" min="0" max="1" step="0.1" value="0">
-    <output id="time-out" for="time">0:00</output>
+  <footer class="wb-foot" id="foot" hidden>
+    <b id="views-h">Views on the canvas</b>
+    <div class="wb-views" id="view-list" role="group" aria-labelledby="views-h"></div>
+    <div class="wb-time" hidden>
+      <button type="button" id="play" class="btn" aria-label="Play">Play</button>
+      <label class="visually-hidden" for="time">Time in the recording</label>
+      <input type="range" id="time" min="0" max="1" step="0.1" value="0">
+      <output id="time-out" for="time">0:00</output>
+    </div>
+    <span class="wb-hint">Drag a view by its title.</span>
   </footer>
 
   <div id="tip" class="plot-tip" hidden></div>
@@ -135,6 +141,6 @@
       <div class="od-foot"><span></span><button type="button" class="btn" id="od-cancel">Cancel</button><button type="button" class="btn primary" id="od-go">Open</button></div>
     </form>
   </dialog>
-  <script type="module" src="../assets/js/wb/app.js?v=6"></script>
+  <script type="module" src="../assets/js/wb/app.js?v=7"></script>
 </body>
 </html>

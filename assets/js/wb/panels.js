@@ -1,15 +1,21 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
 // All of them read the shared state S and call act.* to change it.
-import { css, rgb, netCss, theme } from './color.js?v=6';
-import { niceTicks } from '../plot.js';
+import { css, rgb, netCss, readTheme, theme } from './color.js?v=7';
+import { niceTicks } from '../plot.js?v=7';
 
 let S, act;
 export function connect(state, actions) { S = state; act = actions; }
 
 const v = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-export let ink;
-export function refreshInk() { ink = { neu: v('--neu'), mate: v('--mate'), ink: v('--ink'), t2: v('--text-2'), grid: v('--plot-grid'), axis: v('--plot-axis'), surf: v('--surface'), fmri: v('--fmri'), eeg: v('--eeg') }; }
-export const FONT = '12px "Atkinson Hyperlegible", system-ui, sans-serif';
+export let ink, FONT;
+// Every color and font a drawing uses comes from assets/css/theme.css. Call again when the theme changes.
+export function refreshInk() {
+  readTheme(v); FONT = v('--plot-font');
+  ink = { neu: v('--neu'), mate: v('--mate'), trial: v('--trial-line'), model: v('--model'), fmri: v('--fmri'), eeg: v('--eeg'), quiet: v('--spike-quiet'), fast: v('--too-fast'), ink: v('--ink'), t2: v('--text-2'), grid: v('--plot-grid'), axis: v('--plot-axis'), plot: v('--plot'), pick: v('--bar') };
+}
+// Sizes shared by every chart: lines, the shading for an interval, and dashed marker lines
+export const LINE = 2.2, BAND = 0.25;
+export function marker(g, pts, color = ink.t2) { g.setLineDash([4, 4]); line(g, pts, color, 1); g.setLineDash([]); }
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const num = (x, d = 2) => (x === null || !Number.isFinite(x) ? '–' : (x < 0 ? '−' : '') + Math.abs(x).toFixed(d));
 export const pval = (q) => (q < 0.001 ? '< 0.001' : q.toFixed(3));
@@ -36,7 +42,7 @@ export function raster(cache, key, w, h, paint) {
   return cache.c;
 }
 export function text(g, s, x, y, o = {}) { g.font = o.font || FONT; g.fillStyle = o.color || ink.t2; g.textAlign = o.align || 'left'; g.textBaseline = o.base || 'middle'; if (o.max) while (s.length > 2 && g.measureText(s).width > o.max) s = s.slice(0, -2) + '…'; g.fillText(s, x, y); }
-export function line(g, pts, color, w = 2) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = color; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); }
+export function line(g, pts, color, w = LINE) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = color; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); }
 export function axes(g, b, xs, ys, fx, fy, xl, X, Y) {
   g.lineWidth = 1; g.strokeStyle = ink.grid;
   for (const y of ys) { const p = Math.round(Y(y)) + 0.5; g.beginPath(); g.moveTo(b.l, p); g.lineTo(b.r, p); g.stroke(); text(g, fy(y), b.l - 6, p, { align: 'right' }); }
@@ -57,7 +63,7 @@ export const matrix = {
   draw(g, w, h) {
     const f = S.res.fmri, fc = currentFC(), o = f.order, n = o.length, b = this.box(w, h);
     const hide = S.clear && !S.win && f.neff;
-    const pic = raster(mat, [S.version, S.win?.start, hide, theme.dark].join(), n, n, (d) => {
+    const pic = raster(mat, [S.version, S.win?.start, hide, theme.id].join(), n, n, (d) => {
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
         const r = fc[o[i] * n + o[j]], k = (i * n + j) * 4; let c = i === j ? rgb('div', 0) : rgb('div', r / S.rmax);
         if (hide && i !== j) { const q = ci(r, samples(o[i], o[j])); if (!q || (q[0] <= 0 && q[1] >= 0)) c = rgb('div', 0); }
@@ -67,7 +73,7 @@ export const matrix = {
     g.imageSmoothingEnabled = false; g.drawImage(pic, b.x, b.y, b.s, b.s);
     const u = b.s / n;
     for (let i = 0; i < n; i++) { g.fillStyle = netCss(f.net[o[i]], f.nets); g.fillRect(b.x - 9, b.y + i * u, 6, u + .5); g.fillRect(b.x + i * u, b.y + b.s + 3, u + .5, 6); }
-    g.strokeStyle = ink.surf; g.lineWidth = 1;
+    g.strokeStyle = ink.plot; g.lineWidth = 1;
     for (let i = 1; i < n; i++) if (f.net[o[i]] !== f.net[o[i - 1]]) { const p = Math.round(i * u); g.beginPath(); g.moveTo(b.x + p, b.y); g.lineTo(b.x + p, b.y + b.s); g.moveTo(b.x, b.y + p); g.lineTo(b.x + b.s, b.y + p); g.stroke(); }
     if (S.region >= 0) { const k = o.indexOf(S.region); g.strokeStyle = ink.ink; g.lineWidth = 1.5; const z = Math.max(u, 3); g.strokeRect(b.x, b.y + k * u + u / 2 - z / 2, b.s, z); g.strokeRect(b.x + k * u + u / 2 - z / 2, b.y, z, b.s); }
   },
@@ -87,8 +93,8 @@ export const signalView = {
     axes(g, b, timeTicks(0, duration(), Math.max(3, w / 60)), [-2, 0, 2], clock, (y) => num(y, 0), '', X, Y);
     const row = (a, i, len) => Array.from({ length: len }, (_, t) => [X(t * f.tr), Y(Math.max(-3.2, Math.min(3.2, a[i * len + t])))]);
     const c = S.res.coupling;
-    if (c && S.elec >= 0) { const m = c.predicted.shape; line(g, row(c.predicted, S.band * m[1] + S.elec, m[2]), ink.eeg, 1.75); }
-    if (S.region >= 0) line(g, row(f.ts, S.region, n), ink.fmri, 2);
+    if (c && S.elec >= 0) { const m = c.predicted.shape; line(g, row(c.predicted, S.band * m[1] + S.elec, m[2]), ink.eeg); }
+    if (S.region >= 0) line(g, row(f.ts, S.region, n), ink.fmri);
     cursor(g, X(S.t), b.t, b.b);
   },
   hover(x, y, w) { const t = timeHit(x, w, 34); if (t === null || S.region < 0) return null; const f = S.res.fmri, i = Math.min(Math.round(t / f.tr), f.ts.shape[1] - 1); return `${clock(t)}<br><b>${num(f.ts[S.region * f.ts.shape[1] + i])}</b> SD from average`; },
@@ -100,7 +106,7 @@ const spc = {};
 export const spectro = {
   draw(g, w, h) {
     const e = S.res.eeg, [, nt, nf] = e.spec.shape, b = timeBox(w, h, 40), i0 = S.elec * nt * nf;
-    const pic = raster(spc, [S.version, S.elec, theme.dark].join(), nt, nf, (d) => {
+    const pic = raster(spc, [S.version, S.elec, theme.id].join(), nt, nf, (d) => {
       const a = Float32Array.from(e.spec.subarray(i0, i0 + nt * nf)).sort(), lo = a[Math.floor(a.length * .05)], hi = a[Math.floor(a.length * .995)];
       for (let t = 0; t < nt; t++) for (let k = 0; k < nf; k++) { const c = rgb('amt', Math.max(0, (e.spec[i0 + t * nf + k] - lo) / (hi - lo))), q = ((nf - 1 - k) * nt + t) * 4; d[q] = c[0]; d[q + 1] = c[1]; d[q + 2] = c[2]; d[q + 3] = 255; }
     });
@@ -108,8 +114,7 @@ export const spectro = {
     g.imageSmoothingEnabled = false; g.drawImage(pic, X(0), b.t, X(nt * e.step) - X(0), b.b - b.t);
     axes(g, b, timeTicks(0, duration(), Math.max(3, w / 60)), [], clock, null, '', X, Y);
     for (const q of niceTicks(0, fm, Math.max(2, h / 50))) text(g, `${q} Hz`, b.l - 5, Math.max(Y(q), b.t + 5), { align: 'right' });
-    const B = e.bands[S.band]; g.strokeStyle = ink.ink; g.setLineDash([4, 3]); g.lineWidth = 1;
-    for (const q of [B.lo, B.hi]) { g.beginPath(); g.moveTo(b.l, Y(q)); g.lineTo(b.r, Y(q)); g.stroke(); } g.setLineDash([]);
+    const B = e.bands[S.band]; for (const q of [B.lo, B.hi]) marker(g, [[b.l, Y(q)], [b.r, Y(q)]], ink.ink);
     cursor(g, X(S.t), b.t, b.b);
   },
   hover(x, y, w, h) { const t = timeHit(x, w, 40), e = S.res.eeg, [, nt, nf] = e.spec.shape, b = timeBox(w, h, 40), k = Math.floor((b.b - y) / (b.b - b.t) * nf); if (t === null || k < 0 || k >= nf) return null; const i = Math.min(Math.round(t / e.step), nt - 1); return `${clock(t)}, ${e.sf[k].toFixed(1)} Hz<br><b>${(10 ** e.spec[S.elec * nt * nf + i * nf + k]).toPrecision(3)}</b> µV²/Hz`; },
@@ -122,12 +127,12 @@ export const psd = {
     const e = S.res.eeg, nf = e.f.length, b = { l: 44, r: w - 14, t: 10, b: h - 34 }, a = Array.from(e.psd.subarray(S.elec * nf, (S.elec + 1) * nf), (p) => Math.log10(Math.max(p, 1e-6)));
     let lo = 1e9, hi = -1e9; for (const p of e.psd) { const q = Math.log10(Math.max(p, 1e-6)); lo = Math.min(lo, q); hi = Math.max(hi, q); } lo = Math.floor(lo); hi = Math.ceil(hi);
     const fm = e.f[nf - 1], X = (q) => b.l + q / fm * (b.r - b.l), Y = (p) => b.b - (p - lo) / (hi - lo) * (b.b - b.t), B = e.bands[S.band];
-    g.fillStyle = css('amt', theme.dark ? .3 : .16); g.fillRect(X(B.lo), b.t, X(Math.min(B.hi, fm)) - X(B.lo), b.b - b.t);
+    g.fillStyle = ink.grid; g.fillRect(X(B.lo), b.t, X(Math.min(B.hi, fm)) - X(B.lo), b.b - b.t);
     const ys = []; for (let p = lo; p <= hi; p++) ys.push(p);
     axes(g, b, niceTicks(0, fm, Math.max(3, w / 70)), ys, (q) => String(q), (p) => (p >= 0 && p < 4 ? String(10 ** p) : p < 0 && p > -3 ? String(10 ** p) : `1e${p}`), 'Hz', X, Y);
     const mean = Array.from({ length: nf }, (_, k) => { let s = 0; const c = e.psd.shape[0]; for (let i = 0; i < c; i++) s += Math.log10(Math.max(e.psd[i * nf + k], 1e-6)); return s / c; });
-    const u = sureOf('eeg')?.spectrum; if (u) { const m = S.elec * nf; g.beginPath(); a.forEach((p, k) => g.lineTo(X(e.f[k]), Y(p + Math.log10(u.high[m + k])))); for (let k = nf - 1; k >= 0; k--) g.lineTo(X(e.f[k]), Y(a[k] + Math.log10(u.low[m + k]))); g.closePath(); g.fillStyle = ink.eeg; g.globalAlpha = 0.26; g.fill(); g.globalAlpha = 1; }
-    line(g, mean.map((p, k) => [X(e.f[k]), Y(p)]), ink.axis, 1.5); line(g, a.map((p, k) => [X(e.f[k]), Y(p)]), ink.eeg, 2);
+    const u = sureOf('eeg')?.spectrum; if (u) { const m = S.elec * nf; g.beginPath(); a.forEach((p, k) => g.lineTo(X(e.f[k]), Y(p + Math.log10(u.high[m + k])))); for (let k = nf - 1; k >= 0; k--) g.lineTo(X(e.f[k]), Y(a[k] + Math.log10(u.low[m + k]))); g.closePath(); g.fillStyle = ink.eeg; g.globalAlpha = BAND; g.fill(); g.globalAlpha = 1; }
+    line(g, mean.map((p, k) => [X(e.f[k]), Y(p)]), ink.axis, 1.5); line(g, a.map((p, k) => [X(e.f[k]), Y(p)]), ink.eeg);
   },
   hover(x, y, w) { const e = S.res.eeg, nf = e.f.length, q = (x - 44) / (w - 58) * e.f[nf - 1]; if (q < 0 || q > e.f[nf - 1]) return null; const k = Math.max(0, Math.min(nf - 1, Math.round(q / (e.f[1] - e.f[0])) - 1)), u = sureOf('eeg')?.spectrum; return `${e.f[k].toFixed(1)} Hz<br><b>${e.psd[S.elec * nf + k].toPrecision(3)}</b> µV²/Hz${u ? `<br>95% interval ${(e.psd[S.elec * nf + k] * u.low[S.elec * nf + k]).toPrecision(3)} to ${(e.psd[S.elec * nf + k] * u.high[S.elec * nf + k]).toPrecision(3)}` : ''}`; },
   click(x, y, w) { const e = S.res.eeg, q = (x - 44) / (w - 58) * e.f[e.f.length - 1], i = e.bands.findIndex((B) => q >= B.lo && q < B.hi); if (i >= 0) act.band(i); },
@@ -170,8 +175,8 @@ export const scalp = {
     for (const s of [-1, 1]) { g.beginPath(); g.ellipse(G.cx + s * (G.r + 2), G.cy, 6, 17, 0, 0, 7); g.stroke(); }
     g.save(); g.beginPath(); g.arc(G.cx, G.cy, G.r, 0, 7); g.clip(); g.imageSmoothingEnabled = true; g.drawImage(pic, G.cx - G.r, G.cy - G.r, G.r * 2, G.r * 2); g.restore();
     g.beginPath(); g.arc(G.cx, G.cy, G.r, 0, 7); g.stroke();
-    pts.forEach(([x, y], i) => { const on = i === S.elec; g.beginPath(); g.arc(x, y, on ? 6 : 3, 0, 7); g.fillStyle = ink.ink; g.fill(); g.lineWidth = on ? 2.5 : 1; g.strokeStyle = ink.surf; g.stroke(); });
-    if (S.elec >= 0) { const [x, y] = pts[S.elec], s = S.info.eeg.names[S.elec]; g.font = 'bold ' + FONT; const m = g.measureText(s).width, L = x + 12 + m > G.cx + G.r ? x - 14 - m : x + 9; g.fillStyle = ink.surf; g.beginPath(); g.roundRect(L - 3, y - 9, m + 6, 18, 3); g.fill(); text(g, s, L, y + 1, { color: ink.ink, font: 'bold ' + FONT }); }
+    pts.forEach(([x, y], i) => { const on = i === S.elec; g.beginPath(); g.arc(x, y, on ? 6 : 3, 0, 7); g.fillStyle = ink.ink; g.fill(); g.lineWidth = on ? 2.5 : 1; g.strokeStyle = ink.plot; g.stroke(); });
+    if (S.elec >= 0) { const [x, y] = pts[S.elec], s = S.info.eeg.names[S.elec]; g.font = 'bold ' + FONT; const m = g.measureText(s).width, L = x + 12 + m > G.cx + G.r ? x - 14 - m : x + 9; g.fillStyle = ink.plot; g.beginPath(); g.roundRect(L - 3, y - 9, m + 6, 18, 3); g.fill(); text(g, s, L, y + 1, { color: ink.ink, font: 'bold ' + FONT }); }
   },
   at(x, y, w, h) { const G = this.geo(w, h); let b = -1, m = 484; S.info.eeg.names.forEach((_, i) => { const p = this.xy(i, G), d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < m) { m = d; b = i; } }); return b; },
   hover(x, y, w, h) { const i = this.at(x, y, w, h); if (i < 0) return null; const V = this.values(); return `${esc(S.info.eeg.names[i])}<br><b>${S.scalp === 'fmri' && S.res.coupling ? 'r = ' + num(V.out[i]) : S.scalp === 'now' ? num(V.out[i], 1) + ' SD' : V.out[i].toFixed(1) + ' µV'}</b>`; },
@@ -193,7 +198,7 @@ export const traces = {
     }
     const u = [10, 20, 50, 100, 200, 500].find((q) => q / S.eegScale * rowH > 12) || 500, L = u / S.eegScale * rowH;
     g.strokeStyle = ink.ink; g.lineWidth = 2; g.beginPath(); g.moveTo(b.r - 4, b.b - 6); g.lineTo(b.r - 4, b.b - 6 - L); g.stroke();
-    g.font = FONT; const m = g.measureText(u + ' µV').width; g.fillStyle = ink.surf; g.fillRect(b.r - m - 16, b.b - 15 - L / 2 + 1, m + 6, 16); text(g, u + ' µV', b.r - 12, b.b - 6 - L / 2, { align: 'right', color: ink.ink });
+    g.font = FONT; const m = g.measureText(u + ' µV').width; g.fillStyle = ink.plot; g.fillRect(b.r - m - 16, b.b - 15 - L / 2 + 1, m + 6, 16); text(g, u + ' µV', b.r - 12, b.b - 6 - L / 2, { align: 'right', color: ink.ink });
     if (S.t >= W.start && S.t <= W.start + dur) cursor(g, X(S.t), b.t, b.b);
   },
   row(y, h) { const n = S.info.eeg.names.length, i = Math.floor((y - 6) / (h - 38) * n); return i >= 0 && i < n ? i : -1; },
@@ -206,7 +211,7 @@ const cpt = {};
 export const carpet = {
   draw(g, w, h) {
     const f = S.res.fmri, [n, nt] = f.ts.shape, o = f.order, b = timeBox(w, h, 26), X = (t) => b.l + t / duration() * (b.r - b.l);
-    const pic = raster(cpt, [S.version, theme.dark].join(), nt, n, (d) => { for (let i = 0; i < n; i++) for (let t = 0; t < nt; t++) { const c = rgb('div', f.ts[o[i] * nt + t] / 2.5), k = (i * nt + t) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; } });
+    const pic = raster(cpt, [S.version, theme.id].join(), nt, n, (d) => { for (let i = 0; i < n; i++) for (let t = 0; t < nt; t++) { const c = rgb('div', f.ts[o[i] * nt + t] / 2.5), k = (i * nt + t) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; } });
     g.imageSmoothingEnabled = false; g.drawImage(pic, X(0), b.t, X(nt * f.tr) - X(0), b.b - b.t);
     const u = (b.b - b.t) / n; for (let i = 0; i < n; i++) { g.fillStyle = netCss(f.net[o[i]], f.nets); g.fillRect(b.l - 10, b.t + i * u, 6, u + .5); }
     axes(g, b, timeTicks(0, duration(), Math.max(3, w / 60)), [], clock, null, '', X, null);
@@ -234,7 +239,7 @@ export const ring = {
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (f.adjacency[i * n + j] && i !== sel && j !== sel) arc(i, j, f.net[i] === f.net[j] ? netCss(f.net[i], f.nets) : ink.axis, 1, sel >= 0 ? .16 : .4);
     if (sel >= 0) for (let j = 0; j < n; j++) if (f.adjacency[sel * n + j]) arc(sel, j, css('div', fc[sel * n + j] / S.rmax), 2.5, .95);
     const top = Math.max(...f.degree, 1);
-    for (let i = 0; i < n; i++) { const q = 2.2 + 5 * f.degree[i] / top; g.beginPath(); g.arc(...p[i], q, 0, 7); g.fillStyle = netCss(f.net[i], f.nets); g.fill(); g.lineWidth = i === sel ? 2.5 : 1; g.strokeStyle = i === sel ? ink.ink : ink.surf; g.stroke(); }
+    for (let i = 0; i < n; i++) { const q = 2.2 + 5 * f.degree[i] / top; g.beginPath(); g.arc(...p[i], q, 0, 7); g.fillStyle = netCss(f.net[i], f.nets); g.fill(); g.lineWidth = i === sel ? 2.5 : 1; g.strokeStyle = i === sel ? ink.ink : ink.plot; g.stroke(); }
     text(g, 'Left', cx - r - 12, 12); text(g, 'Right', cx + r + 12, 12, { align: 'right' });
   },
   at(x, y, w, h) { const { p } = this.pts(w, h); let b = -1, m = 300; p.forEach((q, i) => { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < m) { m = d; b = i; } }); return b; },
@@ -253,7 +258,7 @@ export const slices = {
   },
   centre() { const V = S.info.fmri.volume, x = S.info.fmri.xyz, p = this.mm || (S.region >= 0 ? [0, 1, 2].map((i) => x[S.region * 3 + i]) : [0, -18, 12]); return p.map((q, i) => Math.max(0, Math.min(V.image.shape[i] - 1, Math.round((q - V.affine[i * 4 + 3]) / V.affine[i * 4 + i])))); },
   draw(g, w, h) {
-    const V = S.info.fmri.volume, d = V.image.shape, c = this.centre(), col = act.colors(), idx = [0, 0, 0];
+    const V = S.info.fmri.volume, d = V.image.shape, c = this.centre(), col = act.colors(), idx = [0, 0, 0], onScan = v('--on-scan');
     this.layout(w, h).forEach((r, q) => {
       const W = d[r.a], H = d[r.b], cn = slc[q].c || (slc[q].c = document.createElement('canvas')); cn.width = W; cn.height = H; const cg = cn.getContext('2d'), im = cg.createImageData(W, H);
       idx[r.c] = c[r.c];
@@ -263,8 +268,8 @@ export const slices = {
         for (let u = 0; u < 3; u++) im.data[k + u] = m * (1 - al) + (al ? col[l * 4 + u] * al : 0); im.data[k + 3] = 255;
       }
       cg.putImageData(im, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(cn, r.x, r.y, r.w, r.h);
-      const px = r.x + (c[r.a] + .5) / W * r.w, py = r.y + (1 - (c[r.b] + .5) / H) * r.h; g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, r.y); g.lineTo(px, r.y + r.h); g.moveTo(r.x, py); g.lineTo(r.x + r.w, py); g.stroke();
-      if (q) { text(g, 'L', r.x + 4, r.y + 9, { color: '#fff' }); text(g, 'R', r.x + r.w - 4, r.y + 9, { color: '#fff', align: 'right' }); }
+      const px = r.x + (c[r.a] + .5) / W * r.w, py = r.y + (1 - (c[r.b] + .5) / H) * r.h; g.strokeStyle = onScan; g.lineWidth = 1; g.beginPath(); g.moveTo(px, r.y); g.lineTo(px, r.y + r.h); g.moveTo(r.x, py); g.lineTo(r.x + r.w, py); g.stroke();
+      if (q) { text(g, 'L', r.x + 4, r.y + 9, { color: onScan }); text(g, 'R', r.x + r.w - 4, r.y + 9, { color: onScan, align: 'right' }); }
       text(g, `${'xyz'[r.c]} = ${num(c[r.c] * V.affine[r.c * 5] + V.affine[r.c * 4 + 3], 0)} mm`, r.x, r.y + r.h + 11);
     });
   },

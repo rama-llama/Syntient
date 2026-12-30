@@ -1,5 +1,5 @@
 // In-browser Python lab (Pyodide + NumPy). Python only downloads on the first run.
-import { Plot } from './plot.js';
+import { Plot } from './plot.js?v=7';
 
 const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
 const STORE = 'neurobridge.lif.pycode.v1';
@@ -73,7 +73,27 @@ _res${i} = {"V": [float(x) for x in np.asarray(_V${i}).ravel()], "spikes": [floa
 `;
 }
 
-export function initPythonLab({ onPass, reference, makeInput, css }) {
+// Real Python with NumPy, downloaded the first time anything on the page needs it.
+let python = null;
+export function loadPython() {
+  python ||= (async () => {
+    if (!window.loadPyodide) {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = PYODIDE_URL + 'pyodide.js';
+        s.onload = res;
+        s.onerror = () => rej(new Error('Python could not be downloaded. Check your internet connection, or whether your school network blocks cdn.jsdelivr.net.'));
+        document.head.append(s);
+      });
+    }
+    const py = await window.loadPyodide({ indexURL: PYODIDE_URL });
+    await py.loadPackage('numpy');
+    return py;
+  })().catch((e) => { python = null; throw e; });
+  return python;
+}
+
+export function initPythonLab({ onPass, reference, makeInput }) {
   const code = document.getElementById('py-code');
   const run = document.getElementById('py-run');
   const status = document.getElementById('py-status');
@@ -100,25 +120,7 @@ export function initPythonLab({ onPass, reference, makeInput, css }) {
     status.textContent = 'Solution loaded. Read each line and make sure you could have written it.';
   });
 
-  let pyodide = null;
   let plot = null;
-
-  async function ensurePython() {
-    if (pyodide) return pyodide;
-    status.textContent = 'Downloading Python and NumPy (first run only)…';
-    if (!window.loadPyodide) {
-      await new Promise((res, rej) => {
-        const s = document.createElement('script');
-        s.src = PYODIDE_URL + 'pyodide.js';
-        s.onload = res;
-        s.onerror = () => rej(new Error('Python could not be downloaded. Check your internet connection, or whether your school network blocks cdn.jsdelivr.net.'));
-        document.head.append(s);
-      });
-    }
-    pyodide = await window.loadPyodide({ indexURL: PYODIDE_URL });
-    await pyodide.loadPackage('numpy');
-    return pyodide;
-  }
 
   run.addEventListener('click', async () => {
     run.disabled = true;
@@ -126,7 +128,8 @@ export function initPythonLab({ onPass, reference, makeInput, css }) {
     out.textContent = '';
     const log = (s) => { out.textContent += s + '\n'; };
     try {
-      const py = await ensurePython();
+      status.textContent = 'Getting Python and NumPy ready…';
+      const py = await loadPython();
       status.textContent = 'Running…';
       py.setStdout({ batched: log });
       py.setStderr({ batched: log });
@@ -177,7 +180,7 @@ export function initPythonLab({ onPass, reference, makeInput, css }) {
           : `<b>${c.name}:</b> right number of spikes, but times are off by up to ${worst.toFixed(2)} ms. Record (k + 1) * dt.`);
       }
     });
-    if (allPass) rows.push(`<div class="check ok"><span><b>All tests pass.</b> You've written a spiking-neuron simulator. Your trace (orange) is drawn over the reference (blue) below.</span></div>`);
+    if (allPass) rows.push(`<div class="check ok"><span><b>All tests pass.</b> You've written a spiking-neuron simulator. Below, your trace is the dashed orange line, drawn over the reference.</span></div>`);
     results.innerHTML = rows.join('');
     if (allPass) onPass();
 
@@ -191,10 +194,10 @@ export function initPythonLab({ onPass, reference, makeInput, css }) {
     });
     plot.set({
       lines: [
-        { x: t, y: Array.from(ref.V), color: css('--accent'), width: 3, label: 'reference' },
-        { x: t, y: got[0].V, color: css('--spike'), width: 1.5, label: 'yours', dash: [5, 4] },
+        { x: t, y: Array.from(ref.V), color: '--model', width: 3, label: 'reference' },
+        { x: t, y: got[0].V, color: '--neu', width: 1.8, label: 'yours', dash: [5, 4] },
       ],
-      hlines: [{ y: c.p.Vth, label: 'threshold', color: css('--plot-axis') }],
+      hlines: [{ y: c.p.Vth, label: 'threshold' }],
     });
   }
 }
