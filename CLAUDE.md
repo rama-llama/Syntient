@@ -1,0 +1,104 @@
+# NeuroBridge: notes for Claude Code
+
+NeuroBridge is a free, open neuroscience site with two parts: a **Workbench** for exploring neuron, fMRI and EEG recordings, and **Learn**, lessons for students who are new to Python and math. The research tool is the focus for now. README.md has the full methods, file formats and limits, so read it before changing an analysis.
+
+**Keep this file current.** After finishing a feature, or when a rule below changes, update "Where things stand" and "What's next" in the same commit. Keep it under 150 lines. This repo is public: no personal details, email addresses, keys or passwords.
+
+## How to work here
+
+- **Everything shows on the test site.** Commit finished, tested work to `main` and push. GitHub Pages publishes it at https://rama-llama.github.io/neurobridge/ in a minute or two. Check the live page afterwards.
+- **Except accounts.** Sign-in work stays on the `accounts` branch and never goes on GitHub Pages, which isn't meant for handling passwords.
+- **Firebase Hosting is for the final version only.** Don't publish there, or publish database rules, without a clear yes.
+- **Ask before installing or downloading software**, and say what it is for.
+- **Use data legally.** Check a dataset's license before using it, and credit it.
+- **Secret keys** are pasted by the owner straight into Firebase. Never ask for them in chat or put them in files.
+- **One repo.** No separate one for the final version.
+- When a feature is done, say what it is, how to try it, and what is still unproven. Use plain, short language.
+- Pick whichever language does the job best, and briefly say why.
+
+## What makes it different
+
+1. **Blank canvas.** The Workbench starts empty. People add only the views they want, and only the settings those views need appear. Never add a view by default.
+2. **Plain questions.** Every view has a question it answers (`ask`), a **?** that explains how to read it (`help`), and says why if it can't be shown (`lack`).
+3. **Honest numbers.** Show uncertainty, correct for multiple tests, and say what a result can't prove. Simulated data is always labelled as simulated.
+4. **Private and free to run.** Files stay on the person's computer. No server does any analysis.
+5. **Repeatable.** Exports include a Python script that repeats the work.
+
+## How the code fits together
+
+Static site, no build step, ES modules.
+
+| Part | Where | Why this language |
+|---|---|---|
+| Analysis and file reading | `python/neurobridge/` | Python (NumPy, h5py): scientists can check and reuse it |
+| Same engine in the browser | `assets/js/wb/engine-worker.js` | Pyodide in a worker, so the page stays smooth |
+| Spike pairs, model neuron | `wasm/*.c` → `assets/js/wb/*.wasm` | C compiled to WebAssembly, for speed |
+| Spikes, 3D brain | `spikes-gl.js`, `brain3d.js` | WebGL2 (GLSL), for many points at once |
+| Canvas, views, page | `assets/js/wb/app.js` and others | JavaScript |
+
+- `app.js`: the `VIEWS` list (every view), `KINDS`, `STARTS` (starter sets), side controls and exports.
+- `neurons.js`, `panels.js` (fMRI and EEG), `model-views.js`: how views draw. Each has `draw(g, w, h)` and may have `hover`, `click`, `drag`.
+- `model.js`: fitting, running and scoring the model neuron. `python/neurobridge/model.py` is the slow reference it's checked against.
+- `canvas.js`, `layout.js`: adding, moving, resizing and remembering cards. `sketches.js`: small drawings for the "Add a view" list.
+
+**Adding a view:** write its drawing code, add an entry to `VIEWS` with `ask`, `help` and `uses`, add a sketch, then test it and list it in the README.
+
+**Easy to get wrong**
+
+- Module addresses end in `?v=4`. The number must be the same everywhere, or the browser loads a module twice and state splits. When files in `assets/js/wb/` or the CSS change, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
+- After editing `wasm/*.c`, run `sh wasm/build.sh` (needs clang and wasm-ld) and commit the `.wasm` files.
+- Colors have meanings: orange neurons, teal second neuron, blue fMRI, violet EEG, grey model. Check light and dark mode, and phone width.
+- Spike times are whole ticks of 0.00001 s in JavaScript, and seconds in Python.
+
+## Run and test
+
+```bash
+cd python && python3 -m neurobridge      # opens the site, with Python running on this computer
+```
+
+From the repo folder:
+
+```bash
+python3 python/tests/test_engine.py      # numpy, scipy, scikit-learn, networkx
+python3 python/tests/test_neurons.py     # numpy, scipy, h5py
+node --test tests/*.test.mjs             # Node only
+python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py
+```
+
+Run all four before pushing Workbench changes. Test new statistics on simulated data where the answer is known, including how often they raise a false alarm.
+
+## Where things stand
+
+*Updated 2026-12-30.*
+
+**Live on `main`**
+- fMRI and EEG views, linked in time and space
+- Neuron recordings: 13 views, opening `.nwb` and `.csv`, on the blank canvas
+- Model neuron next to a recorded one: 4 views, including the scorecard
+- Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
+
+**On the `accounts` branch, not merged**
+- Optional sign-in, saved progress, account and privacy pages, database rules (design: `docs/accounts-design.md` on that branch)
+- Tested only against a stand-in for Firebase. Real sign-in and the rules have not been tested, and the rules are not published.
+- GitHub and Microsoft sign-in are off until their keys are in Firebase. ORCID is wanted too.
+- The privacy page still needs a contact address.
+- It is behind `main`. Expect conflicts in `workbench/index.html`, `index.html` and `README.md`.
+
+**Not proven yet**
+- No real recording has been analyzed, only simulated data and a tiny test `.nwb` file.
+- "Possible connections" often misses weak "fewer spikes" links.
+- The scorecard marks about 2.6% of checks as misses even when the model is right.
+
+## What's next
+
+Build these before testing on real data, in this order:
+
+1. ~~Neuron recordings~~ done
+2. ~~Model neuron next to the data~~ done
+3. **"How sure are we?"**: uncertainty in every view ← next
+4. Compare two conditions
+5. "Explain this view"
+6. Machine learning on any view's data
+
+After that: a real public dataset (license first), then finishing accounts and the final version on Firebase. Still undecided: the product's new name, the support address, and a license for the code.
