@@ -81,7 +81,7 @@ Run all four before pushing Workbench changes. Test new statistics on simulated 
 **On the `accounts` branch, not merged**
 - Optional sign-in, saved progress, account and privacy pages, database rules (design: `docs/accounts-design.md` on that branch)
 - Tested only against a stand-in for Firebase. Real sign-in and the rules have not been tested, and the rules are not published.
-- GitHub and Microsoft sign-in are off until their keys are in Firebase. ORCID is wanted too.
+- GitHub and Microsoft sign-in are off until their keys are in Firebase. ORCID is wanted too, but needs Firebase's Identity Platform upgrade, so ask first (cost).
 - The privacy page still needs a contact address.
 - It is behind `main`. Expect conflicts in `workbench/index.html`, `index.html` and `README.md`.
 
