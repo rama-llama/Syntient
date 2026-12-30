@@ -1,14 +1,14 @@
-import { startEngine } from './engine.js?v=5';
-import { Brain3D } from './brain3d.js?v=5';
-import * as P from './panels.js?v=5';
-import * as U from './neurons.js?v=5';
-import * as W from './model-views.js?v=5';
-import * as H from './sure.js?v=5';
-import { loadModel } from './model.js?v=5';
-import { loadPairs } from './pairs.js?v=5';
-import { createCanvas } from './canvas.js?v=5';
-import { SKETCH } from './sketches.js?v=5';
-import { rgb, netRgb, netCss, ramp, setTheme, theme } from './color.js?v=5';
+import { startEngine } from './engine.js?v=6';
+import { Brain3D } from './brain3d.js?v=6';
+import * as P from './panels.js?v=6';
+import * as U from './neurons.js?v=6';
+import * as W from './model-views.js?v=6';
+import * as H from './sure.js?v=6';
+import { loadModel } from './model.js?v=6';
+import { loadPairs } from './pairs.js?v=6';
+import { createCanvas } from './canvas.js?v=6';
+import { SKETCH } from './sketches.js?v=6';
+import { rgb, netRgb, netCss, ramp, setTheme, theme } from './color.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -231,12 +231,12 @@ function linksPanel(body) {
       const X = (r) => 50 + r * 50;
       const row = (label, r, q, extra, j) => { const a = q ? `<i class="ci" style="left:${X(q[0])}%;width:${X(q[1]) - X(q[0])}%"></i>` : ''; return `<li${j >= 0 ? ` data-j="${j}"` : ''}>${j >= 0 ? `<button type="button">${esc(label)}</button>` : `<span>${esc(label)}</span>`}<b>${num(r)}</b><div class="range"><i class="zero"></i>${a}<i class="dot" style="left:${X(r)}%;background:rgb(${rgb('div', r / S.rmax)})"></i></div>${extra || ''}</li>`; };
       const est = H.linkRange;
-      let h = `<p><i class="key" style="background:${netCss(f.net[i], f.nets)}"></i>${esc(f.nets[f.net[i]])}${f.detected && f.nets[f.net[i]] !== 'Ungrouped' ? ' (found in this scan)' : ''}</p><ul>${pick.slice(0, top).map((j) => row(N[j], fc[i * n + j], est(fc[i * n + j]), '', j)).join('')}</ul><h3>Most opposed</h3><ul>${pick.slice(top).reverse().map((j) => row(N[j], fc[i * n + j], est(fc[i * n + j]), '', j)).join('')}</ul>`;
+      let h = `<p><i class="key" style="background:${netCss(f.net[i], f.nets)}"></i>${esc(f.nets[f.net[i]])}${f.detected && f.nets[f.net[i]] !== 'Ungrouped' ? ' (found in this scan)' : ''}</p><ul>${pick.slice(0, top).map((j) => row(N[j], fc[i * n + j], est(fc[i * n + j], i, j), '', j)).join('')}</ul><h3>Most opposed</h3><ul>${pick.slice(top).reverse().map((j) => row(N[j], fc[i * n + j], est(fc[i * n + j], i, j), '', j)).join('')}</ul>`;
       const c = S.res.coupling;
       if (c) {
         const [nb, nc] = c.r.shape; let best = [0, 0, 0]; for (let b = 0; b < nb; b++) for (let e = 0; e < nc; e++) { const r = c.r[(b * nc + e) * n + i]; if (Math.abs(r) > Math.abs(best[0])) best = [r, b, e]; }
         const now = c.r[(S.band * nc + S.elec) * n + i], q = c.q[(S.band * nc + S.elec) * n + i], q2 = c.q[(best[1] * nc + best[2]) * n + i];
-        h += `<h3>fMRI and EEG</h3><ul>${row(`${elecName()} ${S.res.eeg.bands[S.band].name.toLowerCase()}`, now, P.ci(now, c.neff), `<small>adjusted p ${P.pval(q)}</small>`, -1)}${row(`Strongest: ${S.info.eeg.names[best[2]]} ${S.res.eeg.bands[best[1]].name.toLowerCase()}`, best[0], null, `<small>adjusted p ${P.pval(q2)}</small>`, -1)}</ul>`;
+        h += `<h3>fMRI and EEG</h3><ul>${row(`${elecName()} ${S.res.eeg.bands[S.band].name.toLowerCase()}`, now, P.ci(now, c.neff[(S.band * nc + S.elec) * n + i]), `<small>adjusted p ${P.pval(q)}</small>`, -1)}${row(`Strongest: ${S.info.eeg.names[best[2]]} ${S.res.eeg.bands[best[1]].name.toLowerCase()}`, best[0], null, `<small>adjusted p ${P.pval(q2)}</small>`, -1)}</ul>`;
       } else if (S.info.eeg) h += `<h3>fMRI and EEG</h3><p class="side-note">${esc(S.res.coupling_error || 'To compare them, both must be recorded at the same time. Say so when you open the files.')}</p>`;
       h += `<p class="side-note">${f.neff ? S.win ? 'Bars show 95% intervals, −1 to 1. They are wide because this window is short.' : 'Bars show 95% intervals, −1 to 1. They are approximate.' : 'Partial correlation has no simple interval, so none is shown.'}</p>`;
       box.innerHTML = h;

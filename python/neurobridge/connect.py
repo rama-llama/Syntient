@@ -41,14 +41,33 @@ def partial_corr(x):
     return r, a
 
 
+def independent(a, b=None):
+    """How many independent samples stand behind each correlation between rows of a and b.
+
+    a, b: strength of each slow wave (cosine) in each signal, [signals, waves], neighbours in frequency order.
+    If every wave were equally strong, each would count as one sample. When a few dominate, as the slowest
+    ones do in real scans, there are fewer: 1 / sum(share of power in a * share of power in b). One wave's power
+    is a very noisy guess, so it's averaged with its neighbours first. That averaging is why a pair that really
+    is correlated isn't mistaken for one with few samples.
+    """
+    k = np.arange(a.shape[1])
+    near = np.exp(-0.5 * ((k[:, None] - k) / 3) ** 2)
+
+    def shares(c):
+        p = c ** 2 @ near.T / near.sum(1) + 1e-30      # a flat signal counts as even
+        return p / p.sum(1, keepdims=True)
+    s = shares(a)
+    return 1 / (s @ (s if b is None else shares(b)).T)
+
+
 def fisher_ci(r, n_eff, z=1.959964):
     e = np.arctanh(np.clip(r, -0.999999, 0.999999))
-    s = z / sqrt(max(n_eff - 3, 1))
+    s = z / np.sqrt(np.maximum(n_eff - 3, 1))
     return np.tanh(e - s), np.tanh(e + s)
 
 
 def fisher_p(r, n_eff):
-    e = np.abs(np.arctanh(np.clip(r, -0.999999, 0.999999))) * sqrt(max(n_eff - 3, 1))
+    e = np.abs(np.arctanh(np.clip(r, -0.999999, 0.999999))) * np.sqrt(np.maximum(n_eff - 3, 1))
     return np.vectorize(lambda v: erfc(v / sqrt(2)), otypes=[float])(e)
 
 

@@ -4,6 +4,7 @@ Most of these cut the recording into equal blocks of time and ask how much the
 answer changes from block to block. That needs no assumption that spikes or
 samples are independent of each other, only that far-apart blocks are.
 """
+from math import erfc, sqrt
 import numpy as np
 from . import connect, neurons
 
@@ -262,42 +263,82 @@ def together(z, rng, reps=300):
 
 
 # ----------------------------------------------------------------------- fMRI
+def comes_back(u, noise, cut):
+    """Chance that each value would beat `cut` again if everything were measured afresh. noise: one for each value.
+
+    Values that made the cut had luck on their side, so asking how firmly they hold here is too kind to them.
+    This first works out what the true values look like as a group (whatever shape fits best, by EM on a grid),
+    given how much noise each was seen with, then asks how often a fresh noisy look would pass.
+    """
+    e = np.linspace(u.min(), u.max(), 201)
+    x, g = (e[1:] + e[:-1]) / 2, np.linspace(u.min(), u.max(), 80)
+    groups = [q for q in np.array_split(np.argsort(noise, kind="stable"), 8) if len(q)]      # values with similar noise go together
+    size = [np.sqrt(np.mean(noise[q] ** 2)) for q in groups]
+    seen = np.concatenate([np.exp(-0.5 * ((x[:, None] - g) / s) ** 2) + 1e-300 for s in size])
+    h = np.concatenate([np.histogram(u[q], e)[0] for q in groups])
+    w = np.full(len(g), 1 / len(g))
+    for _ in range(200):
+        p = seen * w
+        w = h @ (p / p.sum(1, keepdims=True)) / h.sum()
+    p = (seen * w).reshape(len(groups), len(x), len(g))
+    out = np.empty(len(u))
+    for q, s, k in zip(groups, size, p):
+        passes = np.array([0.5 * erfc((cut - v) / (s * sqrt(2))) for v in g])
+        out[q] = np.interp(u[q], x, (k @ passes) / k.sum(1))
+    return out
+
+
 def network(z, basis, kind, density, neff, net, detected, seed=0):
     """Which links, groups and hubs would survive another scan like this one?
 
-    The filtered signal is a sum of slow waves that are close to independent. Drawing those waves
-    again at random gives new scans with the same connections and fresh noise.
+    The filtered signal is a sum of slow waves that are close to independent. Links: the waves are split in two
+    to see how well the halves agree, which gives the noise in each link. Groups, hubs and average strength:
+    drawing the waves again at random gives new scans with the same connections and fresh noise.
     """
     n = len(z)
     c = z @ basis
     k = c.shape[1]
     r_of = (lambda x: connect.partial_corr(x)[0]) if kind == "partial" else connect.corr
-    first = connect.threshold(r_of(z), density)
+    r = r_of(z)
+    first = connect.threshold(r, density)
     reps = 100 if n <= 200 else 40 if n <= 400 else 20
     rng = np.random.default_rng(seed)
-    keep, stay, top = np.zeros((n, n)), np.zeros(n), np.zeros(n)
+    i, j = np.triu_indices(n, 1)
+    on = first[i, j] > 0
+    keep, count = np.zeros((n, n)), connect.independent(c)
+    if on.any() and not on.all():
+        at = lambda q: np.arctanh(np.clip(q[i, j], -0.9999, 0.9999))
+        u, agree = at(r), []
+        for _ in range(10):
+            half = np.arange(k // 2) * 2 + rng.integers(0, 2, k // 2)       # one from each pair of neighbours
+            a, b = (at(r_of(c[:, q] @ basis[:, q].T)) for q in (half, half ^ 1))
+            agree.append(np.corrcoef(a, b)[0, 1])
+        half = np.clip(np.nan_to_num(np.mean(agree)), 0, 0.999)
+        noise = np.sqrt(u.var() * (1 - 2 * half / (1 + half)))             # Spearman-Brown: from half a scan to a whole one
+        each = 1 / np.sqrt(np.maximum(count[i, j] - 3, 1)) if kind != "partial" else np.ones(len(u))      # pairs with fewer samples get more of it
+        keep[i, j] = keep[j, i] = comes_back(u, max(noise, 1e-4) * each / np.sqrt(np.mean(each ** 2)), (u[on].min() + u[~on].max()) / 2)
+    stay, top = np.zeros(n), np.zeros(n)
     strength = np.empty((reps, n))
     mates = (net[:, None] == net[None]) & ~np.eye(n, dtype=bool)
     hubs = max(1, round(n / 10))
     for b in range(reps):
-        r = r_of(c[:, rng.integers(0, k, k)] @ basis.T)
-        a = connect.threshold(r, density)
-        keep += a
-        strength[b] = (r.sum(1) - 1) / (n - 1)
+        q = r_of(c[:, rng.integers(0, k, k)] @ basis.T)
+        a = connect.threshold(q, density)
+        strength[b] = (q.sum(1) - 1) / (n - 1)
         top[np.argsort(-connect.graph(a)["betweenness"], kind="stable")[:hubs]] += 1
         if detected:
             com, _ = connect.communities(a)
             same = (com[:, None] == com[None]) & mates
             stay += same.sum(1) > 0.5 * mates.sum(1)
     q = None
-    if neff:
-        i, j = np.triu_indices(n, 1)
+    if neff is not None:
         q = np.zeros((n, n))
-        q[i, j] = q[j, i] = connect.fdr(connect.fisher_p(r_of(z)[i, j], neff))
-    lo, hi = np.percentile(strength, [2.5, 97.5], axis=0)
-    links = first > 0
-    return dict(keep=(keep / reps).astype(np.float32), steady=float((keep[links] / reps >= 0.8).mean()) if links.any() else 0.0,
-                stay=stay / reps if detected else None, hub=top / reps, hubs=hubs, strength_lo=lo, strength_hi=hi, q=q, reps=reps)
+        q[i, j] = q[j, i] = connect.fdr(connect.fisher_p(r[i, j], neff[i, j]))
+    m = max(float(np.median(count)), 5)
+    half = t95(m - 1) * np.sqrt(m / (m - 3)) * strength.std(0, ddof=1)     # redrawing alone gives limits a little too tight
+    mid = (r.sum(1) - 1) / (n - 1)
+    return dict(keep=keep.astype(np.float32), steady=float(keep[i, j][on].mean()) if on.any() else 0.0,
+                stay=stay / reps if detected else None, hub=top / reps, hubs=hubs, strength_lo=mid - half, strength_hi=mid + half, q=q, reps=reps)
 
 
 # ------------------------------------------------------------------------ EEG

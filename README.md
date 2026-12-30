@@ -53,13 +53,14 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
   - Preferred condition: how often it comes out on top when trials are redrawn 1,000 times. 95% is called clear.
   - Shared ups and downs: average correlation against traces slid past each other 300 times.
   - Population path: the tube is the 95% range from noise, found by comparing two halves of the trials.
-  - Links, groups and hubs: the scan's slow waves are redrawn up to 100 times and the network rebuilt. Links that come back less than 80% of the time are dashed.
+  - Links that would come back: two halves of the scan's slow waves are compared to see how much of each link is noise, and the spread of true strengths is worked out from that. This allows for strong links having been partly lucky. Dashed links in the ring are no clearer than chance.
+  - Groups, hubs and average connection: the slow waves are redrawn up to 100 times and the network rebuilt.
   - EEG: peaks are tested like rhythms. Change over time is compared with the wobble a steady signal shows. The strongest electrode is compared with every other one.
 
-  Measured on made-up data: 95% intervals held the truth 94 to 98% of the time. With nothing real to find, most checks raised a false alarm 5% of the time or less. The exceptions: drift, 6 to 8% for neurons with quick ups and downs; rhythm, about 6% for bursty neurons; and **fMRI links when a scan's noise is mostly slow**, as real noise tends to be. There, about 1 pair in 700 passed after adjusting, so 89% of made-up scans showed at least one false link (3% with even noise), and 33% showed a false EEG link (8% with even noise). The rhythm check finds 7 of the 11 rhythms planted in the sample.
+  Measured on made-up data: 95% intervals held the truth 94 to 98% of the time. With nothing real to find, checks raised a false alarm about 5% of the time or less, except drift, at 6 to 8% for neurons with quick ups and downs, and rhythm, at about 6% for bursty neurons. For fMRI this held in four kinds of noise, even or slow: 5% of single pairs passed p < 0.05, and 2 to 9% of scans showed any false link after adjusting (about 1% for EEG links). The share of links expected to come back was within about 5 percentage points of what a second made-up scan showed. Average-connection intervals are a little tight, holding the truth about 93% of the time (88% for partial correlation). The rhythm check finds 7 of the 11 rhythms planted in the sample.
 
 - fMRI: linear detrend, cosine-basis band-pass, optional whole-brain average removal, Pearson or Ledoit-Wolf partial correlation.
-- Intervals: Fisher z, counting only the frequencies the filter kept. Approximate.
+- Intervals and p values: Fisher z. The number of independent samples is counted for each pair from how strong each slow wave is in the two signals (smoothed over neighbouring waves), so a scan dominated by its slowest waves counts for less. Short windows get their share of that number.
 - Networks: strongest positive links, then degree, clustering, betweenness and Louvain communities.
 - EEG: average reference, zero-phase FIR filter, Welch spectra, 2-second Hann windows for power over time.
 - EEG and fMRI: log band power, convolved with the standard blood response, correlated with each region. p values are adjusted for false discovery rate across every rhythm, electrode and region.

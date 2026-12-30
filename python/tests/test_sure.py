@@ -53,6 +53,15 @@ class Helpers(unittest.TestCase):
             np.testing.assert_allclose([q["lo"], q["hi"]], [w.low, w.high], atol=1e-6)
 
 
+def scans(rng, kind, n, nt=240, tr=2.0):
+    """Noise like a scan's. slow: 1/f power. blood: slow activity through the blood response, plus even noise. mixed: every region differs."""
+    f = np.fft.rfftfreq(2 * nt, tr)
+    f[0] = f[1]
+    a = dict(even=lambda: np.ones((1, len(f))), slow=lambda: f[None] ** -0.5, mixed=lambda: f[None] ** -rng.uniform(0, 1, n)[:, None],
+             blood=lambda: np.sqrt((np.abs(np.fft.rfft(signal.hrf(tr), 2 * nt)) * np.exp(-((f - 0.03) / 0.035) ** 2)) ** 2 + 0.02)[None])[kind]()
+    return np.fft.irfft((rng.standard_normal((n, len(f))) + 1j * rng.standard_normal((n, len(f)))) * a, 2 * nt)[:, :nt]
+
+
 class OneNeuron(unittest.TestCase):
     def setUp(self):
         self.rng = np.random.default_rng(21)
@@ -138,21 +147,76 @@ class Group(unittest.TestCase):
 
 
 class Network(unittest.TestCase):
+    def test_slow_noise_is_not_mistaken_for_links(self):
+        """The old count (one sample per wave) let 11 to 16% through here instead of 5%, and nearly every scan showed a false link."""
+        rng = np.random.default_rng(12)
+        basis, k = signal.dct_band(240, 2.0, 0.01, 0.1)
+        i = np.triu_indices(80, 1)
+        for kind in ("even", "slow", "mixed", "blood"):
+            passed, false, covered = [], [], []
+            for _ in range(60):
+                x = scans(rng, kind, 80)
+                c = signal.detrend(x) @ basis
+                p = connect.fisher_p(connect.corr(c @ basis.T)[i], connect.independent(c)[i])
+                passed.append((p < 0.05).mean())
+                false.append((connect.fdr(p) < 0.05).any())
+                if kind != "mixed":
+                    c = signal.detrend(np.r_[x[:40], 0.6 * x[:40] + 0.8 * x[40:]]) @ basis
+                    j = (np.arange(40), np.arange(40, 80))
+                    lo, hi = connect.fisher_ci(connect.corr(c @ basis.T)[j], connect.independent(c)[j])
+                    covered.append(((lo <= 0.6) & (hi >= 0.6)).mean())
+            self.assertAlmostEqual(np.mean(passed), 0.05, delta=0.008, msg=kind)
+            self.assertLess(np.mean(false), 0.16, kind)
+            if covered:
+                self.assertAlmostEqual(np.mean(covered), 0.95, delta=0.02, msg=kind)
+
+    def test_eeg_links_in_slow_noise(self):
+        rng, s = np.random.default_rng(4), Session()
+        s.load_sample()
+        one, any_ = [], []
+        for _ in range(25):
+            s.fmri["ts"] = scans(rng, "slow", 100) + 1000
+            c = s._couple(s.analyze()["settings"])
+            one.append((connect.fisher_p(c["r"], c["neff"]) < 0.05).mean())
+            any_.append((c["q"] < 0.05).any())
+        self.assertAlmostEqual(np.mean(one), 0.05, delta=0.015)
+        self.assertLess(np.mean(any_), 0.25)
+
+    def test_links_said_to_come_back_do(self):
+        rng = np.random.default_rng(6)
+        basis, k = signal.dct_band(240, 2.0, 0.01, 0.1)
+        group, i = np.repeat(np.arange(6), 12), np.triu_indices(72, 1)
+        for shared, kind in ((0, "blood"), (0.6, "even"), (1.2, "blood")):
+            said, came = [], []
+            for _ in range(25):
+                gain = shared * rng.uniform(0.4, 1.6, (72, 1))
+                a, b = (signal.zscore(signal.project(signal.detrend(scans(rng, kind, 72) + gain * scans(rng, kind, 6)[group]), basis)) for _ in range(2))
+                q = sure.network(a, basis, "correlation", 0.1, None, group, False)
+                on = connect.threshold(connect.corr(a), 0.1)[i] > 0
+                said.append(q["keep"][i][on])
+                came.append(connect.threshold(connect.corr(b), 0.1)[i][on])
+            said, came = np.concatenate(said), np.concatenate(came)
+            self.assertAlmostEqual(said.mean(), came.mean(), delta=0.06)
+            if shared:
+                self.assertGreater(came[said >= 0.8].mean(), 0.78)
+            else:
+                self.assertLess((said >= 0.8).mean(), 0.01)
+
     def test_links_and_groups(self):
         rng = np.random.default_rng(9)
         basis, k = signal.dct_band(240, 2.0, 0.01, 0.1)
         group = np.repeat(np.arange(6), 12)
 
-        def scan(shared):
+        def scan(shared, density=0.1):
             z = signal.zscore((rng.standard_normal((72, k)) + shared * rng.standard_normal((6, k))[group]) @ basis.T)
-            com, _ = connect.communities(connect.threshold(connect.corr(z), 0.1))
-            return sure.network(z, basis, "correlation", 0.1, k, com, True)
-        none, some = scan(0), scan(1)
-        self.assertLess(none["steady"], 0.15)
+            com, _ = connect.communities(connect.threshold(connect.corr(z), density))
+            return sure.network(z, basis, "correlation", density, np.full((72, 72), k), com, True)
+        none, some = scan(0), scan(1, 0.15)       # 15% is how many links are real: keep fewer, and luck picks which
+        self.assertLess(none["steady"], 0.2)         # 10% by luck alone
         self.assertLess((none["stay"] >= 0.8).mean(), 0.1)
         self.assertLess((none["q"][np.triu_indices(72, 1)] < 0.05).mean(), 0.01)
         self.assertGreater(((none["strength_lo"] <= 0) & (none["strength_hi"] >= 0)).mean(), 0.8)
-        self.assertGreater(some["steady"], 0.4)
+        self.assertGreater(some["steady"], 0.8)
         self.assertGreater((some["stay"] >= 0.8).mean(), 0.9)
         same = (group[:, None] == group[None]) & ~np.eye(72, dtype=bool)
         self.assertGreater((some["q"][same] < 0.05).mean(), 0.9)

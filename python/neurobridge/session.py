@@ -350,7 +350,7 @@ class Session:
         self._basis, k = signal.dct_band(x.shape[1], f["tr"], p["lo"], min(p["hi"], 0.5 / f["tr"]))
         z = signal.zscore(signal.project(x, self._basis))
         self._bold = z
-        neff = k - dof_lost
+        neff = connect.independent(x @ self._basis) - dof_lost
         shrink = None
         if p["kind"] == "partial":
             r, shrink = connect.partial_corr(z)
@@ -366,7 +366,8 @@ class Session:
             net = np.array([int(np.flatnonzero(big == c)[0]) if c in big else len(big) for c in com])
             nets = [f"Group {i + 1}" for i in range(len(big))] + (["Ungrouped"] if (net == len(big)).any() else [])
         order = np.lexsort((f["xyz"][:, 1], f["xyz"][:, 0] > 0, net))
-        return dict(ts=z, tr=f["tr"], fc=r, neff=neff if p["kind"] != "partial" else None, shrink=shrink,
+        return dict(ts=z, tr=f["tr"], fc=r, shrink=shrink, waves=k, neff=neff.astype(np.float32) if p["kind"] != "partial" else None,
+                    neff_mid=float(np.median(neff)) if p["kind"] != "partial" else None,
                     adjacency=a.astype(np.uint8), net=net, nets=nets, detected=f["net"] is None, order=order,
                     strength=(np.where(np.eye(len(r)), 0, r)).sum(1) / (len(r) - 1),
                     degree=g["degree"], clustering=g["clustering"], betweenness=g["betweenness"],
@@ -409,20 +410,19 @@ class Session:
         lead = np.repeat(flat[:, :1] * 0, len(h), 1)
         pred = np.stack([np.convolve(v, h)[len(lead[0]):len(lead[0]) + n] for v in np.hstack([lead, flat])])
         x = signal.detrend(self.fmri["ts"][:, :n].astype(float))
-        k = self._basis.shape[1]
         lost = 0
         basis, k = signal.dct_band(n, tr, p["lo"], min(p["hi"], 0.5 / tr))
         if p["gsr"]:
             g = x.mean(0)
             x = x - np.outer(x @ g / (g @ g), g)
             lost = 1
-        bold = signal.project(x, basis)
-        pred = signal.project(signal.detrend(pred), basis)
+        waves, pred = x @ basis, signal.detrend(pred) @ basis
+        neff = connect.independent(pred, waves) - lost
+        bold, pred = waves @ basis.T, pred @ basis.T
         r = connect.cross_corr(pred, bold)
-        neff = k - lost
         q = connect.fdr(connect.fisher_p(r, neff))
         shape = (nb, nc, len(bold))
-        return dict(r=r.reshape(shape), q=q.reshape(shape), neff=neff,
+        return dict(r=r.reshape(shape), q=q.reshape(shape), neff=neff.reshape(shape).astype(np.float32),
                     predicted=signal.zscore(pred).reshape(nb, nc, n), volumes=n)
 
     def _neurons(self, p):

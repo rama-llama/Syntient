@@ -46,12 +46,13 @@ Static site, no build step, ES modules.
 
 **Easy to get wrong**
 
-- Module addresses end in `?v=5`. The number must be the same everywhere, or the browser loads a module twice and state splits. When files in `assets/js/wb/` or the CSS change, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module addresses end in `?v=6`. The number must be the same everywhere, or the browser loads a module twice and state splits. When files in `assets/js/wb/` or the CSS change, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
 - After editing `wasm/*.c`, run `sh wasm/build.sh` (needs clang and wasm-ld) and commit the `.wasm` files.
 - Colors have meanings: orange neurons, teal second neuron, blue fMRI, violet EEG, grey model. Check light and dark mode, and phone width.
 - "Nothing found" must never read as proof of nothing. Say what could be missed.
 - Numbers quoted in the "How sure?" text (false alarm rates, links found in the sample) were measured. If you change a method in `sure.py`, measure again and update the text and README.
+- Never count fMRI samples as images or as waves kept by the filter. Use `connect.independent`, which gives a number for each pair (`neff`). Test anything new on slow (1/f) noise as well as even noise: even noise hid an 89% false alarm rate.
 - Spike times are whole ticks of 0.00001 s in JavaScript, and seconds in Python.
 
 ## Run and test
@@ -94,7 +95,7 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 - No real recording has been analyzed, only simulated data and a tiny test `.nwb` file.
 - "Possible connections" often misses weak "fewer spikes" links.
 - "How sure?" was checked on simulated data only. Drift gives 6 to 8% false alarms for neurons with quick ups and downs. The rhythm check finds 7 of 11 planted rhythms.
-- The fMRI p values and intervals assume the filtered signal is spread evenly over the kept frequencies. With slow (1/f) noise and no real links, 11% of pairs pass p < 0.05 and 89% of made-up scans show at least one adjusted "clear" link. Fix this (count independent samples from the signal itself) before trusting links in a real scan.
+- fMRI links were checked on made-up noise, even and slow, not on a real scan. Head movement and other sudden artifacts weren't simulated. Average-connection intervals hold the truth about 93% of the time, not 95%.
 - The scorecard marks about 2.6% of checks as misses even when the model is right.
 
 ## What's next

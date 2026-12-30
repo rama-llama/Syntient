@@ -1,9 +1,9 @@
 // How sure are we? One plain answer for every view. The statistics come from python/neurobridge/sure.py;
 // this file turns them into words.
 //   level: yes (the data settle it), no (they don't), none (looked, found nothing), raw (as recorded), rough (no number possible)
-import { ci, num, pval, samples, scalp } from './panels.js?v=5';
-import * as U from './neurons.js?v=5';
-import * as W from './model-views.js?v=5';
+import { ci, num, pval, samples, scalp } from './panels.js?v=6';
+import * as U from './neurons.js?v=6';
+import * as W from './model-views.js?v=6';
 
 export const LEVEL = { yes: ['✓', 'Clear'], no: ['~', 'Not clear'], none: ['○', 'Nothing found'], raw: ['●', 'As recorded'], rough: ['?', 'Rough guide'], wait: ['…', 'Working it out'] };
 let S;
@@ -29,20 +29,22 @@ export async function update(call, has, show) {
 // A share, with its 95% interval (Wilson)
 export function share(k, n) { const z = 1.959964, p = k / n, d = 1 + z * z / n, m = (p + z * z / (2 * n)) / d, h = z / d * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return { value: p, lo: Math.max(0, m - h), hi: Math.min(1, m + h) }; }
 // A short window holds few independent samples, so its correlations are loose
-export const linkRange = (r) => ci(r, samples(S));
+export const linkRange = (r, i, j) => ci(r, samples(i, j, S));
 
 const me = () => S.info.neu.names[S.unit], region = () => S.info.fmri.names[S.region], rhythmName = () => S.res.eeg.bands[S.band].name, lead = () => S.info.eeg.names[S.elec];
-const pairWhy = 'The p values are adjusted for testing every pair. The filter leaves only slow waves, so the scan holds fewer independent samples than it has images, and this counts only those. That makes it approximate, and too generous when a scan’s noise is mostly slow: on made-up scans like that, with no real links, about 1 pair in 700 still passed. Don’t lean on a handful of links.';
+const pairWhy = 'The p values are adjusted for testing every pair. Slow waves carry most of a scan, so it holds fewer independent samples than images. The count behind each pair comes from how strong each wave is in those two regions. On made-up scans with no real links, this showed at least one false link in 2 to 9 scans out of 100.';
 const again = (n) => `New scans were made ${n} times by drawing this scan’s slow waves again at random, and the whole analysis was repeated on each. This covers noise within this scan. It says nothing about other people or other days.`;
 
+const BACK = 'Links picked for being strong were partly lucky, and this allows for that: it compares two halves of the scan to see how much is noise. On pairs of made-up scans, the share it expected was within about 5 percentage points of what happened. This covers noise within this scan, not other people or other days.';
+
 function coupled() {
-  const c = S.res.coupling, nc = c.r.shape[1], n = c.r.shape[2], at = (S.band * nc + S.elec) * n + S.region, r = c.r[at], e = ci(r, c.neff), q = c.q[at];
+  const c = S.res.coupling, nc = c.r.shape[1], n = c.r.shape[2], at = (S.band * nc + S.elec) * n + S.region, r = c.r[at], e = ci(r, c.neff[at]), q = c.q[at];
   return answer(q < 0.05 ? 'yes' : 'none', `${lead()} ${rhythmName().toLowerCase()} and this region: r = ${num(r)}${e ? `, 95% interval ${num(e[0])} to ${num(e[1])}` : ''}, adjusted p ${pval(q)}.`, `The p value is adjusted for every rhythm, electrode and region. The interval isn’t, so a link picked for being strong will look stronger than it is. ${q < 0.05 ? 'A link doesn’t say which causes which.' : WARN}`);
 }
 function net(fn) { const q = got('net'); return q ? fn(q, S.res.fmri) : WAIT; }
 function linksHere(q, f) {
   const n = f.net.length; if (S.region < 0) return answer('raw', 'Choose a region.', '');
-  if (!q.q) { let k = 0, all = 0; for (let j = 0; j < n; j++) if (f.adjacency[S.region * n + j]) { all++; k += q.keep[S.region * n + j] >= 0.8; } return answer(all && k >= 0.8 * all ? 'yes' : 'no', all ? `${k} of the ${plural(all, 'link')} kept for ${region()} would likely come back.` : `No link to ${region()} is among the strongest.`, `Partial correlation has no simple interval. ${again(q.reps)} “Likely” means 80% of the time or more.`); }
+  if (!q.q) { let k = 0, all = 0; for (let j = 0; j < n; j++) if (f.adjacency[S.region * n + j]) { all++; k += q.keep[S.region * n + j]; } return answer(all && k >= 0.8 * all ? 'yes' : 'no', all ? `Of ${plural(all, 'link')} kept for ${region()}, expect about ${num(k, 0)} to be among the strongest again in another scan.` : `No link to ${region()} is among the strongest.`, `Partial correlation has no simple interval. ${BACK}`); }
   let k = 0; for (let j = 0; j < n; j++) k += j !== S.region && q.q[S.region * n + j] < 0.05;
   return answer(k ? 'yes' : 'none', `${k} of ${n - 1} links to ${region()} are clearer than chance.`, `${pairWhy} The strongest links were picked for being strong, so their true size is probably a little smaller.`);
 }
@@ -92,18 +94,24 @@ const VERDICT = {
     if (S.map === 'eeg' && S.res.coupling) { const c = S.res.coupling, [, nc, n] = c.r.shape, o = (S.band * nc + S.elec) * n; let k = 0; for (let i = 0; i < n; i++) k += c.q[o + i] < 0.05; return answer(k ? 'yes' : 'none', `${k} of ${n} regions track ${lead()} ${rhythmName().toLowerCase()} more than chance explains.`, `The p values are adjusted for every rhythm, electrode and region. ${k ? 'Regions with pale colours are probably chance.' : WARN}`); }
     if (S.map === 'net') return net((q, f) => { if (!q.stay) return answer('rough', 'Network names come from your atlas, not from this scan.', 'They were set by other studies, so this scan can’t confirm or reject them. The Connections view shows whether regions in a network really move together here.'); const on = [...q.stay.keys()].filter((i) => f.nets[f.net[i]] !== 'Ungrouped'), k = on.filter((i) => q.stay[i] >= 0.8).length; return answer(k >= 0.8 * on.length ? 'yes' : 'no', `${k} of ${on.length} regions stay with their group when the scan is redone.`, `${again(q.reps)} A region stays when it keeps more than half its group, at least 80% of the time. The number of groups isn’t a fact about the brain: it depends on how many links are kept.`); });
     if (S.map === 'hubs') return net((q) => { const k = q.hub.filter((v) => v >= 0.8).length; return answer(k >= q.hubs / 2 ? 'yes' : 'no', `${k} of the top ${q.hubs} hubs would likely still be hubs in another scan like this one.`, `${again(q.reps)} Betweenness is a fragile measure: moving a few links can change which regions come out on top.`); });
+    if (S.map === 'strength' && S.res.settings.gsr) return answer('rough', 'With the whole-brain average removed, this is forced close to zero.', 'Subtracting the average signal makes every region’s connections add up to about nothing, whatever the brain was doing. Turn off “Remove the whole-brain average” to read this map.');
     if (S.map === 'strength') return net((q, f) => { const i = Math.max(S.region, 0), a = q.strength_lo[i], b = q.strength_hi[i]; return answer(a > 0 || b < 0 ? 'yes' : 'no', `${S.info.fmri.names[i]}: average connection ${num(f.strength[i])}, 95% interval ${num(a)} to ${num(b)}.`, `${again(q.reps)} If the interval includes zero, the region may have no overall leaning.`); });
     return S.win ? inWindow() : net(linksHere);
   },
   matrix() {
     if (S.win) return inWindow(); return net((q, f) => {
-      if (!q.q) return answer(q.steady >= 0.8 ? 'yes' : 'no', `${pct(q.steady)} of the strongest links would likely come back.`, `Partial correlation has no simple interval. ${again(q.reps)} “Likely” means 80% of the time or more.`);
+      if (!q.q) return answer(q.steady >= 0.8 ? 'yes' : 'no', `Expect about ${pct(q.steady)} of the strongest links to be among the strongest again in another scan.`, `Partial correlation has no simple interval. ${BACK}`);
       const n = f.net.length; let k = 0; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) k += q.q[i * n + j] < 0.05; const all = n * (n - 1) / 2; return answer(k ? 'yes' : 'none', `${k.toLocaleString()} of ${all.toLocaleString()} pairs (${pct(k / all)}) are clearer than chance.`, `${pairWhy} Pale squares are mostly the unclear ones. “Hide uncertain links” is looser: it blanks a square when its own 95% interval includes zero, without adjusting for the number of pairs.`);
     });
   },
   strongest: () => (S.win ? inWindow() : net(linksHere)),
   signal: () => (S.res.coupling && S.region >= 0 && S.elec >= 0 ? coupled() : answer('raw', 'The filtered signal, as recorded.', 'fMRI measures blood flow, not brain activity directly, and a single wiggle can be noise. Nothing in one trace can tell them apart.')),
-  ring: () => net((q) => answer(q.steady >= 0.8 ? 'yes' : 'no', `${pct(q.steady)} of these links would likely come back in another scan like this one.`, `${again(q.reps)} “Likely” means 80% of the time or more, and links below that are dashed. With no real connections at all, about 5% pass. Links near the cut-off drop out easily, so a dashed link may be real and just not among the very strongest.`)),
+  ring: () => net((q, f) => {
+    const n = f.net.length, again = `about ${pct(q.steady)} would be among the strongest again`, why = `${BACK} When many links are about equally strong, luck picks which ones make the cut, so real links can drop out.`; let k = 0, all = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) if (f.adjacency[i * n + j]) { all++; k += q.q ? q.q[i * n + j] < 0.05 : 0; }
+    if (!all) return answer('none', 'No links to show.', WARN);
+    return answer(q.steady >= 0.8 && (!q.q || k >= 0.95 * all) ? 'yes' : 'no', q.q ? `${k.toLocaleString()} of ${plural(all, 'link')} are clearer than chance. In another scan like this one, ${again}.` : `In another scan like this one, ${again}.`, `${why} ${q.q ? 'Links no clearer than chance are dashed.' : 'Links with less than an even chance of coming back are dashed.'}`);
+  }),
   carpet() { const f = S.res.fmri, [n, nt] = f.ts.shape; let v = 0; for (let t = 0; t < nt; t++) { let m = 0; for (let i = 0; i < n; i++) m += f.ts[i * nt + t]; v += (m / n) ** 2 / nt; } return answer('rough', `${pct(v)} of the signal is shared by the whole brain. By luck it would be about ${pct(1 / n)}.`, 'A shared signal can be movement, breathing or real activity, and this view can’t tell which. Check the head movement numbers from whatever program cleaned the scan.'); },
   slices() { const b = VERDICT.brain(); return b === WAIT ? b : answer(b.level, `Colours: ${b.say}`, `The grey picture is the scan as recorded. ${b.why} The outlines are only as good as the match between the atlas and this person’s brain, which isn’t checked beyond a rough overlap.`); },
 

@@ -1,6 +1,6 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
 // All of them read the shared state S and call act.* to change it.
-import { css, rgb, netCss, theme } from './color.js?v=5';
+import { css, rgb, netCss, theme } from './color.js?v=6';
 import { niceTicks } from '../plot.js';
 
 let S, act;
@@ -21,8 +21,8 @@ export function ci(r, n) {
   const e = Math.atanh(Math.max(-0.999999, Math.min(0.999999, r))), s = 1.959964 / Math.sqrt(n - 3);
   return [Math.tanh(e - s), Math.tanh(e + s)];
 }
-// Samples behind a correlation: a short window holds only its share of the scan's
-export const samples = (s = S) => { const f = s.res.fmri; return f.neff && s.win ? f.neff * (s.win.end - s.win.start) / (f.ts.shape[1] * f.tr) : f.neff; };
+// Independent samples behind the correlation of regions i and j (or a typical pair). A short window holds only its share of the scan's
+export const samples = (i = -1, j = -1, s = S) => { const f = s.res.fmri; if (!f.neff) return null; const n = i < 0 ? f.neff_mid : f.neff[i * f.net.length + j]; return s.win ? n * (s.win.end - s.win.start) / (f.ts.shape[1] * f.tr) : n; };
 const sureOf = (k) => (S.sure[k]?.key === `${S.version}` ? S.sure[k].v : null);
 export const currentFC = () => (S.win ? S.win.fc : S.res.fmri.fc);
 export const nowIndex = (len, step) => Math.max(0, Math.min(len - 1, Math.round(S.t / step)));
@@ -60,7 +60,7 @@ export const matrix = {
     const pic = raster(mat, [S.version, S.win?.start, hide, theme.dark].join(), n, n, (d) => {
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
         const r = fc[o[i] * n + o[j]], k = (i * n + j) * 4; let c = i === j ? rgb('div', 0) : rgb('div', r / S.rmax);
-        if (hide && i !== j) { const q = ci(r, f.neff); if (q[0] <= 0 && q[1] >= 0) c = rgb('div', 0); }
+        if (hide && i !== j) { const q = ci(r, samples(o[i], o[j])); if (!q || (q[0] <= 0 && q[1] >= 0)) c = rgb('div', 0); }
         d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
       }
     });
@@ -74,7 +74,7 @@ export const matrix = {
   at(x, y, w, h) { const o = S.res.fmri.order, n = o.length, b = this.box(w, h), j = Math.floor((x - b.x) / b.s * n), i = Math.floor((y - b.y) / b.s * n); return i < 0 || j < 0 || i >= n || j >= n ? null : [o[i], o[j]]; },
   hover(x, y, w, h) {
     const p = this.at(x, y, w, h); if (!p) return null;
-    const f = S.res.fmri, r = currentFC()[p[0] * f.order.length + p[1]], q = ci(r, samples()), N = S.info.fmri.names;
+    const f = S.res.fmri, r = currentFC()[p[0] * f.order.length + p[1]], q = ci(r, samples(p[0], p[1])), N = S.info.fmri.names;
     return p[0] === p[1] ? esc(N[p[0]]) : `${esc(N[p[0]])}<br>${esc(N[p[1]])}<br><b>r = ${num(r)}</b>${q ? `, 95% interval ${num(q[0])} to ${num(q[1])}` : ''}`;
   },
   click(x, y, w, h) { const p = this.at(x, y, w, h); if (p) act.region(p[0]); },
@@ -229,8 +229,8 @@ export const ring = {
     return { p, cx, cy, r };
   },
   draw(g, w, h) {
-    const f = S.res.fmri, n = f.net.length, { p, cx, cy, r } = this.pts(w, h), sel = S.region, fc = currentFC(), keep = sureOf('net')?.keep;
-    const arc = (i, j, c, lw, al) => { if (keep && keep[i * n + j] < 0.8) g.setLineDash([4, 5]); g.globalAlpha = al; g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(...p[i]); g.quadraticCurveTo(cx + (p[i][0] + p[j][0] - 2 * cx) * .12, cy + (p[i][1] + p[j][1] - 2 * cy) * .12, ...p[j]); g.stroke(); g.globalAlpha = 1; g.setLineDash([]); };
+    const f = S.res.fmri, n = f.net.length, { p, cx, cy, r } = this.pts(w, h), sel = S.region, fc = currentFC(), q = sureOf('net'), loose = (k) => q && (q.q ? q.q[k] >= 0.05 : q.keep[k] < 0.5);
+    const arc = (i, j, c, lw, al) => { if (loose(i * n + j)) g.setLineDash([4, 5]); g.globalAlpha = al; g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(...p[i]); g.quadraticCurveTo(cx + (p[i][0] + p[j][0] - 2 * cx) * .12, cy + (p[i][1] + p[j][1] - 2 * cy) * .12, ...p[j]); g.stroke(); g.globalAlpha = 1; g.setLineDash([]); };
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (f.adjacency[i * n + j] && i !== sel && j !== sel) arc(i, j, f.net[i] === f.net[j] ? netCss(f.net[i], f.nets) : ink.axis, 1, sel >= 0 ? .16 : .4);
     if (sel >= 0) for (let j = 0; j < n; j++) if (f.adjacency[sel * n + j]) arc(sel, j, css('div', fc[sel * n + j] / S.rmax), 2.5, .95);
     const top = Math.max(...f.degree, 1);

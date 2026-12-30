@@ -14,6 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "python"), str(ROOT / "python/tests")]
+from test_engine import fake_scan, nifti  # noqa: E402
 from test_neurons import nwb, trains  # noqa: E402
 
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
@@ -178,6 +179,18 @@ def main(p):
     g.click('#v-ring [title="Enlarge"]'); assert g.locator(".view:visible").count() == 1; g.keyboard.press("Escape"); assert g.locator(".view").count() == 10
     settled(g); assert g.locator(".sure:visible").count() == 10; g.click("#v-scalp .seg button >> nth=1"); expect(g.locator("#v-scalp .sure")).to_contain_text("trongest at")
     print("ok  fMRI and EEG views")
+
+    # 7b. A scan file with its atlas: slices draw, and every way of colouring them says how sure it is
+    data, atlas, aff, _, _ = fake_scan(nt=200)
+    g = page(); g.goto(URL); g.click(".choice >> nth=2")
+    g.set_input_files("#files", [dict(name=n, mimeType="application/octet-stream", buffer=b) for n, b in (("bold.nii.gz", nifti(data, aff, gz=True)), ("atlas.nii", nifti(atlas, aff, code=4, dtype="<i2")))]); g.click("#od-go")
+    expect(g.locator(".start h2")).to_have_text("Your canvas is empty")
+    add(g, "slices", "brain", "matrix", "ring", "strongest"); settled(g)
+    for k in range(g.locator("#v-brain select").first.locator("option").count()):
+        g.locator("#v-brain select").first.select_option(index=k); g.wait_for_timeout(150); settled(g); expect(g.locator("#v-slices .sure")).to_contain_text("Colours:")
+    if SHOTS:
+        g.locator("#v-slices").screenshot(path=SHOTS / "slices.png")
+    print("ok  scan slices")
 
     # 8. Phone
     g = page(); g.set_viewport_size(dict(width=390, height=844)); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); g.click(".sets button >> nth=1"); g.wait_for_timeout(500)
