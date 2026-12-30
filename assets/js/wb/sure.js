@@ -32,7 +32,7 @@ export function share(k, n) { const z = 1.959964, p = k / n, d = 1 + z * z / n, 
 export const linkRange = (r) => ci(r, samples(S));
 
 const me = () => S.info.neu.names[S.unit], region = () => S.info.fmri.names[S.region], rhythmName = () => S.res.eeg.bands[S.band].name, lead = () => S.info.eeg.names[S.elec];
-const pairWhy = 'The p values are adjusted for testing every pair. The filter leaves only slow waves, so the scan holds fewer independent samples than it has images, and this counts only those. That makes it approximate.';
+const pairWhy = 'The p values are adjusted for testing every pair. The filter leaves only slow waves, so the scan holds fewer independent samples than it has images, and this counts only those. That makes it approximate, and too generous when a scan’s noise is mostly slow: on made-up scans like that, with no real links, about 1 pair in 700 still passed. Don’t lean on a handful of links.';
 const again = (n) => `New scans were made ${n} times by drawing this scan’s slow waves again at random, and the whole analysis was repeated on each. This covers noise within this scan. It says nothing about other people or other days.`;
 
 function coupled() {

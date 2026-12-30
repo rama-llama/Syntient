@@ -56,7 +56,7 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
   - Links, groups and hubs: the scan's slow waves are redrawn up to 100 times and the network rebuilt. Links that come back less than 80% of the time are dashed.
   - EEG: peaks are tested like rhythms. Change over time is compared with the wobble a steady signal shows. The strongest electrode is compared with every other one.
 
-  Measured on made-up data: 95% intervals held the truth 94 to 98% of the time. False alarms were 5% or less, except drift, at 6 to 8% for neurons with quick ups and downs. The rhythm check finds 7 of the 11 rhythms planted in the sample.
+  Measured on made-up data: 95% intervals held the truth 94 to 98% of the time. With nothing real to find, most checks raised a false alarm 5% of the time or less. The exceptions: drift, 6 to 8% for neurons with quick ups and downs; rhythm, about 6% for bursty neurons; and **fMRI links when a scan's noise is mostly slow**, as real noise tends to be. There, about 1 pair in 700 passed after adjusting, so 89% of made-up scans showed at least one false link (3% with even noise), and 33% showed a false EEG link (8% with even noise). The rhythm check finds 7 of the 11 rhythms planted in the sample.
 
 - fMRI: linear detrend, cosine-basis band-pass, optional whole-brain average removal, Pearson or Ledoit-Wolf partial correlation.
 - Intervals: Fisher z, counting only the frequencies the filter kept. Approximate.

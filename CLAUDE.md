@@ -94,8 +94,7 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 - No real recording has been analyzed, only simulated data and a tiny test `.nwb` file.
 - "Possible connections" often misses weak "fewer spikes" links.
 - "How sure?" was checked on simulated data only. Drift gives 6 to 8% false alarms for neurons with quick ups and downs. The rhythm check finds 7 of 11 planted rhythms.
-- The `node` tests last ran in a browser stand-in, and the "How sure?" steps in `workbench_e2e.py` have never run: Node and Playwright weren't installed. Run both when they are.
-- The fMRI intervals assume the filtered signal is spread evenly over the kept frequencies, so they are approximate.
+- The fMRI p values and intervals assume the filtered signal is spread evenly over the kept frequencies. With slow (1/f) noise and no real links, 11% of pairs pass p < 0.05 and 89% of made-up scans show at least one adjusted "clear" link. Fix this (count independent samples from the signal itself) before trusting links in a real scan.
 - The scorecard marks about 2.6% of checks as misses even when the model is right.
 
 ## What's next
