@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..700&family=JetBrains+Mono:wght@400;600&display=swap">
-  <link rel="stylesheet" href="../../assets/css/site.css">
+  <link rel="stylesheet" href="../../assets/css/site.css?v=3">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -24,6 +24,7 @@
       <a href="../../workbench/">Workbench</a>
       <a href="./" aria-current="page">Lesson 1</a>
       <a href="https://github.com/rama-llama/neurobridge">GitHub</a>
+      <a id="account-link" hidden href="../../sign-in/">Sign in</a>
     </nav>
   </header>
 
@@ -62,6 +63,13 @@
           <li data-item="python-lab">Your own simulator</li>
         </ul>
         <button class="linkish" id="prog-reset" type="button">Reset my progress</button>
+        <p class="save-line" id="save-line" hidden><span></span> <a href="../../account/">See what's saved</a></p>
+        <div class="save-box" id="save-box" hidden>
+          <h2>Saved in this browser only</h2>
+          <p>Clear your browser or switch computers and it's gone. Sign in to keep it.</p>
+          <a class="btn primary wide" href="../../sign-in/">Sign in to save progress</a>
+          <p class="small">Optional. Every lesson works without an account.</p>
+        </div>
       </div>
     </nav>
 
@@ -277,6 +285,7 @@
             <button class="btn primary" id="py-run" type="button">Run and test</button>
             <button class="btn" id="py-reset" type="button">Restore starter code</button>
             <button class="btn" id="py-solution" type="button">Show a solution</button>
+            <button class="btn" id="py-other" type="button" hidden>Bring back my other version</button>
             <span class="muted" id="py-status" role="status" style="font-size:.92rem"></span>
           </div>
           <pre class="console" id="py-out" aria-live="polite" aria-label="Python output">Output appears here. The first run downloads Python (about 15 MB), which takes a few seconds.</pre>
@@ -317,9 +326,10 @@
   </main>
 
   <footer class="site-foot">
-    <p>Your progress is saved in this browser only.</p>
+    <p><span id="save-note">Your progress is saved in this browser only.</span> <a href="../../privacy/">Privacy</a></p>
   </footer>
 
   <script type="module" src="../../assets/js/lif-lesson.js"></script>
+  <script type="module" src="../../assets/js/account/header.js"></script>
 </body>
 </html>

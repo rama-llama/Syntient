@@ -1,8 +1,9 @@
 // In-browser Python lab (Pyodide + NumPy). Python only downloads on the first run.
 import { Plot } from './plot.js';
+import { loadCode, saveCode, previousCode, dropPreviousCode } from './progress.js';
 
 const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
-const STORE = 'neurobridge.lif.pycode.v1';
+const LESSON = 'lif';
 
 export const STARTER = `import numpy as np
 
@@ -79,10 +80,26 @@ export function initPythonLab({ onPass, reference, makeInput, css }) {
   const status = document.getElementById('py-status');
   const out = document.getElementById('py-out');
   const results = document.getElementById('py-results');
-  let saved = null;
-  try { saved = localStorage.getItem(STORE); } catch { /* storage blocked */ }
-  code.value = saved || STARTER;
-  code.addEventListener('input', () => { try { localStorage.setItem(STORE, code.value); } catch { /* ignore */ } });
+  code.value = loadCode(LESSON) || STARTER;
+  code.addEventListener('input', () => saveCode(LESSON, code.value));
+
+  // Signing in can bring code from another computer. If this browser had different code, offer it back.
+  const other = document.getElementById('py-other');
+  const showSaved = () => {
+    const text = loadCode(LESSON) || STARTER;
+    if (text !== code.value) code.value = text;
+    other.hidden = previousCode(LESSON) === null;
+  };
+  document.addEventListener('progress-change', (e) => { if (e.detail?.source === 'sync') showSaved(); });
+  showSaved();
+  other.addEventListener('click', () => {
+    const text = previousCode(LESSON);
+    if (text === null) return;
+    dropPreviousCode(LESSON);
+    code.value = text; code.dispatchEvent(new Event('input'));
+    other.hidden = true;
+    status.textContent = 'Brought back the code this browser had before you signed in.';
+  });
   code.addEventListener('keydown', (e) => {
     if (e.key === 'Tab' && !e.shiftKey) { // indent with 4 spaces; Shift+Tab or Esc then Tab leaves the editor
       e.preventDefault();

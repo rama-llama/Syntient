@@ -114,7 +114,8 @@ if (reduced) {
 
 // lesson progress on the track list
 const st = document.getElementById('lif-state');
-if (st) {
+function showProgress() {
   const { done, total } = lessonProgress('lif');
-  if (done) st.textContent = done === total ? 'Completed' : `${done} of ${total} done`;
+  st.textContent = !done ? 'Open' : done === total ? 'Completed' : `${done} of ${total} done`;
 }
+if (st) { showProgress(); document.addEventListener('progress-change', showProgress); }

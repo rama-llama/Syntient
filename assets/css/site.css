@@ -271,3 +271,75 @@ textarea.code { width: 100%; min-height: 28rem; resize: vertical; white-space: p
 .shot { display: block; margin: 1.6rem 0 .5rem; border: 1px solid var(--rule-strong); border-radius: var(--radius-panel); overflow: hidden; }
 .shot img { width: 100%; height: auto; }
 .hero .btn-row { margin: 1.4rem 0 0; }
+
+/* ---------------------------------------------------------------- accounts */
+.btn { display: inline-block; text-decoration: none; }
+.btn.wide { display: block; width: 100%; text-align: center; padding: .65rem .9rem; }
+.btn.danger { color: var(--fail); border-color: var(--fail); font-weight: 700; }
+.btn.danger.solid { background: #b42318; border-color: #b42318; color: #fff; }
+.small { font-size: .95rem; }
+.site-head nav { align-items: center; flex-wrap: wrap; }
+.site-head nav #account-link { border: 1px solid var(--rule-strong); border-radius: var(--radius-control); padding: .35rem .85rem; color: var(--ink); font-weight: 700; }
+.site-head nav #account-link.chip { border-color: transparent; padding: .2rem 0; }
+#account-link.chip { display: inline-flex; align-items: center; gap: .5rem; max-width: 14rem; overflow: hidden; white-space: nowrap; }
+.avatar { flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: #1f6fcb; color: #fff; font-weight: 700; line-height: 1; }
+.wb-actions .avatar { width: 1.3rem; height: 1.3rem; font-size: .8rem; }
+
+.save-box { margin-top: 1.4rem; padding: 1.1rem; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--radius-panel); }
+.save-box h2 { font-size: 1.15rem; margin: 0 0 .35rem; }
+.save-box p { margin: 0 0 .9rem; color: var(--text-2); }
+.save-box p:last-child { margin: .7rem 0 0; }
+.save-box .btn { color: #fff; }
+.save-line { margin: 1rem 0 0; font-size: .95rem; color: var(--text-2); }
+.save-line > span::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+.save-line[data-state="saving"] > span::before { content: "… "; color: var(--text-2); }
+.save-line[data-state="waiting"] > span::before { content: "! "; color: var(--warn); }
+.welcome { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1.5rem; max-width: 1180px; box-sizing: border-box; margin: 1.5rem auto 0; width: 100%; padding: .8rem 1.1rem; background: var(--surface); border: 1px solid color-mix(in srgb, var(--ok) 55%, transparent); border-radius: var(--radius-panel); }
+.welcome p { margin: 0; }
+
+.signin { max-width: 1180px; margin: 0 auto; padding: clamp(2rem, 5vw, 3.5rem) clamp(1rem, 4vw, 2.5rem) 4rem; display: flex; flex-wrap: wrap; gap: 3rem 4.5rem; }
+.signin-about { flex: 1 1 22rem; min-width: 0; }
+.signin-about h1 { font-size: clamp(2.2rem, 4.6vw, 3.2rem); max-width: 13ch; }
+.signin-about .lede { color: var(--text-2); font-size: 1.2rem; max-width: 46ch; }
+.signin-about h2 { font-size: 1.3rem; margin: 1.6em 0 .4em; }
+.signin-about ul, .account ul { padding-left: 1.3rem; margin: 0 0 1em; }
+.card { flex: 1 1 24rem; min-width: 0; max-width: 31rem; box-sizing: border-box; align-self: flex-start; background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--radius-panel); padding: clamp(1.1rem, 3vw, 1.75rem); }
+.card h2 { font-size: 1.6rem; margin: 0 0 .7em; }
+.card label, .account label { display: block; margin: .8rem 0 .25rem; font-size: 1rem; }
+.card input:not([type="checkbox"]), .account input { font: inherit; font-size: 1rem; width: 100%; height: 2.9rem; padding: 0 .75rem; border: 1px solid var(--plot-axis); border-radius: var(--radius-control); background: var(--bg); color: var(--ink); }
+.account .btn-row input { flex: 1 1 15rem; width: auto; max-width: 21rem; }
+.account .btn, .card .btn { min-height: 2.75rem; }
+.card .tickbox { display: flex; align-items: center; gap: .7rem; min-height: 2.75rem; margin: 0 0 .7rem; font-size: 1.05rem; }
+.tickbox input { width: 1.35rem; height: 1.35rem; margin: 0; accent-color: var(--accent); }
+.providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; margin-bottom: .7rem; }
+.providers button { display: flex; align-items: center; justify-content: center; gap: .65rem; min-height: 3rem; font: inherit; font-size: 1rem; font-weight: 700; color: var(--ink); background: var(--bg); border: 1px solid var(--plot-axis); border-radius: var(--radius-control); cursor: pointer; }
+.providers button:disabled { opacity: .55; }
+.providers i { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 4px; background: #fff; }
+.providers i.github { background: #24292f; }
+.providers img { width: 1.1rem; height: 1.1rem; }
+.or { display: flex; align-items: center; gap: .9rem; margin: 1.1rem 0 .3rem; color: var(--text-2); font-size: 1rem; max-width: none; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--rule-strong); }
+#pw-hint { margin: .3rem 0 .9rem; }
+.card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1.2rem; margin-top: 1rem; font-size: 1rem; align-items: center; }
+.card-foot .linkish, .ways .linkish { font-size: 1rem; margin: 0; min-height: 2.75rem; }
+.account { max-width: 860px; margin: 0 auto; padding: clamp(2rem, 5vw, 3rem) clamp(1rem, 4vw, 2.5rem) 4rem; }
+.account h1 { font-size: clamp(2.2rem, 4.6vw, 3rem); }
+.account .lede { font-size: 1.2rem; color: var(--text-2); }
+.account section { padding: 1.5rem 0; border-top: 1px solid var(--rule); }
+.account h1 + section, .account .save-line + section { border-top: 0; }
+.account h2 { font-size: 1.45rem; margin: 0 0 .4em; }
+.account .feedback:empty, .card .feedback:empty { display: none; }
+.account .ways { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); column-gap: 3rem; }
+.ways li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 1rem; min-height: 3.1rem; border-bottom: 1px solid var(--rule); max-width: none; }
+.ways .on { white-space: nowrap; color: var(--ok); font-weight: 700; margin-left: auto; }
+.toc .save-line a, .toc .save-box a { display: inline; padding: 0; color: var(--accent-ink); text-decoration: underline; }
+.toc .save-line a::before, .toc .save-box a::before { content: none; }
+.toc .save-box a.btn { display: block; padding: .65rem .5rem; color: #fff; text-decoration: none; }
+.btn.primary.wide { background: #1f6fcb; border-color: #1f6fcb; }
+.account .btn-row + .small, .account form + .small { margin-top: .5rem; }
+.ways li { flex-wrap: nowrap; font-size: 1rem; }
+@media (max-width: 560px) {
+  .site-head { gap: .5rem 1rem; }
+  .site-head nav { gap: .4rem 1.1rem; }
+  .site-head nav a[href*="github.com"] { display: none; }   /* it's in the footer too */
+}

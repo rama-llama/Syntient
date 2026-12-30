@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · NeuroBridge</title>
+  <meta name="description" content="Sign in to keep your NeuroBridge progress on any computer.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..700&display=swap">
+  <link rel="stylesheet" href="../assets/css/site.css?v=3">
+</head>
+<body data-account="signin">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-head">
+    <a class="brand" href="../" aria-label="NeuroBridge home">
+      <svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 15 H9 C11 15 11 12 13 12 L15 12 L16.5 2 L18 18 L19.5 15 H33" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      NeuroBridge
+    </a>
+    <nav aria-label="Main">
+      <a id="skip-account" href="../">Continue without an account</a>
+    </nav>
+  </header>
+  <main id="main" class="signin">
+    <section id="v-off" hidden>
+      <h1>Accounts aren't available here</h1>
+      <p>This copy of NeuroBridge doesn't have sign-in. Your progress is saved in this browser.</p>
+      <p><a class="btn" href="../">Go to the home page</a></p>
+    </section>
+    <div class="signin-about" id="about">
+      <h1>Pick up where you left off, on any computer.</h1>
+      <p class="lede">Accounts are free and optional. Progress you've already made in this browser comes with you.</p>
+      <h2>What we save</h2>
+      <ul>
+        <li>The challenges you've finished</li>
+        <li>Your Python lab code</li>
+        <li>A display name you choose</li>
+        <li>Your email address</li>
+      </ul>
+      <h2>What never leaves your computer</h2>
+      <p>Brain scans and EEG recordings you open in the Workbench.</p>
+    </div>
+
+    <section class="card" id="card" aria-live="polite">
+      <p id="v-wait" class="muted">Loading…</p>
+
+      <div id="v-form" hidden>
+        <h2 id="form-h">Create your account</h2>
+        <label class="tickbox" id="age-row"><input type="checkbox" id="age"><span>I'm 13 or older</span></label>
+        <div class="providers" id="providers"></div>
+        <p class="small muted">School account blocked? Use your email below.</p>
+        <p class="or"><span>or use email</span></p>
+        <form id="email-form" novalidate>
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="username" required>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" required aria-describedby="pw-hint">
+          <p class="small muted" id="pw-hint">At least 8 characters.</p>
+          <button class="btn primary wide" id="go" type="submit">Create account</button>
+        </form>
+        <div class="card-foot">
+          <button class="linkish" id="switch" type="button">I already have an account</button>
+          <button class="linkish" id="forgot" type="button" hidden>Forgot password?</button>
+          <a href="../privacy/">Privacy</a>
+        </div>
+      </div>
+
+      <div id="v-age" hidden>
+        <h2>One last thing</h2>
+        <p>Accounts are for people 13 and older. Are you 13 or older?</p>
+        <div class="btn-row"><button class="btn primary" id="age-yes" type="button">Yes, I'm 13 or older</button><button class="btn" id="age-no" type="button">No, I'm under 13</button></div>
+      </div>
+
+      <div id="v-young" hidden>
+        <h2>You can still use everything</h2>
+        <p>We didn't keep your sign-in. Every lesson works without an account, and your progress stays in this browser.</p>
+        <p><a class="btn primary" href="../learn/lif/">Go to lesson 1</a></p>
+      </div>
+
+      <p class="feedback" id="msg" role="alert"></p>
+    </section>
+  </main>
+
+  <script type="module" src="../assets/js/account/signin-page.js"></script>
+</body>
+</html>

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..700&family=JetBrains+Mono:wght@400;600&display=swap">
-  <link rel="stylesheet" href="../assets/css/site.css?v=2">
+  <link rel="stylesheet" href="../assets/css/site.css?v=3">
   <link rel="stylesheet" href="../assets/css/workbench.css?v=2">
 </head>
 <body class="wb">
@@ -25,6 +25,7 @@
       <button type="button" id="open-btn" class="btn primary">Open files</button>
       <details class="menu" id="views-menu"><summary class="btn">Views</summary><div class="menu-body" id="views-list"></div></details>
       <details class="menu" id="export-menu"><summary class="btn">Export</summary><div class="menu-body" id="export-list"></div></details>
+      <a class="btn" id="account-link" hidden href="../sign-in/">Sign in</a>
     </div>
   </header>
 
@@ -97,5 +98,6 @@
     </form>
   </dialog>
   <script type="module" src="../assets/js/wb/app.js?v=2"></script>
+  <script type="module" src="../assets/js/account/header.js"></script>
 </body>
 </html>

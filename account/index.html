@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your account · NeuroBridge</title>
+  <meta name="description" content="Your NeuroBridge account.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..700&display=swap">
+  <link rel="stylesheet" href="../assets/css/site.css?v=3">
+</head>
+<body data-account="account">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-head">
+    <a class="brand" href="../" aria-label="NeuroBridge home">
+      <svg viewBox="0 0 34 20" aria-hidden="true"><path d="M1 15 H9 C11 15 11 12 13 12 L15 12 L16.5 2 L18 18 L19.5 15 H33" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      NeuroBridge
+    </a>
+    <nav aria-label="Main">
+      <a href="../">Home</a>
+      <a href="../workbench/">Workbench</a>
+      <a href="../learn/lif/">Lesson 1</a>
+    </nav>
+  </header>
+  <main id="main" class="account">
+    <section id="v-off" hidden>
+      <h1>Accounts aren't available here</h1>
+      <p>This copy of NeuroBridge doesn't have sign-in. Your progress is saved in this browser.</p>
+      <p><a class="btn" href="../">Go to the home page</a></p>
+    </section>
+    <p id="v-wait" class="muted">Loading your account…</p>
+    <div id="v-account" hidden>
+      <h1>Your account</h1>
+      <p class="save-line" id="save-line" hidden><span></span></p>
+
+      <section>
+        <form id="name-form">
+          <label for="name"><b>Display name</b></label>
+          <div class="btn-row"><input id="name" maxlength="40" autocomplete="nickname"><button class="btn" type="submit">Save name</button></div>
+        </form>
+        <p class="small muted">A nickname is fine. You don't need to use your real name.</p>
+        <p class="feedback" id="name-msg" role="status"></p>
+      </section>
+
+      <section id="verify" hidden>
+        <h2>Confirm your email</h2>
+        <p>We sent a link to <b id="verify-email"></b>. Confirming it means you can reset your password later.</p>
+        <button class="btn" id="verify-again" type="button">Send it again</button>
+        <p class="feedback" id="verify-msg" role="status"></p>
+      </section>
+
+      <section>
+        <h2>Ways to sign in</h2>
+        <p class="small muted">Connect more than one and they all open this same account.</p>
+        <ul class="ways" id="ways"></ul>
+        <form id="pw-form" hidden>
+          <label for="new-pw">Choose a password for <span id="pw-email"></span></label>
+          <div class="btn-row"><input id="new-pw" type="password" autocomplete="new-password" minlength="8"><button class="btn" type="submit">Add password</button></div>
+        </form>
+        <p class="feedback" id="ways-msg" role="status"></p>
+      </section>
+
+      <section>
+        <h2>What's saved</h2>
+        <p id="saved-list"></p>
+        <p class="muted">Files you open in the Workbench are never uploaded.</p>
+        <button class="btn" id="download" type="button">Download my data</button>
+        <p class="feedback" id="data-msg" role="status"></p>
+      </section>
+
+      <section>
+        <h2>Sign out</h2>
+        <p class="muted">This also clears your progress from this browser, so the next person starts fresh. It stays in your account.</p>
+        <button class="btn" id="sign-out" type="button">Sign out</button>
+        <button class="btn danger" id="sign-out-anyway" type="button" hidden>Sign out and lose the unsaved work</button>
+        <p class="feedback" id="out-msg" role="status"></p>
+      </section>
+
+      <section>
+        <h2>Delete account</h2>
+        <div id="del-idle">
+          <p class="muted">This erases your account and everything saved in it.</p>
+          <button class="btn danger" id="del-ask" type="button">Delete my account</button>
+        </div>
+        <form id="del-form" hidden>
+          <p>Delete your account for good? Your progress and lab code can't be recovered.</p>
+          <div id="del-pw-row" hidden><label for="del-pw">Your password</label><input id="del-pw" type="password" autocomplete="current-password"></div>
+          <div class="btn-row"><button class="btn danger solid" id="del-go" type="submit">Delete for good</button><button class="btn" id="del-keep" type="button">Keep my account</button></div>
+        </form>
+        <p class="feedback" id="del-msg" role="alert"></p>
+      </section>
+    </div>
+  </main>
+  <footer class="site-foot"><p><a href="../privacy/">Privacy</a></p></footer>
+
+  <script type="module" src="../assets/js/account/account-page.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "firestore": { "rules": "firestore.rules" },
+  "hosting": {
+    "public": ".",
+    "ignore": ["firebase.json", "firestore.rules", "**/.*", "**/node_modules/**", "docs/**", "tests/**", "reference/**", "python/tests/**", "**/__pycache__/**", "README.md", "package.json"],
+    "headers": [
+      { "source": "**/*.@(js|css|html|py)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "**", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }] },
+      { "source": "/@(account|sign-in)/**", "headers": [{ "key": "X-Frame-Options", "value": "DENY" }] }
+    ]
+  },
+  "emulators": { "auth": { "port": 9099 }, "firestore": { "port": 8080 }, "hosting": { "port": 5000 }, "singleProjectMode": true }
+}

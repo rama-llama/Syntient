@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // One document per person. Nobody else can read it, not even other signed-in users.
+    match /users/{uid} {
+      function own() { return request.auth != null && request.auth.uid == uid; }
+
+      function shortText(m, k) { return !(k in m) || (m[k] is string && m[k].size() <= 20000); }
+
+      function codeOk(c) {
+        return c.keys().hasOnly(['lif'])
+          && (!('lif' in c) || (c.lif is map
+            && c.lif.keys().hasOnly(['text', 'at', 'previous'])
+            && c.lif.keys().hasAll(['text', 'at'])
+            && c.lif.at is string && c.lif.at.size() <= 30
+            && shortText(c.lif, 'text') && shortText(c.lif, 'previous')));
+      }
+
+      function valid(d) {
+        return d.keys().hasOnly(['v', 'ageConfirmed', 'displayName', 'progress', 'resets', 'code', 'createdAt', 'updatedAt'])
+          && d.keys().hasAll(['v', 'ageConfirmed', 'displayName', 'progress', 'resets', 'code', 'createdAt', 'updatedAt'])
+          && d.v == 1
+          && d.ageConfirmed == true
+          && d.displayName is string && d.displayName.size() <= 40
+          && d.progress is map && d.progress.size() <= 50
+          && d.resets is map && d.resets.size() <= 50
+          && d.code is map && codeOk(d.code)
+          && d.updatedAt == request.time;
+      }
+
+      allow get, delete: if own();
+      allow create: if own() && valid(request.resource.data) && request.resource.data.createdAt == request.time;
+      allow update: if own() && valid(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt;
+    }
+    // Everything else stays closed.
+  }
+}

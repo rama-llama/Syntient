@@ -87,7 +87,33 @@ Lesson 1 covers:
 8. Export of the current lab neuron as a NumPy script and a [Brian2](https://brian2.readthedocs.io) script
 9. What LIF leaves out, leading into Hodgkin–Huxley
 
-Six challenges check the student's work. Progress is saved in the browser (localStorage) only. There are no accounts yet.
+Six challenges check the student's work. Progress is saved in the browser, and in an account if the student makes one.
+
+## Accounts
+
+Optional sign-in, so progress follows a student between computers. The design and the reasons are in [`docs/accounts-design.md`](docs/accounts-design.md).
+
+```
+assets/js/account/config.js        Firebase settings, which sign-ins are on, where accounts are offered
+assets/js/account/merge.js         combines two copies of someone's work
+assets/js/account/session.js       keeps the browser and the account the same
+assets/js/account/backend.js       the only file that talks to Firebase
+assets/js/account/header.js        Sign in link and save messages on every page
+assets/js/account/move.js          carries progress from the old web address to the new one
+sign-in/  account/  privacy/       the pages
+firestore.rules  firebase.json     who can read what, and how the site is hosted
+```
+
+Accounts only appear on the Firebase addresses. On GitHub Pages and on your own computer the site works as it did before.
+
+### Before launch
+
+- [ ] Test `firestore.rules` with Firebase's own tools, then publish them (the database refuses everything until then)
+- [ ] Publish a preview copy and try real Google and email sign-in on it
+- [ ] Add a contact address to `privacy/index.html` and have the page checked
+- [ ] Add GitHub's and Microsoft's keys in the Firebase console, then set each to `on: true` in `config.js`
+- [ ] Replace the support email in Firebase
+- [ ] Publish the site, check it, then set `NEW_SITE_LIVE = true` so the GitHub Pages copy forwards there
 
 ## Run it locally
 
@@ -110,7 +136,8 @@ The lesson simulator (`assets/js/lif.js`) is checked against an independent NumP
 
 ```bash
 python3 reference/lif_reference.py   # regenerates reference/expected.json
-node --test tests/*.test.mjs         # 14 tests
+node --test tests/*.test.mjs         # simulator and account logic
+python3 tests/e2e/accounts_e2e.py    # accounts in a real browser, with a pretend Firebase (needs playwright and Chrome)
 ```
 
 ## Code layout
@@ -118,7 +145,8 @@ node --test tests/*.test.mjs         # 14 tests
 ```
 assets/js/lif.js          LIF model: input currents, Euler + exact integrators, rheobase, analytic rate, f–I, stats
 assets/js/plot.js         small canvas plotter (hover tooltips, keyboard arrows, light/dark)
-assets/js/progress.js     challenge progress in localStorage
+assets/js/progress.js     this browser's copy of progress and lab code
+assets/js/account/        accounts: see below
 assets/js/hero.js         home page live neuron
 assets/js/lif-lesson.js   lesson 1 page logic (lab, f–I, Euler explorer, challenges, export)
 assets/js/pylab.js        in-browser Python lab and its grader
@@ -145,6 +173,7 @@ Things to verify by hand before showing this to other students:
 ## Roadmap
 
 - Lesson 2: Hodgkin–Huxley
-- Accounts, saved progress across devices, leaderboards
+- ORCID sign-in, for researchers
+- Leaderboards, once a server can check scores
 - Python foundations track for students who've never coded
 - Workbench: neuron recordings (NWB), simulations next to real data, machine learning on any view's data
