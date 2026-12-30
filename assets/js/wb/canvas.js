@@ -1,12 +1,13 @@
 // The canvas: an empty space people add views to, then move and resize as they like.
-import { COLS, bottom, fit, place, reading, restore, spot, tidy } from './layout.js?v=4';
+import { COLS, bottom, fit, place, reading, restore, spot, tidy } from './layout.js?v=5';
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const icon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICON = { grip: icon('M5.500 3.500h.01M5.500 8h.01M5.500 12.500h.01M10.500 3.500h.01M10.500 8h.01M10.500 12.500h.01'), close: icon('M4 4l8 8M12 4l-8 8'), help: icon('M6 6.200a2 2 0 1 1 2.900 1.800c-.6.300-.9.700-.9 1.400M8 12h.01') };
 
 // make(id) -> { head, body, view } builds a view. changed(ids) runs after anything is added or removed.
-export function createCanvas({ grid, say, views, make, changed, openGallery }) {
+// sure(q) -> how sure we are of a view's answer: { level, mark, name, say, why }, or null for nothing to say.
+export function createCanvas({ grid, say, views, make, changed, openGallery, sure }) {
   let items = [], key = null, cards = new Map(), undo = null;
   const byId = (id) => views.find((v) => v.id === id), narrow = () => matchMedia('(max-width: 860px)').matches;
   const saved = () => { try { return JSON.parse(localStorage.getItem('neurobridge.canvas.v1') || '{}'); } catch { return {}; } };
@@ -25,9 +26,9 @@ export function createCanvas({ grid, say, views, make, changed, openGallery }) {
     const q = byId(id), sub = el('span', { className: 'sub' }), head = el('div', { className: 'vh' }), body = el('div', { className: 'vb' });
     const grip = el('button', { type: 'button', className: 'grip', innerHTML: ICON.grip, title: 'Drag to move. Arrow keys move, Shift and arrows resize.', ariaLabel: `Move or resize ${q.title}. Arrow keys move, Shift and arrow keys resize.` });
     head.append(grip, el('h2', { textContent: q.title }), sub);
-    const how = el('p', { className: 'how', hidden: true, textContent: q.help }), corner = el('div', { className: 'corner', title: 'Drag to resize' }), sec = el('section', { className: 'view', id: 'v-' + id }, head, how, body, corner);
+    const how = el('p', { className: 'how', hidden: true, textContent: q.help }), corner = el('div', { className: 'corner', title: 'Drag to resize' }), trust = el('div', { className: 'sure' }), sec = el('section', { className: 'view', id: 'v-' + id }, head, how, body, trust, corner);
     sec.setAttribute('aria-label', q.title);
-    const v = make(q, body, head, sub), tools = head.querySelector('.tools');
+    const v = make(q, body, head, sub); sureLine(q, v, trust); const tools = head.querySelector('.tools');
     const help = el('button', { type: 'button', title: 'How to read this', ariaLabel: `How to read ${q.title}`, innerHTML: ICON.help, ariaExpanded: 'false', onclick: () => { how.hidden = !how.hidden; help.ariaExpanded = String(!how.hidden); } });
     tools.prepend(help);
     tools.append(el('button', { type: 'button', title: 'Remove', ariaLabel: `Remove ${q.title}`, innerHTML: ICON.close, onclick: () => remove(id) }));
@@ -38,6 +39,14 @@ export function createCanvas({ grid, say, views, make, changed, openGallery }) {
       const i = items.find((k) => k.id === id); items = place(items, e.shiftKey ? { ...i, w: Math.min(i.w + d[0], COLS - i.x), h: i.h + d[1] } : { ...i, x: i.x + d[0], y: i.y + d[1] }); lay(); save();
       const n = items.find((k) => k.id === id); say(`${q.title}: column ${n.x + 1}, row ${n.y + 1}, ${n.w} wide, ${n.h} tall`); sec.scrollIntoView({ block: 'nearest' });
     };
+  }
+
+  // "How sure?" sits under every view, and opens to say what the answer rests on
+  function sureLine(q, v, box) {
+    const mark = el('i', { ariaHidden: 'true' }), name = el('b'), what = el('span', { className: 'what' }), why = el('p', { hidden: true }), btn = el('button', { type: 'button', ariaExpanded: 'false', onclick: () => { why.hidden = !why.hidden; btn.ariaExpanded = String(!why.hidden); } }, el('span', { className: 'ask', textContent: 'How sure? ' }), mark, name, ' ', what);
+    box.append(btn, why); const full = v.full;
+    v.sure = () => { const r = sure(q); box.hidden = !r; if (!r) return; box.dataset.level = r.level; mark.textContent = r.mark; name.textContent = r.name; what.textContent = r.say; why.textContent = r.why; btn.title = r.say; };
+    v.full = () => { full(); v.sure(); };
   }
 
   function drag(handle, id, kind) {

@@ -9,7 +9,7 @@ One place to explore brain data, and to learn how it works. Everything runs on y
 
 ## Workbench
 
-The canvas starts empty. **Add a view** lists what the open data can show, each as a plain question. Views can be dragged, resized and removed, only the settings they need appear, and the layout is remembered in the browser. The **?** on each view says how to read it.
+The canvas starts empty. **Add a view** lists what the open data can show, each as a plain question. Views can be dragged, resized and removed, only the settings they need appear, and the layout is remembered in the browser. The **?** on each view says how to read it. The **How sure?** line under each view says how far to trust it.
 
 | Neurons | fMRI | EEG |
 |---|---|---|
@@ -24,6 +24,18 @@ The canvas starts empty. **Add a view** lists what the open data can show, each 
 - Neurons: `.nwb` with sorted units. Or a `.csv` of spikes (`unit`, `time` in seconds, optional `area`), with an optional `.csv` of trials (`start`, `stop`, and any columns that describe them).
 - fMRI and EEG: `.nii`, `.nii.gz` (cleaned 4D scan, region atlas), `.tsv` atlas labels, `.json` sidecar, `.edf`, `.bdf`, and `.csv` or `.tsv` tables.
 
+**How sure are we?** Every view ends with one of these, a short reason, and (when clicked) what it rests on:
+
+| Answer | Meaning |
+|---|---|
+| ✓ Clear | The data settle the view's question |
+| ~ Not clear | There is something, but the data don't settle it |
+| ○ Nothing found | It was tested and chance can explain it. That isn't proof of nothing |
+| ● As recorded | Measured values, nothing estimated |
+| ? Rough guide | No honest number can be given, and it says why |
+
+Saved pictures carry the line too, and **Export → How sure we are** lists it for every view on the canvas.
+
 **Checks while opening:** scan timing in the header against the JSON file, atlas and scan in different spaces, regions lost or without names, left-right orientation, flat channels.
 
 **Methods**
@@ -35,6 +47,16 @@ The canvas starts empty. **Add a view** lists what the open data can show, each 
 - Model scorecard: 60 runs of the fitted model, and the recording against the range where 99% of runs should land. Checks: response to the trials held back, trial-to-trial variability (Fano factor), evenness of gaps (local variation), bursts (gaps under 8 ms), strongest rhythm from 16 to 72 Hz, and drift over minutes. When the recording really came from this model, 5 of 192 checks failed (2.6%). Passing means the model is enough for that check, not that the neuron works that way. Recordings over 10 minutes use the first 10.
 - Possible connections: counts 1 to 4 ms after a spike against a smoothed baseline (Stark & Abeles, 2009). A link must also be stronger after than before. p values are adjusted across every pair.
 - Population path: PCA of trial averages, checked by fitting half the trials and testing on the other half.
+- How sure (`python/neurobridge/sure.py`): most intervals cut the recording into 20 equal stretches and use how much they differ, so neighbouring spikes or samples needn't be independent.
+  - Firing rate: 95% band at each moment, widened or narrowed by how irregular the neuron's gaps are. Drift compares long stretches with shuffled 10-second pieces.
+  - Rhythm: a peak from 6 to 70 Hz has to beat the frequencies a third above and below it by 3%, adjusted for every frequency tried.
+  - Preferred condition: how often it comes out on top when trials are redrawn 1,000 times. 95% is called clear.
+  - Shared ups and downs: average correlation against traces slid past each other 300 times.
+  - Population path: the tube is the 95% range from noise, found by comparing two halves of the trials.
+  - Links, groups and hubs: the scan's slow waves are redrawn up to 100 times and the network rebuilt. Links that come back less than 80% of the time are dashed.
+  - EEG: peaks are tested like rhythms. Change over time is compared with the wobble a steady signal shows. The strongest electrode is compared with every other one.
+
+  Measured on made-up data: 95% intervals held the truth 94 to 98% of the time. False alarms were 5% or less, except drift, at 6 to 8% for neurons with quick ups and downs. The rhythm check finds 7 of the 11 rhythms planted in the sample.
 
 - fMRI: linear detrend, cosine-basis band-pass, optional whole-brain average removal, Pearson or Ledoit-Wolf partial correlation.
 - Intervals: Fisher z, counting only the frequencies the filter kept. Approximate.
@@ -45,6 +67,7 @@ The canvas starts empty. **Add a view** lists what the open data can show, each 
 **Limits**
 
 - Spikes must already be sorted into neurons (for example with Kilosort).
+- "How sure?" covers noise within this recording. It can't cover other people, other days, sorting mistakes or a badly placed atlas.
 - A possible connection is a pattern in timing, not proof of a synapse. Weak suppression is often missed.
 
 - The scan should already be cleaned and aligned (for example with fMRIPrep). EEG recorded inside a scanner needs its scanner artifacts removed first.
@@ -76,7 +99,7 @@ result = s.analyze(lo=0.01, hi=0.1)
 python/neurobridge/    analysis engine (NumPy, plus h5py for .nwb)
 python/tests/          checks against SciPy, scikit-learn, NetworkX and known answers
 assets/js/wb/          canvas.js and layout.js (the blank canvas), neurons.js and panels.js (views),
-                       spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
+                       sure.js (the "How sure?" line), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
 wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm
 wasm/model.c           the model neuron, compiled to assets/js/wb/model.wasm (checked against python/neurobridge/model.py)
 workbench/             the page
@@ -123,7 +146,8 @@ python3 -m http.server 8000
 ```bash
 python3 python/tests/test_engine.py    # needs numpy, scipy, scikit-learn, networkx
 python3 python/tests/test_neurons.py   # needs h5py and scipy too
-node --test tests/*.test.mjs           # canvas layout, pair statistics and the model neuron
+python3 python/tests/test_sure.py      # intervals and false alarms on known answers
+node --test tests/*.test.mjs           # canvas layout, pair statistics, the model neuron and "How sure?"
 python3 tests/e2e/workbench_e2e.py     # clicks through the workbench (needs playwright and Chrome)
 ```
 
@@ -168,4 +192,4 @@ Things to verify by hand before showing this to other students:
 - Lesson 2: Hodgkin–Huxley
 - Accounts, saved progress across devices, leaderboards
 - Python foundations track for students who've never coded
-- Workbench: showing uncertainty in every view, comparing two conditions, machine learning on any view's data
+- Workbench: comparing two conditions, machine learning on any view's data

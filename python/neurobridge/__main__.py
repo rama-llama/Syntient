@@ -16,7 +16,8 @@ from .wire import pack
 
 ROOT = Path(__file__).resolve().parents[2]
 CALLS = {"load_sample", "open", "analyze", "eeg_window", "window_fc", "table",
-         "neuron_response", "population_path", "model_drive"}
+         "neuron_response", "population_path", "model_drive",
+         "neuron_sure", "population_sure", "network_sure", "eeg_sure"}
 session, lock = Session(), Lock()
 
 

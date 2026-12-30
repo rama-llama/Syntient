@@ -1,6 +1,6 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
 // All of them read the shared state S and call act.* to change it.
-import { css, rgb, netCss, theme } from './color.js?v=4';
+import { css, rgb, netCss, theme } from './color.js?v=5';
 import { niceTicks } from '../plot.js';
 
 let S, act;
@@ -21,6 +21,9 @@ export function ci(r, n) {
   const e = Math.atanh(Math.max(-0.999999, Math.min(0.999999, r))), s = 1.959964 / Math.sqrt(n - 3);
   return [Math.tanh(e - s), Math.tanh(e + s)];
 }
+// Samples behind a correlation: a short window holds only its share of the scan's
+export const samples = (s = S) => { const f = s.res.fmri; return f.neff && s.win ? f.neff * (s.win.end - s.win.start) / (f.ts.shape[1] * f.tr) : f.neff; };
+const sureOf = (k) => (S.sure[k]?.key === `${S.version}` ? S.sure[k].v : null);
 export const currentFC = () => (S.win ? S.win.fc : S.res.fmri.fc);
 export const nowIndex = (len, step) => Math.max(0, Math.min(len - 1, Math.round(S.t / step)));
 
@@ -71,7 +74,7 @@ export const matrix = {
   at(x, y, w, h) { const o = S.res.fmri.order, n = o.length, b = this.box(w, h), j = Math.floor((x - b.x) / b.s * n), i = Math.floor((y - b.y) / b.s * n); return i < 0 || j < 0 || i >= n || j >= n ? null : [o[i], o[j]]; },
   hover(x, y, w, h) {
     const p = this.at(x, y, w, h); if (!p) return null;
-    const f = S.res.fmri, r = currentFC()[p[0] * f.order.length + p[1]], q = S.win ? null : ci(r, f.neff), N = S.info.fmri.names;
+    const f = S.res.fmri, r = currentFC()[p[0] * f.order.length + p[1]], q = ci(r, samples()), N = S.info.fmri.names;
     return p[0] === p[1] ? esc(N[p[0]]) : `${esc(N[p[0]])}<br>${esc(N[p[1]])}<br><b>r = ${num(r)}</b>${q ? `, 95% interval ${num(q[0])} to ${num(q[1])}` : ''}`;
   },
   click(x, y, w, h) { const p = this.at(x, y, w, h); if (p) act.region(p[0]); },
@@ -123,9 +126,10 @@ export const psd = {
     const ys = []; for (let p = lo; p <= hi; p++) ys.push(p);
     axes(g, b, niceTicks(0, fm, Math.max(3, w / 70)), ys, (q) => String(q), (p) => (p >= 0 && p < 4 ? String(10 ** p) : p < 0 && p > -3 ? String(10 ** p) : `1e${p}`), 'Hz', X, Y);
     const mean = Array.from({ length: nf }, (_, k) => { let s = 0; const c = e.psd.shape[0]; for (let i = 0; i < c; i++) s += Math.log10(Math.max(e.psd[i * nf + k], 1e-6)); return s / c; });
+    const u = sureOf('eeg')?.spectrum; if (u) { const m = S.elec * nf; g.beginPath(); a.forEach((p, k) => g.lineTo(X(e.f[k]), Y(p + Math.log10(u.high[m + k])))); for (let k = nf - 1; k >= 0; k--) g.lineTo(X(e.f[k]), Y(a[k] + Math.log10(u.low[m + k]))); g.closePath(); g.fillStyle = ink.eeg; g.globalAlpha = 0.26; g.fill(); g.globalAlpha = 1; }
     line(g, mean.map((p, k) => [X(e.f[k]), Y(p)]), ink.axis, 1.5); line(g, a.map((p, k) => [X(e.f[k]), Y(p)]), ink.eeg, 2);
   },
-  hover(x, y, w) { const e = S.res.eeg, nf = e.f.length, q = (x - 44) / (w - 58) * e.f[nf - 1]; if (q < 0 || q > e.f[nf - 1]) return null; const k = Math.max(0, Math.min(nf - 1, Math.round(q / (e.f[1] - e.f[0])) - 1)); return `${e.f[k].toFixed(1)} Hz<br><b>${e.psd[S.elec * nf + k].toPrecision(3)}</b> µV²/Hz`; },
+  hover(x, y, w) { const e = S.res.eeg, nf = e.f.length, q = (x - 44) / (w - 58) * e.f[nf - 1]; if (q < 0 || q > e.f[nf - 1]) return null; const k = Math.max(0, Math.min(nf - 1, Math.round(q / (e.f[1] - e.f[0])) - 1)), u = sureOf('eeg')?.spectrum; return `${e.f[k].toFixed(1)} Hz<br><b>${e.psd[S.elec * nf + k].toPrecision(3)}</b> µV²/Hz${u ? `<br>95% interval ${(e.psd[S.elec * nf + k] * u.low[S.elec * nf + k]).toPrecision(3)} to ${(e.psd[S.elec * nf + k] * u.high[S.elec * nf + k]).toPrecision(3)}` : ''}`; },
   click(x, y, w) { const e = S.res.eeg, q = (x - 44) / (w - 58) * e.f[e.f.length - 1], i = e.bands.findIndex((B) => q >= B.lo && q < B.hi); if (i >= 0) act.band(i); },
 };
 
@@ -225,8 +229,8 @@ export const ring = {
     return { p, cx, cy, r };
   },
   draw(g, w, h) {
-    const f = S.res.fmri, n = f.net.length, { p, cx, cy, r } = this.pts(w, h), sel = S.region, fc = currentFC();
-    const arc = (i, j, c, lw, al) => { g.globalAlpha = al; g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(...p[i]); g.quadraticCurveTo(cx + (p[i][0] + p[j][0] - 2 * cx) * .12, cy + (p[i][1] + p[j][1] - 2 * cy) * .12, ...p[j]); g.stroke(); g.globalAlpha = 1; };
+    const f = S.res.fmri, n = f.net.length, { p, cx, cy, r } = this.pts(w, h), sel = S.region, fc = currentFC(), keep = sureOf('net')?.keep;
+    const arc = (i, j, c, lw, al) => { if (keep && keep[i * n + j] < 0.8) g.setLineDash([4, 5]); g.globalAlpha = al; g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(...p[i]); g.quadraticCurveTo(cx + (p[i][0] + p[j][0] - 2 * cx) * .12, cy + (p[i][1] + p[j][1] - 2 * cy) * .12, ...p[j]); g.stroke(); g.globalAlpha = 1; g.setLineDash([]); };
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (f.adjacency[i * n + j] && i !== sel && j !== sel) arc(i, j, f.net[i] === f.net[j] ? netCss(f.net[i], f.nets) : ink.axis, 1, sel >= 0 ? .16 : .4);
     if (sel >= 0) for (let j = 0; j < n; j++) if (f.adjacency[sel * n + j]) arc(sel, j, css('div', fc[sel * n + j] / S.rmax), 2.5, .95);
     const top = Math.max(...f.degree, 1);

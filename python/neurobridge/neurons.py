@@ -373,9 +373,17 @@ def population_path(rec, group, step=0.02, width=0.04):
     a = np.linalg.svd(x[0], full_matrices=False)[0][:, :dims]
     pa, pb = a.T @ x[0], a.T @ x[1]
     agree = [float(np.corrcoef(p, q)[0, 1]) for p, q in zip(pa, pb)] if min(np.bincount(ev["cond"])) >= 2 else None
+    # How far noise alone moves each path: half the difference between two halves of the trials
+    noise = apart = None
+    if agree:
+        wobble = (u_[:, :dims].T @ (x[0] - x[1]) / 2).reshape(dims, k, -1)
+        noise = np.sqrt((wobble ** 2).mean((0, 2)))
+        on, off = int(pre / step), int((pre + r["length"]) / step) + 1
+        p3 = path.reshape(dims, k, -1)[:, :, on:off]
+        apart = [float(np.sqrt(((p3[:, i] - p3[:, j]) ** 2).sum(0).mean() / (dims * (noise[i] ** 2 + noise[j] ** 2) + 1e-12))) for i in range(k) for j in range(i)]
     if dims < 3:
         path = np.vstack([path, np.zeros((3 - dims, path.shape[1]))])
-    return dict(path=path.reshape(3, k, -1), explained=(s ** 2 / (s ** 2).sum())[:dims], agree=agree, pre=pre, length=r["length"], step=step)
+    return dict(path=path.reshape(3, k, -1), explained=(s ** 2 / (s ** 2).sum())[:dims], agree=agree, noise=noise, apart=apart, pre=pre, length=r["length"], step=step)
 
 
 # --------------------------------------------------------------------- pairs

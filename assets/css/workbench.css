@@ -38,7 +38,7 @@ body.wb { font-size: 1rem; line-height: 1.45; height: 100vh; display: grid; grid
 
 .wb-grid { --row: max(84px, calc((100vh - 9.6rem) / 6)); position: relative; overflow-y: auto; padding: .6rem; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 6), var(--row)); grid-auto-rows: var(--row); gap: .6rem; align-content: start; outline: none; transition: opacity .15s; background-image: radial-gradient(circle, var(--rule-strong) 1px, transparent 1.4px); background-size: 24px 24px; background-attachment: local; }
 .busy .wb-grid { opacity: .6; }
-.view { position: relative; container-type: inline-size; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-panel); display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; }
+.view { position: relative; container-type: inline-size; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-panel); display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; }
 .vh { display: flex; align-items: center; gap: .6rem; padding: .45rem .5rem .25rem .75rem; min-height: 2.3rem; } .vh h2 { white-space: nowrap; }
 .vh .sub { font-size: .82rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .vh .sub:empty { display: none; }
 .vh .seg { flex-wrap: nowrap; gap: 0; } .vh .seg button { padding: .12rem .45rem; font-size: .8rem; border-radius: 0; margin-left: -1px; white-space: nowrap; } .vh .seg button:first-child { border-radius: 4px 0 0 4px; } .vh .seg button:last-child { border-radius: 0 4px 4px 0; }
@@ -115,3 +115,12 @@ dialog .side-note { margin: .6rem 0 0; } .od-foot { display: flex; gap: .5rem; m
 .score .mark { font-weight: 700; color: var(--ok); } .score .no .mark { color: var(--fail); } .score .val { font-variant-numeric: tabular-nums; } .score small { grid-column: 2 / -1; color: var(--text-2); font-size: .8rem; line-height: 1.35; }
 .gauge { grid-column: 2 / -1; position: relative; height: 12px; } .gauge::before { content: ""; position: absolute; left: 0; right: 0; top: 5.5px; height: 1px; background: var(--rule-strong); } .gauge i { position: absolute; } .gauge .span { top: 3px; height: 6px; border-radius: 3px; background: var(--text-2); opacity: .45; } .gauge .dot { width: 10px; height: 10px; top: 1px; margin-left: -5px; border-radius: 50%; background: var(--neu); box-shadow: 0 0 0 1.5px var(--surface); }
 .score .tipline { background: var(--bg); padding: .4rem .55rem; border-radius: var(--radius-control); margin-top: .4rem; max-width: none; } #sel-model .set { padding-top: .5rem; } #sel-model .set[hidden], #m-more[hidden] { display: none; } #sel-model .set input[type=range] { margin: -.35rem 0 .5rem; } .tick:has(:disabled) { color: var(--text-2); cursor: default; }
+
+
+/* ------------------------------------------------------- how sure are we? */
+.sure { grid-row: 4; border-top: 1px solid var(--rule); font-size: .82rem; color: var(--text-2); min-width: 0; } .sure[hidden], .wb .sure p[hidden] { display: none; }
+.sure button { display: block; width: 100%; font: inherit; line-height: 1.4; color: inherit; text-align: left; background: none; border: 0; padding: .22rem 1.5rem .26rem .75rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sure button:hover { background: var(--bg); } .sure button[aria-expanded=true] { white-space: normal; }
+.sure i { font-style: normal; font-weight: 700; display: inline-block; min-width: .9rem; } .sure b { color: var(--ink); } .sure b::after { content: "."; } .sure[data-level=wait] b::after { content: "…"; } .sure[data-level=wait] i { display: none; } .sure[data-level=yes] i { color: var(--ok); } .sure[data-level=no] i { color: var(--warn); }
+.wb .sure p { padding: 0 .75rem .5rem; line-height: 1.45; max-width: none; max-height: 8.5rem; overflow-y: auto; color: var(--ink); }
+.cells td small { color: var(--text-2); font-size: .78rem; }
+@container (max-width: 25rem) { .sure .ask { display: none; } }

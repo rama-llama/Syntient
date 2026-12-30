@@ -1,9 +1,9 @@
 // A model neuron beside the recorded one: what a simple neuron explains, and what it misses.
-import { theme } from './color.js?v=4';
+import { theme } from './color.js?v=5';
 import { niceTicks } from '../plot.js';
-import { ink, text, line, axes, cursor, clock, num, esc } from './panels.js?v=4';
-import { train } from './neurons.js?v=4';
-import * as M from './model.js?v=4';
+import { ink, text, line, axes, cursor, clock, num, esc } from './panels.js?v=5';
+import { train } from './neurons.js?v=5';
+import * as M from './model.js?v=5';
 
 let S, act;
 export function connect(state, actions) { S = state; act = actions; }

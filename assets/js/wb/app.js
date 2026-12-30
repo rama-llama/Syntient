@@ -1,13 +1,14 @@
-import { startEngine } from './engine.js?v=4';
-import { Brain3D } from './brain3d.js?v=4';
-import * as P from './panels.js?v=4';
-import * as U from './neurons.js?v=4';
-import * as W from './model-views.js?v=4';
-import { loadModel } from './model.js?v=4';
-import { loadPairs } from './pairs.js?v=4';
-import { createCanvas } from './canvas.js?v=4';
-import { SKETCH } from './sketches.js?v=4';
-import { rgb, netRgb, netCss, ramp, setTheme, theme } from './color.js?v=4';
+import { startEngine } from './engine.js?v=5';
+import { Brain3D } from './brain3d.js?v=5';
+import * as P from './panels.js?v=5';
+import * as U from './neurons.js?v=5';
+import * as W from './model-views.js?v=5';
+import * as H from './sure.js?v=5';
+import { loadModel } from './model.js?v=5';
+import { loadPairs } from './pairs.js?v=5';
+import { createCanvas } from './canvas.js?v=5';
+import { SKETCH } from './sketches.js?v=5';
+import { rgb, netRgb, netCss, ramp, setTheme, theme } from './color.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -28,18 +29,18 @@ const act = {
   elec(i) { S.elec = i; refresh(); },
   band(i) { S.band = i; refresh(); },
   time(t) { S.t = Math.max(0, Math.min(S.duration, t)); tick(); },
-  unit(u) { S.touched = true; if (u === S.unit) return; S.unit = u; if (S.mate === u) S.mate = -1; W.model.hand = null; pickMate(); refresh(); wantResp(); wantModel(); },
-  pair(a, b) { S.touched = true; S.unit = a; S.mate = b; W.model.hand = null; refresh(); wantResp(); wantModel(); },
+  unit(u) { S.touched = true; if (u === S.unit) return; S.unit = u; if (S.mate === u) S.mate = -1; W.model.hand = null; pickMate(); refresh(); wantResp(); wantModel(); wantSure(); },
+  pair(a, b) { S.touched = true; S.unit = a; S.mate = b; W.model.hand = null; refresh(); wantResp(); wantModel(); wantSure(); },
   respKey: () => `${S.version},${S.unit}`,
   pathKey: () => `${S.version}`,
   draw: (id) => canvas.cards.get(id)?.v.draw?.(),
   colors: () => regionColors(),
   redraw: () => refresh(),
 };
-P.connect(S, act); U.connect(S, act); W.connect(S, act);
+P.connect(S, act); U.connect(S, act); W.connect(S, act); H.connect(S);
 const has = (...ids) => ids.some((id) => canvas.has(id));
 // Something sensible to compare with: a neuron this one seems linked to, or else its neighbour
-function pickMate() { if (!S.info.neu || S.mate >= 0 || !has('pair')) return; const all = U.links.data().found; if (!S.touched && all.length) { S.unit = all[0].a; S.mate = all[0].b; refresh(); wantModel(); return; } const f = all.find((r) => r.a === S.unit || r.b === S.unit), o = U.order(), k = o.indexOf(S.unit); S.mate = f ? (f.a === S.unit ? f.b : f.a) : o[k + 1] ?? o[k - 1] ?? -1; }
+function pickMate() { if (!S.info.neu || S.mate >= 0 || !has('pair')) return; const all = U.links.data().found; if (!S.touched && all.length) { S.unit = all[0].a; S.mate = all[0].b; refresh(); wantModel(); wantSure(); return; } const f = all.find((r) => r.a === S.unit || r.b === S.unit), o = U.order(), k = o.indexOf(S.unit); S.mate = f ? (f.a === S.unit ? f.b : f.a) : o[k + 1] ?? o[k - 1] ?? -1; }
 
 // ------------------------------------------------------------ colouring brain
 const MAPS = {
@@ -165,7 +166,7 @@ function cellsPanel(body, head) {
   return { full() {
     pick.sync(); const n = S.info.neu, r = S.res.neu, t = r.tuning?.p ? r.tuning : null, T = r.trials, key = `${S.version},${S.sort}`, area = new Set(n.area).size > 1;
     if (built !== key) {
-      built = key; tb.innerHTML = U.order().map((u) => `<tr data-u="${u}"><th scope="row"><button type="button">${esc(n.names[u])}</button></th>${area ? `<td>${esc(n.area[u])}</td>` : ''}<td class="n">${num(r.rate[u], 1)}</td><td class="n${r.short[u] > 0.005 ? ' warn' : ''}">${(r.short[u] * 100).toFixed(1)}%</td>${t ? `<td>${t.q[u] < 0.05 ? `<i class="key" style="background:${U.condColor(t.best[u])}"></i>${esc(T.labels[t.best[u]])}` : '<span class="dim">–</span>'}</td>` : ''}</tr>`).join('');
+      built = key; tb.innerHTML = U.order().map((u) => `<tr data-u="${u}"><th scope="row"><button type="button">${esc(n.names[u])}</button></th>${area ? `<td>${esc(n.area[u])}</td>` : ''}<td class="n" title="95% interval ${num(r.rate_lo[u], 1)} to ${num(r.rate_hi[u], 1)}">${num(r.rate[u], 1)} <small>±${num((r.rate_hi[u] - r.rate_lo[u]) / 2, 1)}</small></td><td class="n${r.short[u] > 0.005 ? ' warn' : ''}">${(r.short[u] * 100).toFixed(1)}%</td>${t ? `<td>${t.q[u] < 0.05 ? `<i class="key" style="background:${U.condColor(t.best[u])}"></i>${esc(T.labels[t.best[u]])}` : '<span class="dim">–</span>'}</td>` : ''}</tr>`).join('');
       box.replaceChildren(el('table', {}, el('thead', { innerHTML: `<tr><th scope="col">Neuron</th>${area ? '<th scope="col">Area</th>' : ''}<th scope="col" class="n">Rate</th><th scope="col" class="n">Short gaps</th>${t ? '<th scope="col">Prefers</th>' : ''}</tr>` }), tb));
       tb.onclick = (e) => { const q = e.target.closest('tr'); if (q) act.unit(+q.dataset.u); };
     }
@@ -229,7 +230,7 @@ function linksPanel(body) {
       const all = [...Array(n).keys()].filter((j) => j !== i).sort((a, b) => fc[i * n + b] - fc[i * n + a]), top = Math.min(6, Math.ceil((n - 1) / 2)), pick = [...all.slice(0, top), ...all.slice(-Math.min(3, n - 1 - top))];
       const X = (r) => 50 + r * 50;
       const row = (label, r, q, extra, j) => { const a = q ? `<i class="ci" style="left:${X(q[0])}%;width:${X(q[1]) - X(q[0])}%"></i>` : ''; return `<li${j >= 0 ? ` data-j="${j}"` : ''}>${j >= 0 ? `<button type="button">${esc(label)}</button>` : `<span>${esc(label)}</span>`}<b>${num(r)}</b><div class="range"><i class="zero"></i>${a}<i class="dot" style="left:${X(r)}%;background:rgb(${rgb('div', r / S.rmax)})"></i></div>${extra || ''}</li>`; };
-      const est = (r) => (S.win ? null : P.ci(r, f.neff));
+      const est = H.linkRange;
       let h = `<p><i class="key" style="background:${netCss(f.net[i], f.nets)}"></i>${esc(f.nets[f.net[i]])}${f.detected && f.nets[f.net[i]] !== 'Ungrouped' ? ' (found in this scan)' : ''}</p><ul>${pick.slice(0, top).map((j) => row(N[j], fc[i * n + j], est(fc[i * n + j]), '', j)).join('')}</ul><h3>Most opposed</h3><ul>${pick.slice(top).reverse().map((j) => row(N[j], fc[i * n + j], est(fc[i * n + j]), '', j)).join('')}</ul>`;
       const c = S.res.coupling;
       if (c) {
@@ -237,7 +238,7 @@ function linksPanel(body) {
         const now = c.r[(S.band * nc + S.elec) * n + i], q = c.q[(S.band * nc + S.elec) * n + i], q2 = c.q[(best[1] * nc + best[2]) * n + i];
         h += `<h3>fMRI and EEG</h3><ul>${row(`${elecName()} ${S.res.eeg.bands[S.band].name.toLowerCase()}`, now, P.ci(now, c.neff), `<small>adjusted p ${P.pval(q)}</small>`, -1)}${row(`Strongest: ${S.info.eeg.names[best[2]]} ${S.res.eeg.bands[best[1]].name.toLowerCase()}`, best[0], null, `<small>adjusted p ${P.pval(q2)}</small>`, -1)}</ul>`;
       } else if (S.info.eeg) h += `<h3>fMRI and EEG</h3><p class="side-note">${esc(S.res.coupling_error || 'To compare them, both must be recorded at the same time. Say so when you open the files.')}</p>`;
-      h += `<p class="side-note">${S.win ? 'Short windows are noisy, so no intervals are shown.' : f.neff ? 'Bars show 95% intervals, −1 to 1. They are approximate.' : 'Partial correlation has no simple interval, so none is shown.'}</p>`;
+      h += `<p class="side-note">${f.neff ? S.win ? 'Bars show 95% intervals, −1 to 1. They are wide because this window is short.' : 'Bars show 95% intervals, −1 to 1. They are approximate.' : 'Partial correlation has no simple interval, so none is shown.'}</p>`;
       box.innerHTML = h;
       box.querySelectorAll('[data-j] button').forEach((b) => { b.onclick = () => act.region(+b.closest('li').dataset.j); });
     },
@@ -279,7 +280,7 @@ function changed(ids, fresh) {
   document.body.classList.toggle('plain', !$('side').querySelector(':scope > :is(section, details):not([hidden])')); document.querySelector('.wb-time').hidden = !on.some(({ q }) => q.clock);
   S.showMate = uses.has('mate'); if (S.res) pickMate();
   on.forEach(({ sec }) => { if (!sec.dataset.seen) { sec.dataset.seen = '1'; watch.observe(sec); } }); showBig(); start(); gallery();
-  if (!S.res) return; fresh.forEach((id) => canvas.cards.get(id)?.v.full()); if (S.showMate) canvas.cards.get('raster')?.v.full(); sidebar(); wantResp(); wantPath(); wantModel(); tick();
+  if (!S.res) return; fresh.forEach((id) => canvas.cards.get(id)?.v.full()); if (S.showMate) canvas.cards.get('raster')?.v.full(); sidebar(); wantResp(); wantPath(); wantModel(); wantSure(); tick();
 }
 
 // ----------------------------------------------------------------- updating
@@ -305,6 +306,8 @@ const wantWindow = latest(async () => {
 });
 const wantResp = latest(async () => { if (!S.res?.neu?.trials || !has('response')) return; const key = act.respKey(); if (S.resp?.key === key) return; const r = await engine.call('neuron_response', { unit: S.unit, group: S.res.settings.group }); r.key = key; S.resp = r; canvas.cards.get('response')?.v.full(); if (key !== act.respKey()) wantResp(); });
 const wantPath = latest(async () => { if (!S.res?.neu?.trials || !has('path')) return; const key = act.pathKey(); if (S.path?.key === key) return; const r = await engine.call('population_path', { group: S.res.settings.group }); r.key = key; S.path = r; canvas.cards.get('path')?.v.full(); if (key !== act.pathKey()) wantPath(); });
+
+const wantSure = latest(async () => { if (!S.res) return; await H.update((n, p) => engine.call(n, p), has, (ids) => ids.forEach((id) => canvas.cards.get(id)?.v.full())); });
 
 const MODEL = ['score', 'twin', 'both', 'volts'], KNOBS = { tau: ' ms', sigma: '', refractory: ' ms', burst: '', adapt: '' };
 function showModel(done) { MODEL.forEach((id) => canvas.cards.get(id)?.v.full()); if (done) exportMenu(); modelSide(); }
@@ -338,7 +341,7 @@ async function analyse(first) {
     if (S.res.eeg) S.band = Math.min(S.band, S.res.eeg.bands.length - 1);
     if (!S.res.coupling) { if (S.map === 'eeg') S.map = 'links'; if (S.scalp === 'fmri') S.scalp = 'now'; }
     if (first) { if (S.res.neu) firstNeuron(); $('band').replaceChildren(...(S.res.eeg?.bands || []).map((b, i) => el('button', { type: 'button', textContent: b.name, title: `${b.lo} to ${b.hi} Hz`, onclick: () => act.band(i) }))); canvas.load(kindOf(S.info)); }
-    refresh(); tick(); wantResp(); wantPath(); wantModel();
+    refresh(); tick(); wantResp(); wantPath(); wantModel(); wantSure();
   } catch (e) { note(e.message); } finally { document.body.classList.remove('busy'); }
 }
 const later = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => analyse(false), 250); }; })();
@@ -347,7 +350,7 @@ const kindOf = (i) => (i.neu && (i.fmri || i.eeg) ? 'mixed' : i.neu ? 'neurons' 
 // Start on a neuron with something to show: the most selective one, or the busiest
 function firstNeuron() { const r = S.res.neu, t = r.tuning; let b = 0, m = -1; r.rate.forEach((v, u) => { const k = t?.p && t.q[u] < 0.05 ? 1000 + t.select[u] * Math.log(v + 1) : v; if (k > m) { m = k; b = u; } }); S.unit = b; S.mate = -1; S.touched = false; }
 async function show(info) {
-  S.info = info; S.t = 0; stop(); S.big = null; S.eegScale = 0; P.slices.mm = null; S.conn = 'whole'; S.win = null; S.map = 'links'; S.scalp = 'now'; S.resp = S.path = S.res = null;
+  S.info = info; S.t = 0; stop(); S.big = null; S.eegScale = 0; P.slices.mm = null; S.conn = 'whole'; S.win = null; S.map = 'links'; S.scalp = 'now'; S.resp = S.path = S.res = null; S.sure = {};
   S.duration = Math.max(info.fmri ? info.fmri.volumes * info.fmri.tr : 0, info.eeg?.seconds || 0, info.neu?.duration || 0); $('time').max = S.duration; $('time').step = S.duration > 600 ? 1 : 0.1;
   const opts = (names) => names.map((n, i) => new Option(n, i));
   $('offset-row').hidden = !info.together;
@@ -367,16 +370,26 @@ function note(m) { const n = $('notes'), a = Array.isArray(m) ? m : m ? [m] : []
 // ------------------------------------------------------------------- export
 function save(name, data, type) { const a = el('a', { href: URL.createObjectURL(new Blob([data], { type })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 function savePng(q, c) {
-  const o = document.createElement('canvas'), k = devicePixelRatio || 1; o.width = c.width; o.height = c.height + 34 * k; const g = o.getContext('2d'), cs = getComputedStyle(document.documentElement);
+  const o = document.createElement('canvas'), g = o.getContext('2d'), k = devicePixelRatio || 1, cs = getComputedStyle(document.documentElement), how = H.verdict(q.id), small = `${12 * k}px "Atkinson Hyperlegible", sans-serif`, lines = [];
+  g.font = small;
+  if (how && how.level !== 'wait') for (const w of `How sure? ${how.name}. ${how.say}`.split(' ')) { const s = lines.length ? `${lines.at(-1)} ${w}` : w; if (lines.length && g.measureText(s).width <= c.width - 24 * k) lines[lines.length - 1] = s; else lines.push(w); }
+  o.width = c.width; o.height = c.height + (34 + (lines.length && 10 + 16 * lines.length)) * k; // setting the size clears the font
   g.fillStyle = cs.getPropertyValue('--surface'); g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 34 * k); g.fillStyle = cs.getPropertyValue('--ink'); g.font = `bold ${14 * k}px "Atkinson Hyperlegible", sans-serif`;
-  g.fillText(`${q.title}${S.info.simulated ? ' (simulated data)' : ''}`, 12 * k, 22 * k); o.toBlob((b) => save(`neurobridge_${q.id}.png`, b, 'image/png'));
+  g.fillText(`${q.title}${S.info.simulated ? ' (simulated data)' : ''}`, 12 * k, 22 * k); g.font = small; g.fillStyle = cs.getPropertyValue('--text-2');
+  lines.forEach((s, i) => g.fillText(s, 12 * k, c.height + (34 + 16 * (i + 1)) * k));
+  o.toBlob((b) => save(`neurobridge_${q.id}.png`, b, 'image/png'));
 }
 function script(whole = true) {
   const py = (x) => (x === null ? 'None' : typeof x === 'boolean' ? (x ? 'True' : 'False') : JSON.stringify(x)), args = Object.entries(lastGood).map(([k, x]) => `    ${k}=${py(x)},`).join('\n');
   const o = S.opened, load = S.info.simulated ? (S.info.neu ? 's.load_sample("neurons")' : 's.load_sample()') : `files = [${o.names.map((n) => JSON.stringify(n)).join(', ')}]   # put the right folder in front of each name\ns.open([(f, f if f.endswith(".nwb") else open(f, "rb").read()) for f in files], tr=${o.tr ?? 'None'}, fs=${o.fs ?? 'None'}, table=${py(o.table)}, together=${py(o.together)})`;
   const t = [...(S.info.fmri ? ['connectivity', 'regions', 'signals'] : []), ...(S.info.eeg ? ['eeg_power'] : []), ...(S.res.coupling ? ['coupling'] : []), ...(S.info.neu ? ['neurons', ...(S.res.neu.trials ? ['tuning'] : [])] : [])];
   if (!whole) return load;
-  return `"""Repeats this NeuroBridge analysis. Needs Python 3 and NumPy${S.info.neu && !S.info.simulated ? ' (and h5py for .nwb files)' : ''}.\nRun it from the "python" folder of https://github.com/rama-llama/neurobridge"""\nfrom neurobridge import Session\n\ns = Session()\n${load}\nr = s.analyze(\n${args}\n)\nfor name in ${JSON.stringify(t)}:\n    with open(name + ".csv", "w") as f:\n        f.write(s.table(name)["text"])\n    print("Saved", name + ".csv")\n`;
+  return `"""Repeats this NeuroBridge analysis. Needs Python 3 and NumPy${S.info.neu && !S.info.simulated ? ' (and h5py for .nwb files)' : ''}.\nRun it from the "python" folder of https://github.com/rama-llama/neurobridge"""\nfrom neurobridge import Session\n\ns = Session()\n${load}\nr = s.analyze(\n${args}\n)\nfor name in ${JSON.stringify(t)}:\n    with open(name + ".csv", "w") as f:\n        f.write(s.table(name)["text"])\n    print("Saved", name + ".csv")\n${sureScript()}`;
+}
+// The numbers behind "How sure?" for what's chosen now
+function sureScript() {
+  const o = []; if (S.info.neu) o.push(`("neuron", s.neuron_sure(${S.unit}, ${S.res.neu.trials ? JSON.stringify(S.res.settings.group) : 'None'}))`, '("population", s.population_sure())'); if (S.info.fmri) o.push('("network", s.network_sure())'); if (S.info.eeg) o.push('("eeg", s.eeg_sure())');
+  return `\n# How sure are we? Lists too long to read are left out here, but they are in the results.\nfor name, found in [${o.join(',\n                    ')}]:\n    for k, v in found.items():\n        if len(str(v)) < 400:\n            print(name, k, v)\n`;
 }
 function modelScript() {
   const o = W.model.out, p = o.p, g = S.res.neu.trials ? JSON.stringify(S.res.settings.group) : 'None', q = '"""';
@@ -403,6 +416,7 @@ function exportMenu() {
   const m = $('export-list'); m.replaceChildren(); const add = (t, d, fn) => m.append(el('button', { type: 'button', onclick: async () => { $('export-menu').open = false; try { await fn(); } catch (e) { note(e.message); } } }, el('b', { textContent: t }), el('span', { textContent: d })));
   const csv = (w) => async () => save(`${w}.csv`, (await engine.call('table', { what: w })).text, 'text/csv'), i = S.info;
   add('Python script', 'repeats this exact analysis', async () => save('neurobridge_analysis.py', script(), 'text/x-python'));
+  add('How sure we are', 'the answer under each view on the canvas (.csv)', async () => { const on = VIEWS.filter((q) => canvas.has(q.id)); if (!on.length) throw new Error('Add a view first. This lists how sure we are of each one.'); save('how_sure.csv', H.csv(on), 'text/csv'); });
   if (i.fmri) { add('Connections', 'region by region table (.csv)', csv('connectivity')); add('Regions', 'positions and network measures (.csv)', csv('regions')); add('Region signals', 'filtered fMRI over time (.csv)', csv('signals')); }
   if (i.eeg) add('EEG power', 'average per electrode and rhythm (.csv)', csv('eeg_power'));
   if (i.neu) {
@@ -473,10 +487,10 @@ function gallery() {
   if (!box.children.length) box.append(el('p', { className: 'side-note', textContent: 'Nothing matches. Try a simpler word.' })); box.scrollTop = top; if (focus) box.querySelector(`[data-id="${focus}"]`)?.focus();
 }
 let sayTimer; function say(t, label, fn) { const s = $('said'); s.replaceChildren(el('span', { textContent: t })); if (fn) s.append(el('button', { type: 'button', textContent: label, onclick: () => { s.classList.remove('up'); fn(); } })); s.classList.toggle('up', !!fn); clearTimeout(sayTimer); sayTimer = setTimeout(() => s.classList.remove('up'), 6000); }
-canvas = createCanvas({ grid: $('views'), say, views: VIEWS, make, changed, openGallery });
+canvas = createCanvas({ grid: $('views'), say, views: VIEWS, make, changed, openGallery, sure: (q) => (S.res && q.ok() ? H.verdict(q.id) : null) });
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
-const applyTheme = () => { setTheme(dark.matches); P.refreshInk(); S.version++; refresh(); };
+const applyTheme = () => { setTheme(dark.matches); P.refreshInk(); S.version++; refresh(); wantSure(); };
 dark.addEventListener('change', applyTheme); setTheme(dark.matches); P.refreshInk();
 $('unit').onchange = (e) => act.unit(+e.target.value); $('mate').onchange = (e) => { S.touched = true; S.mate = +e.target.value; refresh(); };
 for (const k of ['lif', 'after', 'group']) $('m-' + k).onchange = (e) => { W.model.opt[k] = e.target.checked; if (k === 'lif' && !e.target.checked) W.model.opt.after = false; W.model.hand = null; modelSide(); wantModel(); };

@@ -19,7 +19,7 @@ NeuroBridge is a free, open neuroscience site with two parts: a **Workbench** fo
 ## What makes it different
 
 1. **Blank canvas.** The Workbench starts empty. People add only the views they want, and only the settings those views need appear. Never add a view by default.
-2. **Plain questions.** Every view has a question it answers (`ask`), a **?** that explains how to read it (`help`), and says why if it can't be shown (`lack`).
+2. **Plain questions.** Every view has a question it answers (`ask`), a **?** that explains how to read it (`help`), says why if it can't be shown (`lack`), and says how sure it is (`VERDICT` in `sure.js`).
 3. **Honest numbers.** Show uncertainty, correct for multiple tests, and say what a result can't prove. Simulated data is always labelled as simulated.
 4. **Private and free to run.** Files stay on the person's computer. No server does any analysis.
 5. **Repeatable.** Exports include a Python script that repeats the work.
@@ -39,16 +39,19 @@ Static site, no build step, ES modules.
 - `app.js`: the `VIEWS` list (every view), `KINDS`, `STARTS` (starter sets), side controls and exports.
 - `neurons.js`, `panels.js` (fMRI and EEG), `model-views.js`: how views draw. Each has `draw(g, w, h)` and may have `hover`, `click`, `drag`.
 - `model.js`: fitting, running and scoring the model neuron. `python/neurobridge/model.py` is the slow reference it's checked against.
+- `sure.js`: the "How sure?" line under every view. It only puts words to numbers. The statistics are in `python/neurobridge/sure.py`, fetched when a view on the canvas needs them (`FROM`, `CALL`). Levels: `yes` clear, `no` not clear, `none` tested and nothing found, `raw` as recorded, `rough` no honest number, `wait`.
 - `canvas.js`, `layout.js`: adding, moving, resizing and remembering cards. `sketches.js`: small drawings for the "Add a view" list.
 
-**Adding a view:** write its drawing code, add an entry to `VIEWS` with `ask`, `help` and `uses`, add a sketch, then test it and list it in the README.
+**Adding a view:** write its drawing code, add an entry to `VIEWS` with `ask`, `help` and `uses`, add a sketch, add its answer to `VERDICT` in `sure.js` (a test fails without one), then test it and list it in the README.
 
 **Easy to get wrong**
 
-- Module addresses end in `?v=4`. The number must be the same everywhere, or the browser loads a module twice and state splits. When files in `assets/js/wb/` or the CSS change, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module addresses end in `?v=5`. The number must be the same everywhere, or the browser loads a module twice and state splits. When files in `assets/js/wb/` or the CSS change, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
 - After editing `wasm/*.c`, run `sh wasm/build.sh` (needs clang and wasm-ld) and commit the `.wasm` files.
 - Colors have meanings: orange neurons, teal second neuron, blue fMRI, violet EEG, grey model. Check light and dark mode, and phone width.
+- "Nothing found" must never read as proof of nothing. Say what could be missed.
+- Numbers quoted in the "How sure?" text (false alarm rates, links found in the sample) were measured. If you change a method in `sure.py`, measure again and update the text and README.
 - Spike times are whole ticks of 0.00001 s in JavaScript, and seconds in Python.
 
 ## Run and test
@@ -62,11 +65,12 @@ From the repo folder:
 ```bash
 python3 python/tests/test_engine.py      # numpy, scipy, scikit-learn, networkx
 python3 python/tests/test_neurons.py     # numpy, scipy, h5py
+python3 python/tests/test_sure.py        # numpy, scipy
 node --test tests/*.test.mjs             # Node only
 python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py
 ```
 
-Run all four before pushing Workbench changes. Test new statistics on simulated data where the answer is known, including how often they raise a false alarm.
+Run all five before pushing Workbench changes. Test new statistics on simulated data where the answer is known, including how often they raise a false alarm.
 
 ## Where things stand
 
@@ -76,6 +80,7 @@ Run all four before pushing Workbench changes. Test new statistics on simulated 
 - fMRI and EEG views, linked in time and space
 - Neuron recordings: 13 views, opening `.nwb` and `.csv`, on the blank canvas
 - Model neuron next to a recorded one: 4 views, including the scorecard
+- "How sure are we?": an answer under all 28 views, drawn intervals, and an export
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
 
 **On the `accounts` branch, not merged**
@@ -88,6 +93,9 @@ Run all four before pushing Workbench changes. Test new statistics on simulated 
 **Not proven yet**
 - No real recording has been analyzed, only simulated data and a tiny test `.nwb` file.
 - "Possible connections" often misses weak "fewer spikes" links.
+- "How sure?" was checked on simulated data only. Drift gives 6 to 8% false alarms for neurons with quick ups and downs. The rhythm check finds 7 of 11 planted rhythms.
+- The `node` tests last ran in a browser stand-in, and the "How sure?" steps in `workbench_e2e.py` have never run: Node and Playwright weren't installed. Run both when they are.
+- The fMRI intervals assume the filtered signal is spread evenly over the kept frequencies, so they are approximate.
 - The scorecard marks about 2.6% of checks as misses even when the model is right.
 
 ## What's next
@@ -96,8 +104,8 @@ Build these before testing on real data, in this order:
 
 1. ~~Neuron recordings~~ done
 2. ~~Model neuron next to the data~~ done
-3. **"How sure are we?"**: uncertainty in every view ← next
-4. Compare two conditions
+3. ~~"How sure are we?"~~ done
+4. **Compare two conditions** ← next. Reuse `sure.py` for the interval on the difference
 5. "Explain this view"
 6. Machine learning on any view's data
 

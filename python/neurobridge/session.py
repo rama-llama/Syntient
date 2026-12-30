@@ -2,7 +2,7 @@
 import json
 import re
 import numpy as np
-from . import connect, layout, model, neurons, readers, sample, signal
+from . import connect, layout, model, neurons, readers, sample, signal, sure
 
 BANDS = [("Delta", 1, 4), ("Theta", 4, 8), ("Alpha", 8, 13), ("Beta", 13, 30), ("Gamma", 30, 45)]
 DEFAULTS = dict(lo=0.01, hi=0.1, gsr=False, kind="correlation", density=0.1,
@@ -375,6 +375,7 @@ class Session:
     def _eeg(self, p):
         e = self.eeg
         x = e["x"] - e["x"].mean(0) if p["reref"] else e["x"]
+        self._ref = x
         self._clean = signal.bandpass_fir(x, e["fs"], p["eeg_lo"], p["eeg_hi"])
         f, psd = signal.welch(x, e["fs"])
         keep = (f > 0) & (f <= min(50, e["fs"] / 2))
@@ -433,8 +434,9 @@ class Session:
         bins = int(np.clip(rec["duration"] / 0.25, 50, 1500))
         rate = neurons.smooth(neurons.binned(rec, bins), 2.0)
         sd = rate.std(1, keepdims=True)
+        lo, hi = sure.rates(rec["units"], rec["duration"])
         out = dict(pop=((rate - rate.mean(1, keepdims=True)) / np.maximum(sd, 1e-9)).astype(np.float32), step=rec["duration"] / bins,
-                   **{k: [q[k] for q in m] for k in ("rate", "short", "cv", "lv", "width")}, trials=None, tuning=None)
+                   **{k: [q[k] for q in m] for k in ("rate", "short", "cv", "lv", "width")}, rate_lo=lo, rate_hi=hi, trials=None, tuning=None)
         if p["group"]:
             out["trials"] = neurons.events(rec, p["group"])
             out["tuning"] = neurons.tuning(rec, p["group"])
@@ -449,6 +451,22 @@ class Session:
 
     def population_path(self, group):
         return neurons.population_path(self.neu, group)
+
+    # How sure are we? See sure.py
+    def neuron_sure(self, unit, group=None):
+        return sure.neuron(self.neu, unit, group)
+
+    def population_sure(self):
+        return dict(together=sure.together(self.results["neu"]["pop"], np.random.default_rng(0)))
+
+    def network_sure(self):
+        f, p = self.results["fmri"], self.results["settings"]
+        return sure.network(self._bold, self._basis, p["kind"], p["density"], f["neff"], f["net"], f["detected"])
+
+    def eeg_sure(self):
+        bands = [(b["name"], b["lo"], b["hi"]) for b in self.results["eeg"]["bands"]]
+        return dict(spectrum=sure.spectrum(self._ref, self.eeg["fs"], bands), change=sure.comes_and_goes(self._spec, self._sf, bands),
+                    strongest=sure.strongest(self._power))
 
     def eeg_window(self, start, seconds=10.0):
         e = self.eeg
@@ -496,11 +514,11 @@ class Session:
         elif what == "neurons":
             q, t = r["neu"], r["neu"]["tuning"]
             best = t is not None and t["p"] is not None
-            w.writerow("neuron area depth rate_hz gaps_under_1.5ms cv local_variation trough_to_peak_ms".split() +
+            w.writerow("neuron area depth rate_hz rate_low_95 rate_high_95 gaps_under_1.5ms cv local_variation trough_to_peak_ms".split() +
                        ("prefers p q_fdr selectivity selectivity_by_chance".split() if best else []))
             opt = lambda v: "" if v is None or not np.isfinite(v) else fmt(v)
             for i, u in enumerate(self.neu["units"]):
-                w.writerow([u["name"], u["area"], opt(u["depth"])] + [opt(q[k][i]) for k in ("rate", "short", "cv", "lv", "width")] +
+                w.writerow([u["name"], u["area"], opt(u["depth"])] + [opt(q[k][i]) for k in ("rate", "rate_lo", "rate_hi", "short", "cv", "lv", "width")] +
                            ([q["trials"]["labels"][t["best"][i]]] + [fmt(t[k][i]) for k in ("p", "q", "select", "chance")] if best else []))
         elif what == "tuning":
             q, t = r["neu"]["trials"], r["neu"]["tuning"]

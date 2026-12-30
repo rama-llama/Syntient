@@ -137,7 +137,20 @@ def main(p):
         assert Path(t, "model_spikes.csv").exists(), out.stderr
         a, b = [int(w) for w in out.stdout.replace(".", " ").split() if w.isdigit()][:2]
         assert abs(a / b - 1) < 0.1, out.stdout
+    expect(g.locator("#v-volts .sure")).to_contain_text("Nobody measured it")
     print("ok  the model neuron fits, finds what's planted, and exports:", out.stdout.splitlines()[0])
+
+    # 5b. "How sure?": every view answers, opens to explain, follows the neuron, and exports
+    settled = lambda q: q.wait_for_function("document.querySelectorAll('.sure').length && !document.querySelector('.sure[data-level=wait]')", timeout=30000)
+    g.click("#arrange-menu summary"); g.click("#clear"); add(g, "raster", "cells", "response", "tuning", "rate", "population", "path", "pair", "links", "gaps", "rhythm", "shape", "types"); settled(g)
+    assert g.locator(".sure:visible").count() == 13
+    g.select_option("#unit", "1"); settled(g); expect(g.locator("#v-gaps .sure")).to_contain_text("Too close to call")
+    expect(g.locator("#v-gaps .sure p")).to_be_hidden(); g.click("#v-gaps .sure button"); expect(g.locator("#v-gaps .sure p")).to_contain_text("two quiet neurons")
+    g.click("#export-menu summary")
+    with g.expect_download() as d:
+        g.click("#export-list button:has(b:text-is('How sure we are'))")
+    assert len(list(csv.reader(Path(d.value.path()).read_text().splitlines()))) == 14
+    print("ok  every view says how sure it is")
 
     # 6. Real file formats
     t0 = np.arange(5, 185, 3.0)
@@ -151,7 +164,7 @@ def main(p):
         g.click("#add-btn")
         assert g.locator("[data-id=response]").is_disabled() == (name != "rec.nwb") and g.locator("[data-id=types]").is_disabled()
         add(g, "raster", "cells", "pair", "links", "score", "both", *(["twin", "tuning", "response", "path"] if name == "rec.nwb" else []))
-        g.wait_for_timeout(500)
+        settled(g)
     g = page(); g.goto(URL); g.click(".choice >> nth=2")
     g.set_input_files("#files", dict(name="bad.nwb", mimeType="application/octet-stream", buffer=b"junk")); g.click("#od-go")
     expect(g.locator("#od-err")).to_contain_text("isn't a readable NWB file")
@@ -163,6 +176,7 @@ def main(p):
     assert g.locator("[data-id=raster]").count() == 0
     g.wait_for_timeout(1500); g.click("#v-matrix .seg button >> nth=1"); g.wait_for_function("__wb.win"); g.click('[aria-label="Remove Brain"]'); g.click(".said button"); g.wait_for_timeout(500)
     g.click('#v-ring [title="Enlarge"]'); assert g.locator(".view:visible").count() == 1; g.keyboard.press("Escape"); assert g.locator(".view").count() == 10
+    settled(g); assert g.locator(".sure:visible").count() == 10; g.click("#v-scalp .seg button >> nth=1"); expect(g.locator("#v-scalp .sure")).to_contain_text("trongest at")
     print("ok  fMRI and EEG views")
 
     # 8. Phone
