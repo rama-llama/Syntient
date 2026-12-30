@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NeuroBridge: a neuroscience workbench, and lessons to learn it</title>
-  <meta name="description" content="Explore fMRI and EEG together in one linked workbench, and learn computational neuroscience by building neurons in code. Runs in your browser.">
+  <meta name="description" content="Explore neurons, fMRI and EEG in one linked workbench, and learn computational neuroscience by building neurons in code. Runs in your browser.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,10 +29,10 @@
   <main id="main">
     <section class="hero">
       <h1>One workbench for brain data.</h1>
-      <p class="lede">Open fMRI and EEG side by side. Click a region, and its connections, its signal and the nearest EEG electrode all follow. The analysis is Python, running on your own computer.</p>
+      <p class="lede">Start with a blank canvas and add only the views you want: spikes from single neurons, 3D brains, EEG maps. Everything stays linked, and your data stays on your own computer.</p>
       <p class="btn-row"><a class="btn primary" href="workbench/" style="text-decoration:none">Open the workbench</a> <a class="btn" href="learn/lif/" style="text-decoration:none">Start lesson 1</a></p>
-      <a class="shot" href="workbench/"><picture><source srcset="assets/workbench-dark.webp" media="(prefers-color-scheme: dark)"><img src="assets/workbench-light.webp" width="1512" height="900" alt="The NeuroBridge workbench showing simulated data: a 3D brain with electrodes, a connection matrix, the strongest links, a region's signal and an EEG spectrogram."></picture></a>
-      <p class="scope-caption">The workbench with its simulated sample.</p>
+      <a class="shot" href="workbench/"><picture><source srcset="assets/workbench-dark.webp?v=3" media="(prefers-color-scheme: dark)"><img src="assets/workbench-light.webp?v=3" width="1512" height="900" alt="The NeuroBridge workbench showing simulated data: spikes from 48 neurons, a list of them, one neuron's response to moving stripes, its tuning curve, and a map of possible connections."></picture></a>
+      <p class="scope-caption">The workbench with a simulated neuron recording. You choose which views to add.</p>
     </section>
 
     <section class="section" aria-labelledby="learn-h">
@@ -106,7 +106,7 @@
         </div>
         <div>
           <h3>Workbench</h3>
-          <p>Your own fMRI scans and EEG recordings, with linked views, settings you control, and a Python script that repeats what you did. Neuron recordings and simulations are planned next.</p>
+          <p>Your own neuron recordings, fMRI scans and EEG, on a canvas you build yourself. Every view explains how to read it, and you can export a Python script that repeats what you did.</p>
         </div>
       </div>
     </section>

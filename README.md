@@ -4,25 +4,34 @@ One place to explore brain data, and to learn how it works. Everything runs on y
 
 **Live site:** https://rama-llama.github.io/neurobridge/
 
-- **Workbench** (`workbench/`): fMRI and EEG together, with linked 3D and 2D views.
+- **Workbench** (`workbench/`): single neurons, fMRI and EEG on a blank canvas. People add only the views they want, and the views stay linked.
 - **Learn** (`learn/`): lessons that teach Python, math and machine learning through working models of neurons.
 
 ## Workbench
 
-| View | Shows |
-|---|---|
-| Brain | 3D surface or network, colored by connection, signal, EEG link, network or hub score |
-| Connections | Region-by-region correlation for the whole scan or a 60-second window |
-| Strongest links | Closest and most opposed regions, with 95% intervals |
-| Region signal | fMRI signal, and what the EEG rhythm predicts for it |
-| Spectrogram, spectrum, scalp map, recording | The EEG in frequency, space and time |
-| Network ring, every region over time, scan slices | The whole network, the whole scan, the original images |
+The canvas starts empty. **Add a view** lists what the open data can show, each as a plain question. Views can be dragged, resized and removed, only the settings they need appear, and the layout is remembered in the browser. The **?** on each view says how to read it.
 
-**Files it opens:** `.nii`, `.nii.gz` (cleaned 4D scan, region atlas), `.tsv` atlas labels, `.json` sidecar, `.edf`, `.bdf`, and `.csv` or `.tsv` tables.
+| Neurons | fMRI | EEG |
+|---|---|---|
+| Spike raster, neuron list, firing rate, population activity | 3D brain, connection matrix, strongest links | Spectrogram, spectrum |
+| Response to trials, tuning curve, population path | Region signal, every region over time | Scalp map, recording |
+| Two neurons, possible connections | Network ring, scan slices | |
+| Time between spikes, rhythm, spike shape, cell types | | |
+
+**Files it opens**
+
+- Neurons: `.nwb` with sorted units. Or a `.csv` of spikes (`unit`, `time` in seconds, optional `area`), with an optional `.csv` of trials (`start`, `stop`, and any columns that describe them).
+- fMRI and EEG: `.nii`, `.nii.gz` (cleaned 4D scan, region atlas), `.tsv` atlas labels, `.json` sidecar, `.edf`, `.bdf`, and `.csv` or `.tsv` tables.
 
 **Checks while opening:** scan timing in the header against the JSON file, atlas and scan in different spaces, regions lost or without names, left-right orientation, flat channels.
 
 **Methods**
+
+- Neuron responses: averages with 95% intervals from resampling trials (400 times).
+- Tuning: one-way ANOVA F, with p values from shuffling condition labels 500 times, adjusted for testing every neuron. Selectivity is 1 minus circular variance for directions, or (max − min) / (max + min), shown beside what shuffled labels give.
+- Two neurons: correlogram against 1,000 surrogates that move each spike inside its own 10 ms window. The band holds 95% of surrogates at every delay at once.
+- Possible connections: counts 1 to 4 ms after a spike against a smoothed baseline (Stark & Abeles, 2009). A link must also be stronger after than before. p values are adjusted across every pair.
+- Population path: PCA of trial averages, checked by fitting half the trials and testing on the other half.
 
 - fMRI: linear detrend, cosine-basis band-pass, optional whole-brain average removal, Pearson or Ledoit-Wolf partial correlation.
 - Intervals: Fisher z, counting only the frequencies the filter kept. Approximate.
@@ -32,6 +41,9 @@ One place to explore brain data, and to learn how it works. Everything runs on y
 
 **Limits**
 
+- Spikes must already be sorted into neurons (for example with Kilosort).
+- A possible connection is a pattern in timing, not proof of a synapse. Weak suppression is often missed.
+
 - The scan should already be cleaned and aligned (for example with fMRIPrep). EEG recorded inside a scanner needs its scanner artifacts removed first.
 - The nearest electrode isn't the source of a region's activity. There is no source localization yet.
 - The brain surface is a drawing. Region positions are real, the folds aren't.
@@ -39,7 +51,7 @@ One place to explore brain data, and to learn how it works. Everything runs on y
 
 ### Run it on your computer
 
-Needs Python 3 and NumPy. Same page, but faster and able to open larger files:
+Needs Python 3 and NumPy (and h5py for `.nwb` files). Same page, but faster and able to open larger files:
 
 ```bash
 cd python
@@ -58,9 +70,11 @@ result = s.analyze(lo=0.01, hi=0.1)
 ### How it's built
 
 ```
-python/neurobridge/    analysis engine (NumPy only)
+python/neurobridge/    analysis engine (NumPy, plus h5py for .nwb)
 python/tests/          checks against SciPy, scikit-learn, NetworkX and known answers
-assets/js/wb/          views: brain3d.js (WebGL2), panels.js (canvas), app.js, engine.js
+assets/js/wb/          canvas.js and layout.js (the blank canvas), neurons.js and panels.js (views),
+                       spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
+wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm
 workbench/             the page
 ```
 
@@ -104,6 +118,9 @@ python3 -m http.server 8000
 
 ```bash
 python3 python/tests/test_engine.py    # needs numpy, scipy, scikit-learn, networkx
+python3 python/tests/test_neurons.py   # needs h5py and scipy too
+node --test tests/*.test.mjs           # canvas layout and pair statistics
+python3 tests/e2e/workbench_e2e.py     # clicks through the workbench (needs playwright and Chrome)
 ```
 
 The lesson simulator (`assets/js/lif.js`) is checked against an independent NumPy implementation and against closed-form results.
@@ -147,4 +164,4 @@ Things to verify by hand before showing this to other students:
 - Lesson 2: Hodgkin–Huxley
 - Accounts, saved progress across devices, leaderboards
 - Python foundations track for students who've never coded
-- Workbench: neuron recordings (NWB), simulations next to real data, machine learning on any view's data
+- Workbench: simulations next to real data, comparing two conditions, machine learning on any view's data

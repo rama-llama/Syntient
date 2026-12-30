@@ -2,25 +2,31 @@
 import json
 import re
 import numpy as np
-from . import connect, layout, readers, sample, signal
+from . import connect, layout, neurons, readers, sample, signal
 
 BANDS = [("Delta", 1, 4), ("Theta", 4, 8), ("Alpha", 8, 13), ("Beta", 13, 30), ("Gamma", 30, 45)]
 DEFAULTS = dict(lo=0.01, hi=0.1, gsr=False, kind="correlation", density=0.1,
-                eeg_lo=1.0, eeg_hi=40.0, reref=True, offset=0.0)
+                eeg_lo=1.0, eeg_hi=40.0, reref=True, offset=0.0, group=None)
+TICK = 1e-5     # spike times are sent as whole numbers of this many seconds
 _YEO = {"vis": "Visual", "sommot": "Motor", "dorsattn": "Dorsal attention", "salventattn": "Salience",
         "limbic": "Limbic", "cont": "Control", "default": "Default"}
 
 
 class Session:
     def __init__(self):
-        self.fmri = self.eeg = self.scan = self.atlas = self.labels = self.sidecar_tr = None
+        self.fmri = self.eeg = self.neu = self.scan = self.atlas = self.labels = self.sidecar_tr = None
         self.simulated = self.together = False
         self.notes = []
         self.results = {}
+        self._waiting = None      # a trial table that arrived before its spikes
 
     # ---------------------------------------------------------------- loading
-    def load_sample(self):
+    def load_sample(self, kind="scan"):
+        """kind: "scan" for fMRI and EEG, "neurons" for a probe recording."""
         self.__init__()
+        if kind == "neurons":
+            self.neu, self.simulated = neurons.make_sample(), True
+            return self.info()
         s = sample.make()
         self.fmri = dict(ts=s["bold"], tr=s["tr"], xyz=s["xyz"], names=s["names"], net=s["net"],
                          nets=list(sample.NETS), placed=True, source="simulated", volume=None)
@@ -32,10 +38,13 @@ class Session:
         """files: list of (name, bytes). Works out what each file is."""
         if self.simulated:
             self.__init__()
-        self.notes = []
+        self.notes, self._waiting = [], None
         rebuilt = False
         for name, raw in files:
             low = name.lower()
+            if low.endswith(".nwb"):    # may be a path, so big files needn't fit in memory
+                self._set_neurons(neurons.read_nwb(raw))
+                continue
             raw = bytes(raw)
             if low.endswith((".nii", ".nii.gz")):
                 img = readers.Nifti(raw)
@@ -56,14 +65,25 @@ class Session:
             elif low.endswith((".csv", ".tsv", ".txt")):
                 rebuilt |= self._table(name, raw, tr, fs, table)
             else:
-                raise ValueError(f"{name}: this file type isn't supported. Use .nii, .nii.gz, .edf, .bdf, .csv, .tsv or .json.")
+                raise ValueError(f"{name}: this file type isn't supported. Use .nwb, .nii, .nii.gz, .edf, .bdf, .csv, .tsv or .json.")
         if rebuilt:
             if self.scan is not None:
                 self._regions(tr)
             elif self.atlas is not None and self.fmri is None:
                 raise ValueError("That scan has only one image, so it was treated as a region atlas. Add the 4D fMRI scan too.")
         self.together = bool(together and self.fmri and self.eeg)
+        if self._waiting:
+            raise ValueError("The trial table needs a recording to go with it. Add the spikes (unit and time columns) or an .nwb file too.")
         return self.info()
+
+    def _set_neurons(self, rec):
+        waiting, self._waiting = self._waiting, None
+        if waiting:
+            rec = neurons.finish(rec["units"], {**rec["trials"], **waiting}, rec["notes"])
+        self.notes += rec["notes"]
+        if rec["duration"] > 2 ** 31 * TICK * 0.99:
+            raise ValueError("Recordings longer than about 5.9 hours aren't supported yet.")
+        self.neu = rec
 
     def _table(self, name, raw, tr, fs, table):
         head, rows = readers.read_table(raw)
@@ -72,6 +92,16 @@ class Session:
             i, j = low.index("index"), low.index("name")
             self.labels = {int(float(r[i])): r[j] for r in rows if len(r) > max(i, j)}
             return True
+        if "unit" in low and "time" in low:
+            self._set_neurons(neurons.read_spike_table(head, rows))
+            return False
+        if {"start", "start_time", "onset"} & set(low) and {"stop", "stop_time", "end", "offset"} & set(low):
+            t = {re.sub(r"\.\w+$", "", name): neurons.read_trial_table(head, rows)}
+            if self.neu:
+                self.neu = neurons.finish(self.neu["units"], {**self.neu["trials"], **t}, [])
+            else:
+                self._waiting = {**(self._waiting or {}), **t}
+            return False
         try:
             x = np.array([[float(c) if c not in ("", "n/a", "NaN", "nan") else np.nan for c in r] for r in rows], float).T
         except ValueError:
@@ -267,7 +297,7 @@ class Session:
 
     # --------------------------------------------------------------- describe
     def info(self):
-        out = dict(simulated=self.simulated, together=self.together, notes=list(self.notes), fmri=None, eeg=None)
+        out = dict(simulated=self.simulated, together=self.together, notes=list(self.notes), fmri=None, eeg=None, neu=None)
         if self.fmri:
             f = self.fmri
             out["fmri"] = dict(names=f["names"], xyz=f["xyz"], tr=f["tr"], volumes=f["ts"].shape[1], placed=f["placed"],
@@ -276,6 +306,17 @@ class Session:
             e = self.eeg
             out["eeg"] = dict(names=e["names"], unit=e["unit"], mm=layout.scalp_mm(e["unit"]), fs=e["fs"],
                               seconds=e["x"].shape[1] / e["fs"], placed=e["placed"])
+        if self.neu:
+            u = self.neu["units"]
+            t = [np.rint(q["spikes"] / TICK).astype(np.int32) for q in u]
+            waves = [q["wave"] for q in u]
+            same = all(w is not None and len(w) == len(waves[0]) for w in waves)
+            sds = [q["wave_sd"] for q in u]
+            out["neu"] = dict(names=[q["name"] for q in u], area=[q["area"] for q in u], quality=[q["quality"] for q in u],
+                              depth=[q["depth"] for q in u], ticks=np.concatenate(t), start=np.cumsum([0] + [len(q) for q in t]), tick=TICK,
+                              duration=self.neu["duration"], groups=neurons.groupings(self.neu),
+                              waves=np.stack(waves) if same else None, wave_sd=np.stack(sds) if same and all(q is not None for q in sds) else None,
+                              wave_fs=u[0]["wave_fs"] if same else None)
         if self.fmri and self.eeg:
             out["nearest"] = layout.nearest_electrode(self.fmri["xyz"], self.eeg["unit"])
         return out
@@ -288,6 +329,8 @@ class Session:
             out["fmri"] = self._fmri(p)
         if self.eeg:
             out["eeg"] = self._eeg(p)
+        if self.neu:
+            out["neu"] = self._neurons(p)
         if self.together:
             try:
                 out["coupling"] = self._couple(p)
@@ -381,7 +424,29 @@ class Session:
         return dict(r=r.reshape(shape), q=q.reshape(shape), neff=neff,
                     predicted=signal.zscore(pred).reshape(nb, nc, n), volumes=n)
 
+    def _neurons(self, p):
+        rec = self.neu
+        ids = [g["id"] for g in neurons.groupings(rec)]
+        if p["group"] not in ids:
+            p["group"] = ids[0] if ids else None
+        m = [neurons.metrics(u, rec["duration"]) for u in rec["units"]]
+        bins = int(np.clip(rec["duration"] / 0.25, 50, 1500))
+        rate = neurons.smooth(neurons.binned(rec, bins), 2.0)
+        sd = rate.std(1, keepdims=True)
+        out = dict(pop=((rate - rate.mean(1, keepdims=True)) / np.maximum(sd, 1e-9)).astype(np.float32), step=rec["duration"] / bins,
+                   **{k: [q[k] for q in m] for k in ("rate", "short", "cv", "lv", "width")}, trials=None, tuning=None)
+        if p["group"]:
+            out["trials"] = neurons.events(rec, p["group"])
+            out["tuning"] = neurons.tuning(rec, p["group"])
+        return out
+
     # ------------------------------------------------------------- on request
+    def neuron_response(self, unit, group, step=0.02):
+        return neurons.response(self.neu, unit, group, step)
+
+    def population_path(self, group):
+        return neurons.population_path(self.neu, group)
+
     def eeg_window(self, start, seconds=10.0):
         e = self.eeg
         n = int(seconds * e["fs"])
@@ -425,6 +490,21 @@ class Session:
                 for e, en in enumerate(self.eeg["names"]):
                     for i, rn in enumerate(self.fmri["names"]):
                         w.writerow([band["name"], en, rn, fmt(c["r"][b, e, i]), fmt(c["q"][b, e, i])])
+        elif what == "neurons":
+            q, t = r["neu"], r["neu"]["tuning"]
+            best = t is not None and t["p"] is not None
+            w.writerow("neuron area depth rate_hz gaps_under_1.5ms cv local_variation trough_to_peak_ms".split() +
+                       ("prefers p q_fdr selectivity selectivity_by_chance".split() if best else []))
+            opt = lambda v: "" if v is None or not np.isfinite(v) else fmt(v)
+            for i, u in enumerate(self.neu["units"]):
+                w.writerow([u["name"], u["area"], opt(u["depth"])] + [opt(q[k][i]) for k in ("rate", "short", "cv", "lv", "width")] +
+                           ([q["trials"]["labels"][t["best"][i]]] + [fmt(t[k][i]) for k in ("p", "q", "select", "chance")] if best else []))
+        elif what == "tuning":
+            q, t = r["neu"]["trials"], r["neu"]["tuning"]
+            w.writerow("neuron condition rate_hz low_95 high_95".split())
+            for i, u in enumerate(self.neu["units"]):
+                for k, label in enumerate(q["labels"]):
+                    w.writerow([u["name"], label] + [fmt(t[c][i, k]) for c in ("mean", "lo", "hi")])
         elif what == "eeg_power":
             e = r["eeg"]
             w.writerow(["electrode"] + [b["name"] + "_uV2" for b in e["bands"]])

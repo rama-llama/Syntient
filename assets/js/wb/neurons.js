@@ -1,0 +1,234 @@
+// The neuron views. Same shape as panels.js: draw(g, w, h), with optional hover, click and drag.
+import { rgb, theme } from './color.js?v=3';
+import { niceTicks } from '../plot.js';
+import { ink, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc, FONT } from './panels.js?v=3';
+import { SpikeArt } from './spikes-gl.js?v=3';
+import { correlogram, jitterTest, findLinks } from './pairs.js?v=3';
+
+let S, act;
+export function connect(state, actions) { S = state; act = actions; }
+const N = () => S.info.neu, R = () => S.res.neu;
+export const train = (u) => N().ticks.subarray(N().start[u], N().start[u + 1]);
+const parse = (c) => { const m = /^#(..)(..)(..)$/.exec(c); return m ? m.slice(1).map((x) => parseInt(x, 16)) : [128, 128, 128]; };
+const unitY = (g, t = 'spikes/s') => text(g, t, 4, 7);
+const ms = (x) => `${+x.toFixed(1)} ms`;
+
+// Conditions: directions get a colour wheel, everything else evenly spaced hues
+export function condColor(i) {
+  const t = R().trials, k = t.labels.length; if (k < 2) return ink.neu;
+  const h = t.angle ? (t.angle[i] * (t.orientation ? 2 : 1) + 40) % 360 : (40 + i * 360 / k) % 360;
+  return `oklch(${theme.dark ? 0.74 : 0.6} 0.15 ${h})`;
+}
+
+// ---------------------------------------------------------------- row order
+export const SORTS = { depth: 'By depth', rate: 'By firing rate', area: 'By area', prefers: 'By preferred condition' };
+export function sorts() { const n = N(), out = ['rate']; if (n.depth.some((d) => d !== null)) out.unshift('depth'); if (new Set(n.area).size > 1) out.push('area'); if (R().tuning?.p) out.push('prefers'); return out; }
+let memo = {};
+export function order() {
+  const how = sorts().includes(S.sort) ? S.sort : sorts()[0], key = `${S.version},${how}`; if (memo.key === key) return memo.o;
+  const n = N(), r = R(), d = (i) => n.depth[i] ?? 1e9, o = [...n.names.keys()], sel = (i) => r.tuning.q[i] < 0.05;
+  o.sort({ depth: (a, b) => d(a) - d(b), rate: (a, b) => r.rate[b] - r.rate[a], area: (a, b) => n.area[a].localeCompare(n.area[b]) || d(a) - d(b), prefers: (a, b) => sel(b) - sel(a) || r.tuning.best[a] - r.tuning.best[b] || r.rate[b] - r.rate[a] }[how]);
+  const row = []; o.forEach((u, k) => { row[u] = k; }); memo = { key, o, row }; return o;
+}
+const rowOf = (u) => { order(); return memo.row[u]; };
+
+// Coloured strip showing when each trial ran
+function trialStrip(g, b, X, a, z) { const t = R().trials; if (!t) return; for (let i = 0; i < t.start.length; i++) { if (t.stop[i] < a || t.start[i] > z) continue; const x = Math.max(b.l, X(t.start[i])), q = Math.min(b.r, X(t.stop[i])); g.fillStyle = condColor(t.cond[i]); g.fillRect(x, b.t - 8, Math.max(q - x, 1), 5); } }
+function none(g, w, h, s) { text(g, s, w / 2, h / 2, { align: 'center', max: w - 20 }); }
+
+// ------------------------------------------------------------------- raster
+let art = null, artFor = null;
+export const spikes = {
+  span() { return S.whole ? N().duration : Math.min(S.span, N().duration); },
+  range() { const L = this.span(), a = Math.max(0, Math.min(N().duration - L, S.t - L / 2)); return [a, a + L]; },
+  box(w, h) { return { l: 12, r: w - 12, t: 14, b: h - 24 }; },
+  draw(g, w, h) {
+    const n = N(), b = this.box(w, h), [a, z] = this.range(), X = (t) => b.l + (t - a) / (z - a) * (b.r - b.l), o = order(), d = devicePixelRatio || 1;
+    if (artFor !== n) { try { art?.free(); art = new SpikeArt(n.ticks, n.start); } catch (e) { console.warn(e); art = null; } artFor = n; }
+    const y = rowOf(S.unit), rh = (b.b - b.t) / o.length; g.fillStyle = ink.grid; g.fillRect(b.l, b.t + y * rh - (rh < 3 ? 1 : 0), b.r - b.l, Math.max(rh, 3));
+    if (art) {
+      const look = new Float32Array(o.length * 4), base = parse(theme.dark ? '#a5afbf' : '#4f5b70').map((q) => q / 255), me = parse(ink.neu).map((q) => q / 255), mate = parse(ink.mate).map((q) => q / 255);
+      o.forEach((u, k) => look.set([k, ...(u === S.unit ? me : S.showMate && u === S.mate ? mate : base)], u * 4));
+      g.imageSmoothingEnabled = false; g.drawImage(art.draw(Math.round((b.r - b.l) * d), Math.round((b.b - b.t) * d), Math.round(a / n.tick), Math.round((z - a) / n.tick), look, S.unit), b.l, b.t, b.r - b.l, b.b - b.t);
+    } else none(g, w, h, 'This view needs 3D graphics (WebGL), which is turned off in this browser.');
+    trialStrip(g, b, X, a, z); axes(g, b, timeTicks(a, z, Math.max(3, w / 80)), [], clock, null, '', X, null); cursor(g, X(S.t), b.t, b.b);
+  },
+  unit(y, h) { const b = this.box(9, h), o = order(), i = Math.floor((y - b.t) / (b.b - b.t) * o.length); return o[i] ?? -1; },
+  hover(x, y, w, h) { const u = this.unit(y, h), b = this.box(w, h), [a, z] = this.range(); if (u < 0 || x < b.l || x > b.r) return null; const t = a + (x - b.l) / (b.r - b.l) * (z - a), T = R().trials, k = T ? T.start.findIndex((s, i) => t >= s && t <= T.stop[i]) : -1; return `<b>${esc(N().names[u])}</b>${N().area[u] ? ', ' + esc(N().area[u]) : ''}<br>${num(R().rate[u], 1)} spikes per second${k >= 0 && T.title ? `<br>${esc(T.title)}: ${esc(T.labels[T.cond[k]])}` : ''}`; },
+  click(x, y, w, h) { const u = this.unit(y, h); if (u >= 0) act.unit(u); },
+  drag(dx, dy, w) { act.time(S.t - dx / (w - 24) * this.span()); },
+};
+
+// -------------------------------------------------------------- firing rate
+const smoothCache = {};
+export const rate = {
+  curve(u) {
+    const key = `${S.version},${u}`; if (smoothCache[key]) return smoothCache[key]; for (const k of Object.keys(smoothCache)) if (!k.startsWith(S.version + ',')) delete smoothCache[k];
+    const D = N().duration, n = Math.min(1200, Math.max(60, Math.round(D / 0.25))), step = D / n, c = new Float64Array(n), q = train(u), out = new Float64Array(n), sd = Math.max(1, 0.5 / step), r = Math.ceil(3 * sd);
+    for (const t of q) c[Math.min(n - 1, Math.floor(t * N().tick / step))]++;
+    for (let i = 0; i < n; i++) { let s = 0, k = 0; for (let j = -r; j <= r; j++) if (i + j >= 0 && i + j < n) { const e = Math.exp(-0.5 * (j / sd) ** 2); s += e * c[i + j]; k += e; } out[i] = s / k / step; }
+    return (smoothCache[key] = { y: out, step });
+  },
+  draw(g, w, h) {
+    unitY(g); const b = { ...timeBox(w, h, 38), t: 20 }, { y, step } = this.curve(S.unit), top = Math.max(...y, 1) * 1.05, X = (t) => b.l + t / S.duration * (b.r - b.l), Y = (v) => b.b - v / top * (b.b - b.t);
+    axes(g, b, timeTicks(0, S.duration, Math.max(3, w / 70)), niceTicks(0, top, Math.max(2, h / 45)), clock, String, '', X, Y); trialStrip(g, { ...b, t: b.t + 4 }, X, 0, S.duration);
+    line(g, Array.from(y, (v, i) => [X((i + 0.5) * step), Y(v)]), ink.neu, 1.75); cursor(g, X(S.t), b.t, b.b);
+  },
+  hover(x, y, w) { const t = timeHit(x, w, 38); if (t === null) return null; const c = this.curve(S.unit), i = Math.min(c.y.length - 1, Math.floor(t / c.step)); return `${clock(t)}<br><b>${c.y[i].toFixed(1)}</b> spikes per second`; },
+  click(x, y, w) { const t = timeHit(x, w, 38); if (t !== null) act.time(t); }, scrub: true,
+};
+
+// ------------------------------------------------------- population heatmap
+const popc = {};
+export const population = {
+  draw(g, w, h) {
+    const p = R().pop, [n, nt] = p.shape, o = order(), b = timeBox(w, h, 14), X = (t) => b.l + t / S.duration * (b.r - b.l), e = X(N().duration) - X(0);
+    b.t += 6; const pic = raster(popc, [S.version, S.sort, theme.dark].join(), nt, n, (d) => { for (let i = 0; i < n; i++) for (let t = 0; t < nt; t++) { const c = rgb('div', p[o[i] * nt + t] / 3), k = (i * nt + t) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; } });
+    g.imageSmoothingEnabled = nt > e; g.drawImage(pic, b.l, b.t, e, b.b - b.t); trialStrip(g, b, X, 0, S.duration); axes(g, b, timeTicks(0, S.duration, Math.max(3, w / 70)), [], clock, null, '', X, null);
+    const u = (b.b - b.t) / n, z = Math.max(u, 3); g.strokeStyle = ink.ink; g.lineWidth = 1.5; g.strokeRect(b.l, b.t + (rowOf(S.unit) + 0.5) * u - z / 2, e, z); cursor(g, X(S.t), b.t, b.b);
+  },
+  unit(y, h) { const i = Math.floor((y - 16) / (h - 50) * order().length); return order()[i] ?? -1; },
+  hover(x, y, w, h) { const t = timeHit(x, w, 14), u = this.unit(y, h), p = R().pop, nt = p.shape[1]; return t === null || u < 0 || t > N().duration ? null : `<b>${esc(N().names[u])}</b>, ${clock(t)}<br>${num(p[u * nt + Math.min(nt - 1, Math.floor(t / R().step))], 1)} SD from its average`; },
+  click(x, y, w, h) { const t = timeHit(x, w, 14), u = this.unit(y, h); if (t !== null && u >= 0) { act.unit(u); act.time(t); } },
+};
+
+// ---------------------------------------------------- response to a stimulus
+export const response = {
+  best() { return R().tuning.best[S.unit]; },
+  boxes(w, h) { const m = Math.round((h - 48) * 0.5); return [{ l: 44, r: w - 12, t: 8, b: 8 + m }, { l: 44, r: w - 12, t: 26 + m, b: h - 32 }]; },
+  draw(g, w, h) {
+    const q = S.resp; if (!q || q.key !== act.respKey()) return none(g, w, h, 'Working…');
+    const T = R().trials, [a, b] = this.boxes(w, h), X = (t) => b.l + (t + q.pre) / (q.pre + q.post) * (b.r - b.l), k = T.labels.length, best = this.best(), one = S.respShow === 'best' && k > 1, nb = q.times.length;
+    g.fillStyle = ink.grid; g.fillRect(X(0), a.t, X(Math.min(q.length, q.post)) - X(0), b.b - a.t);
+    // each trial's spikes, grouped by condition
+    const rows = []; for (let c = 0; c < k; c++) T.cond.forEach((v, i) => { if (v === c) rows.push(i); });
+    const rh = (a.b - a.t) / rows.length, s = train(S.unit), tick = N().tick; let j0;
+    rows.forEach((i, r) => {
+      const t0 = T.start[i], lo = (t0 - q.pre) / tick, hi = (t0 + q.post) / tick; let p = 0, z = s.length; while (p < z) { const m = (p + z) >> 1; if (s[m] < lo) p = m + 1; else z = m; } j0 = p;
+      g.fillStyle = one && T.cond[i] !== best ? ink.axis : condColor(T.cond[i]); g.globalAlpha = one && T.cond[i] !== best ? 0.55 : 1;
+      for (let j = j0; j < s.length && s[j] < hi; j++) g.fillRect(X(s[j] * tick - t0) - 0.6, a.t + r * rh, 1.3, Math.max(rh * 0.9, 1));
+    }); g.globalAlpha = 1;
+    text(g, String(rows.length), a.l - 6, a.t + 6, { align: 'right' }); text(g, 'trials', a.l - 6, a.t + 20, { align: 'right' }); text(g, 'spikes/s', 4, b.t - 7);
+    let top = 1; for (let c = 0; c < k; c++) for (let i = 0; i < nb; i++) top = Math.max(top, one && c === best && Number.isFinite(q.hi[c * nb + i]) ? q.hi[c * nb + i] : q.mean[c * nb + i]);
+    const Y = (v) => b.b - v / (top * 1.05) * (b.b - b.t), pts = (m, c) => Array.from({ length: nb }, (_, i) => [X(q.times[i]), Y(m[c * nb + i])]);
+    axes(g, b, niceTicks(-q.pre, q.post, Math.max(3, w / 80)), niceTicks(0, top, 3), (t) => String(+t.toFixed(2)).replace('-', '−'), String, 'seconds from start', X, Y);
+    if (one) {
+      const rest = Array.from({ length: nb }, (_, i) => { let m = 0; for (let c = 0; c < k; c++) if (c !== best) m += q.mean[c * nb + i]; return [X(q.times[i]), Y(m / (k - 1))]; }); line(g, rest, ink.axis, 1.5);
+      const col = condColor(best); if (Number.isFinite(q.lo[best * nb])) { g.beginPath(); pts(q.hi, best).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); pts(q.lo, best).reverse().forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.globalAlpha = 0.25; g.fillStyle = col; g.fill(); g.globalAlpha = 1; } line(g, pts(q.mean, best), col, 2);
+    } else for (let c = 0; c < k; c++) line(g, pts(q.mean, c), condColor(c), 1.6);
+  },
+  hover(x, y, w, h) { const q = S.resp, [, b] = this.boxes(w, h); if (!q || y < b.t - 6 || x < b.l || x > b.r) return null; const nb = q.times.length, i = Math.min(nb - 1, Math.floor((x - b.l) / (b.r - b.l) * nb)), c = this.best(), at = c * nb + i, T = R().trials; return `${ms(q.times[i] * 1e3)}${T.labels.length > 1 ? ', ' + esc(T.labels[c]) : ''}<br><b>${q.mean[at].toFixed(1)}</b> spikes per second${Number.isFinite(q.lo[at]) ? `<br>95% interval ${q.lo[at].toFixed(1)} to ${q.hi[at].toFixed(1)}` : ''}`; },
+};
+
+// ------------------------------------------------------------- tuning curve
+export const tuning = {
+  draw(g, w, h) {
+    const t = R().tuning, T = R().trials, k = T.labels.length, u = S.unit, b = { l: 40, r: w - 14, t: 18, b: h - 36 }, wrap = T.angle && !T.orientation && k > 2 && Math.abs(360 - (T.angle[k - 1] + T.angle[1] - T.angle[0]) - T.angle[0]) < 1;
+    const idx = [...Array(k).keys(), ...(wrap ? [0] : [])], at = (m, c) => m[u * k + c], ends = idx.map((c) => Math.max(at(t.mean, c), at(t.hi, c) || 0)), top = Math.max(...ends, t.base[u] || 0, 0.5) * 1.08;
+    const X = (i) => b.l + (i + 0.5) / idx.length * (b.r - b.l), Y = (v) => b.b - v / top * (b.b - b.t), skip = Math.ceil(idx.length * 42 / (b.r - b.l));
+    axes(g, b, [...idx.keys()].filter((i) => i % skip === 0), niceTicks(0, top, Math.max(2, h / 50)), (i) => T.labels[idx[i]], String, T.title, X, Y);
+    unitY(g); if (t.base[u] !== null) { g.setLineDash([4, 3]); line(g, [[b.l, Y(t.base[u])], [b.r, Y(t.base[u])]], ink.axis, 1.25); g.setLineDash([]); }
+    const num_ = T.angle || T.labels.every((l) => l !== '' && !Number.isNaN(+l)); if (num_) line(g, idx.map((c, i) => [X(i), Y(at(t.mean, c))]), ink.neu, 2);
+    idx.forEach((c, i) => { const x = X(i); if (Number.isFinite(at(t.lo, c))) line(g, [[x, Y(at(t.lo, c))], [x, Y(at(t.hi, c))]], ink.neu, 1.5); g.beginPath(); g.arc(x, Y(at(t.mean, c)), c === t.best[u] ? 5 : 3.5, 0, 7); g.fillStyle = ink.neu; g.fill(); g.strokeStyle = ink.surf; g.lineWidth = 1; g.stroke(); });
+    this.X = X; this.idx = idx; this.b = b;
+  },
+  hover(x) { if (!this.idx || x < this.b.l || x > this.b.r) return null; const i = Math.min(this.idx.length - 1, Math.floor((x - this.b.l) / (this.b.r - this.b.l) * this.idx.length)), c = this.idx[i], t = R().tuning, T = R().trials, q = S.unit * T.labels.length + c; return `${esc(T.labels[c])}<br><b>${t.mean[q].toFixed(1)}</b> spikes per second${Number.isFinite(t.lo[q]) ? `<br>95% interval ${t.lo[q].toFixed(1)} to ${t.hi[q].toFixed(1)}` : ''}`; },
+};
+
+// --------------------------------------------------- gaps, rhythm, two cells
+function bars(g, b, vals, X, Y, color) { const bw = Math.max(1, X(1) - X(0) - 0.5); g.fillStyle = typeof color === 'string' ? color : ink.neu; vals.forEach((v, i) => { if (typeof color === 'function') g.fillStyle = color(i); g.fillRect(X(i), Y(v), bw, b.b - Y(v)); }); }
+export const gaps = {
+  data(u) { const s = train(u), n = 60, c = new Float64Array(n), lo = Math.log10(0.5), hi = 4; let k = 0; for (let i = 1; i < s.length; i++) { const x = (Math.log10((s[i] - s[i - 1]) * N().tick * 1e3 + 1e-9) - lo) / (hi - lo) * n; if (x < n) c[Math.max(0, Math.floor(x))]++; k++; } return { c: c.map((v) => v / k * 100), lo, hi, n }; },
+  draw(g, w, h) {
+    const d = this.data(S.unit), b = { l: 40, r: w - 12, t: 10, b: h - 34 }, top = Math.max(...d.c, 0.1) * 1.05, X = (i) => b.l + i / d.n * (b.r - b.l), Y = (v) => b.b - v / top * (b.b - b.t), at = (m) => X((Math.log10(m) - d.lo) / (d.hi - d.lo) * d.n);
+    g.fillStyle = theme.dark ? 'rgba(242,118,107,.2)' : 'rgba(180,35,24,.12)'; g.fillRect(b.l, b.t, at(1.5) - b.l, b.b - b.t);
+    axes(g, b, [1, 10, 100, 1000, 10000], niceTicks(0, top, 3), (m) => (m < 1000 ? `${m} ms` : `${m / 1000} s`), (v) => `${v}%`, 'gap to the next spike', (m) => Math.min(at(m), b.r - 8), Y); bars(g, b, d.c, X, Y);
+  },
+  hover(x, y, w) { const d = this.data(S.unit), i = Math.floor((x - 40) / (w - 52) * d.n); if (i < 0 || i >= d.n) return null; const e = (k) => 10 ** (d.lo + k / d.n * (d.hi - d.lo)), f = (m) => (m < 1000 ? `${m.toPrecision(2)} ms` : `${(m / 1000).toPrecision(2)} s`); return `${f(e(i))} to ${f(e(i + 1))}<br><b>${d.c[i].toFixed(1)}%</b> of gaps`; },
+};
+const lagAxes = (g, b, half, X, Y, top) => axes(g, b, [-half, -half / 2, 0, half / 2, half], niceTicks(0, top, 3), (v) => (v < 0 ? '−' : '') + Math.abs(v), String, 'ms', X, Y);
+const autoc = {};
+export const rhythm = {
+  data() { const half = S.acg, step = half > 100 ? 5 : 1, key = `${S.version},${S.unit},${half}`; if (autoc.key !== key) { const c = correlogram(train(S.unit), train(S.unit), Math.round(step / 1e3 / N().tick), half / step, true); autoc.key = key; autoc.v = { c: Array.from(c, (v) => v / train(S.unit).length / (step / 1e3)), half, step }; } return autoc.v; },
+  draw(g, w, h) { unitY(g); const d = this.data(), n = d.c.length, b = { l: 40, r: w - 12, t: 18, b: h - 34 }, top = Math.max(...d.c, 1) * 1.05, U = (i) => b.l + i / n * (b.r - b.l), Y = (v) => b.b - v / top * (b.b - b.t); lagAxes(g, b, d.half, (v) => Math.max(b.l + 8, Math.min(b.r - 8, U(v / d.step + (n - 1) / 2 + 0.5))), Y, top); bars(g, b, d.c, U, Y); g.setLineDash([4, 3]); line(g, [[b.l, Y(R().rate[S.unit])], [b.r, Y(R().rate[S.unit])]], ink.ink, 1); g.setLineDash([]); },
+  hover(x, y, w) { const d = this.data(), i = Math.floor((x - 40) / (w - 52) * d.c.length), v = (i - (d.c.length - 1) / 2) * d.step; return i < 0 || i >= d.c.length ? null : `${Math.abs(v)} ms ${v < 0 ? 'before' : 'after'} a spike<br><b>${d.c[i].toFixed(1)}</b> spikes per second`; },
+};
+const pairc = {};
+export const pair = {
+  data() { const key = `${S.version},${S.unit},${S.mate}`; if (pairc.key !== key) { const k = N().tick; pairc.key = key; pairc.v = jitterTest(train(S.unit), train(S.mate), Math.round(5e-4 / k), 50, Math.round(0.01 / k), train(S.unit).length > 30000 ? 200 : 1000, 1, 10); } return pairc.v; },
+  draw(g, w, h) {
+    if (S.mate < 0 || S.mate === S.unit) return none(g, w, h, 'Choose a second neuron on the left.');
+    const d = this.data(), n = 101, k = train(S.unit).length * 5e-4, b = { l: 44, r: w - 12, t: 18, b: h - 34 }, top = Math.max(...d.count, ...d.hi, 1) / k * 1.05, X = (i) => b.l + i / n * (b.r - b.l), Y = (v) => b.b - v / k / top * (b.b - b.t), bw = X(1) - X(0);
+    unitY(g); lagAxes(g, b, 25, (v) => Math.max(b.l + 8, Math.min(b.r - 8, X(v * 2 + 50.5))), (v) => Y(v * k), top);
+    g.beginPath(); for (let i = 0; i < n; i++) { g.lineTo(X(i), Y(d.hi[i])); g.lineTo(X(i + 1), Y(d.hi[i])); } for (let i = n - 1; i >= 0; i--) { g.lineTo(X(i + 1), Y(d.lo[i])); g.lineTo(X(i), Y(d.lo[i])); } g.closePath(); g.fillStyle = ink.mate; g.globalAlpha = 0.24; g.fill(); g.globalAlpha = 1;
+    d.count.forEach((v, i) => { g.fillStyle = v > d.hi[i] || v < d.lo[i] ? ink.neu : ink.axis; g.fillRect(X(i), Y(v), Math.max(1, bw - 0.5), b.b - Y(v)); });
+    line(g, Array.from(d.mean, (v, i) => [X(i + 0.5), Y(v)]), ink.mate, 1.5); g.setLineDash([3, 3]); line(g, [[X(50.5), b.t], [X(50.5), b.b]], ink.ink, 1); g.setLineDash([]);
+  },
+  hover(x, y, w) { if (S.mate < 0) return null; const d = this.data(), i = Math.floor((x - 44) / (w - 56) * 101); if (i < 0 || i > 100) return null; const v = (i - 50) / 2; return `${Math.abs(v)} ms ${v < 0 ? 'before' : 'after'} ${esc(N().names[S.unit])}<br><b>${d.count[i]}</b> spikes, ${d.lo[i].toFixed(0)} to ${d.hi[i].toFixed(0)} expected by chance`; },
+};
+
+// -------------------------------------------------------- possible links
+const linkc = {};
+export const MOST = 300;
+export const links = {
+  data() {
+    if (linkc.n !== N()) {
+      linkc.n = N(); const busy = [...N().names.keys()].sort((a, b) => R().rate[b] - R().rate[a]).slice(0, MOST).sort((a, b) => a - b), from = new Int32Array(busy.length + 1); busy.forEach((u, i) => { from[i + 1] = from[i] + train(u).length; });
+      const all = new Int32Array(from[busy.length]); busy.forEach((u, i) => all.set(train(u), from[i])); const p = findLinks(all, from, N().tick).map((r) => ({ ...r, a: busy[r.a], b: busy[r.b] }));
+      linkc.v = { all: p, found: p.filter((r) => r.q < 0.05).sort((r, s) => r.q - s.q), tested: p.length, units: busy.length };
+    }
+    return linkc.v;
+  },
+  pts(w, h) { const o = order(), r = Math.min(w / 2 - 58, h / 2 - 26), p = []; o.forEach((u, i) => { const a = (i + 0.5) / o.length * 2 * Math.PI; p[u] = [w / 2 + Math.sin(a) * r, h / 2 - Math.cos(a) * r, a]; }); return p; },
+  mid(a, b, w, h) { return [(a[0] + b[0]) / 2 * 0.45 + w / 2 * 0.55, (a[1] + b[1]) / 2 * 0.45 + h / 2 * 0.55]; },
+  draw(g, w, h) {
+    const p = this.pts(w, h), { found } = this.data(), on = new Set(found.flatMap((r) => [r.a, r.b])), col = (r) => (r.up ? ink.neu : ink.fmri);
+    for (const r of found) {
+      const a = p[r.a], b = p[r.b], m = this.mid(a, b, w, h), me = r.a === S.unit && r.b === S.mate; g.strokeStyle = g.fillStyle = col(r); g.lineWidth = me ? 3.5 : 1.75; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(m[0], m[1], b[0], b[1]); g.stroke();
+      const t = Math.atan2(b[1] - m[1], b[0] - m[0]), x = b[0] - Math.cos(t) * 7, y = b[1] - Math.sin(t) * 7; g.beginPath(); if (r.up) { g.moveTo(x, y); g.lineTo(x - 9 * Math.cos(t - 0.45), y - 9 * Math.sin(t - 0.45)); g.lineTo(x - 9 * Math.cos(t + 0.45), y - 9 * Math.sin(t + 0.45)); g.closePath(); g.fill(); } else { g.lineWidth = 3; g.moveTo(x - 6 * Math.sin(t), y + 6 * Math.cos(t)); g.lineTo(x + 6 * Math.sin(t), y - 6 * Math.cos(t)); g.stroke(); }
+    }
+    p.forEach(([x, y, a], u) => { const sel = u === S.unit || u === S.mate; g.beginPath(); g.arc(x, y, sel ? 6 : on.has(u) ? 4.5 : 3, 0, 7); g.fillStyle = u === S.unit ? ink.neu : u === S.mate ? ink.mate : ink.axis; g.fill(); if (sel || on.has(u)) text(g, N().names[u], x + Math.sin(a) * 10, y - Math.cos(a) * 12, { align: Math.sin(a) > 0.25 ? 'left' : Math.sin(a) < -0.25 ? 'right' : 'center', color: sel ? ink.ink : ink.t2, font: sel ? 'bold ' + FONT : FONT }); });
+  },
+  near(x, y, w, h) { const p = this.pts(w, h); let b = null, m = 90; for (const r of this.data().found) { const c = this.mid(p[r.a], p[r.b], w, h); for (let t = 0.1; t < 0.95; t += 0.05) { const q = [0, 1].map((k) => (1 - t) ** 2 * p[r.a][k] + 2 * t * (1 - t) * c[k] + t * t * p[r.b][k]), d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < m) { m = d; b = r; } } } return b; },
+  dot(x, y, w, h) { let b = -1, m = 100; this.pts(w, h).forEach((q, u) => { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < m) { m = d; b = u; } }); return b; },
+  hover(x, y, w, h) { const u = this.dot(x, y, w, h); if (u >= 0) return `<b>${esc(N().names[u])}</b>${N().area[u] ? ', ' + esc(N().area[u]) : ''}`; const r = this.near(x, y, w, h); return r && `<b>${esc(N().names[r.a])} → ${esc(N().names[r.b])}</b><br>${r.up ? 'more' : 'fewer'} spikes about ${r.delay} ms later<br>${num(Math.abs(r.gain) * 100, 1)} ${r.up ? 'extra' : 'missing'} per 100 spikes, adjusted p ${pval(r.q)}`; },
+  click(x, y, w, h) { const u = this.dot(x, y, w, h); if (u >= 0) return act.unit(u); const r = this.near(x, y, w, h); if (r) act.pair(r.a, r.b); },
+};
+
+// --------------------------------------------------------- shape and types
+export const shape = {
+  draw(g, w, h) {
+    const n = N(), len = n.waves.shape[1], u = S.unit, at = (a, i) => a[u * len + i], f = n.wave_fs || null, b = { l: 44, r: w - 12, t: 18, b: h - 34 }; unitY(g, 'µV'); let lo = 0, hi = 0; for (let i = 0; i < len; i++) { const s = n.wave_sd ? at(n.wave_sd, i) : 0; lo = Math.min(lo, at(n.waves, i) - s); hi = Math.max(hi, at(n.waves, i) + s); }
+    const X = (i) => b.l + i / (len - 1) * (b.r - b.l), Y = (v) => b.t + (hi - v) / (hi - lo || 1) * (b.b - b.t), T = f ? (len - 1) / f * 1e3 : len - 1;
+    axes(g, b, niceTicks(0, T, 4), niceTicks(lo, hi, 4), String, (v) => num(v, 0), f ? 'ms' : 'samples', (t) => X(t / T * (len - 1)), Y);
+    if (n.wave_sd) { g.beginPath(); for (let i = 0; i < len; i++) g.lineTo(X(i), Y(at(n.waves, i) + at(n.wave_sd, i))); for (let i = len - 1; i >= 0; i--) g.lineTo(X(i), Y(at(n.waves, i) - at(n.wave_sd, i))); g.closePath(); g.globalAlpha = 0.22; g.fillStyle = ink.neu; g.fill(); g.globalAlpha = 1; }
+    line(g, Array.from({ length: len }, (_, i) => [X(i), Y(at(n.waves, i))]), ink.neu, 2);
+  },
+};
+export const types = {
+  pts(w, h) { const r = R(), b = { l: 44, r: w - 14, t: 12, b: h - 36 }, W = r.width.filter((v) => v !== null), hx = Math.max(1, ...W) * 1.06, ys = r.rate.map((v) => Math.log10(Math.max(v, 0.02))), lo = Math.floor(Math.min(...ys)), hi = Math.max(lo + 1, Math.max(...ys) + 0.1); return { b, hx, lo, hi, X: (v) => b.l + v / hx * (b.r - b.l), Y: (v) => b.b - (Math.log10(Math.max(v, 0.02)) - lo) / (hi - lo) * (b.b - b.t) }; },
+  draw(g, w, h) {
+    const q = this.pts(w, h), r = R(), ys = []; for (let e = q.lo; e <= q.hi; e++) for (const m of [1, 3]) if (Math.log10(m * 10 ** e) <= q.hi) ys.push(m * 10 ** e);
+    axes(g, q.b, niceTicks(0, q.hx, 4), ys, String, (v) => String(+v.toPrecision(1)), 'trough to peak, ms', q.X, q.Y); g.setLineDash([4, 3]); line(g, [[q.X(0.4), q.b.t], [q.X(0.4), q.b.b]], ink.axis, 1); g.setLineDash([]); text(g, 'narrow', q.X(0.4) - 6, q.b.t + 6, { align: 'right' }); text(g, 'broad', q.X(0.4) + 6, q.b.t + 6);
+    const dots = [...r.width.keys()].filter((u) => r.width[u] !== null && u !== S.unit); if (r.width[S.unit] !== null) dots.push(S.unit);
+    for (const u of dots) { const me = u === S.unit; g.beginPath(); g.arc(q.X(r.width[u]), q.Y(r.rate[u]), me ? 7 : 4.5, 0, 7); g.fillStyle = me ? ink.neu : ink.axis; g.globalAlpha = me ? 1 : 0.8; g.fill(); g.globalAlpha = 1; g.strokeStyle = me ? ink.ink : ink.surf; g.lineWidth = me ? 2 : 1; g.stroke(); }
+  },
+  at(x, y, w, h) { const q = this.pts(w, h), r = R(); let b = -1, m = 200; r.width.forEach((v, u) => { if (v === null) return; const d = (q.X(v) - x) ** 2 + (q.Y(r.rate[u]) - y) ** 2; if (d < m) { m = d; b = u; } }); return b; },
+  hover(x, y, w, h) { const u = this.at(x, y, w, h); return u < 0 ? null : `<b>${esc(N().names[u])}</b>${N().area[u] ? ', ' + esc(N().area[u]) : ''}<br>${num(R().width[u])} ms, ${num(R().rate[u], 1)} spikes per second`; },
+  click(x, y, w, h) { const u = this.at(x, y, w, h); if (u >= 0) act.unit(u); },
+};
+
+// -------------------------------------------------------- population path
+export const path = {
+  turn: [0.7, 0.5],
+  draw(g, w, h) {
+    const q = S.path; if (!q || q.key !== act.pathKey()) return none(g, w, h, 'Working…');
+    const [, k, nt] = q.path.shape, [a, e] = this.turn, P = (c, i) => { const v = [0, 1, 2].map((d) => q.path[(d * k + c) * nt + i]), x = v[0] * Math.cos(a) + v[2] * Math.sin(a), z = -v[0] * Math.sin(a) + v[2] * Math.cos(a); return [x, v[1] * Math.cos(e) - z * Math.sin(e)]; };
+    if (q.big === undefined) { q.big = 0; for (let i = 0; i < k * nt; i++) q.big = Math.max(q.big, Math.hypot(q.path[i], q.path[k * nt + i], q.path[2 * k * nt + i])); }
+    const s = (Math.min(w, h) / 2 - 16) / q.big, at = ([x, y]) => [w / 2 + x * s, h / 2 - y * s], on = Math.round(q.pre / q.step), off = Math.min(nt - 1, Math.round((q.pre + q.length) / q.step)), T = R().trials;
+    ['1', '2', '3'].forEach((n, d) => { const v = [0, 0, 0]; v[d] = q.big * 0.35; const x = v[0] * Math.cos(a) + v[2] * Math.sin(a), z = -v[0] * Math.sin(a) + v[2] * Math.cos(a), o = [34, h - 34], f = 26 / (q.big * 0.35), e2 = [o[0] + x * f, o[1] - (v[1] * Math.cos(e) - z * Math.sin(e)) * f]; line(g, [o, e2], ink.axis, 1.25); text(g, n, e2[0] + (e2[0] - o[0]) * 0.25, e2[1] + (e2[1] - o[1]) * 0.25, { align: 'center' }); });
+    const tips = []; for (let c = 0; c < k; c++) { const col = condColor(c), pt = Array.from({ length: nt }, (_, i) => at(P(c, i))); g.globalAlpha = 0.35; line(g, pt.slice(0, on + 1), col, 1.5); line(g, pt.slice(off), col, 1.5); g.globalAlpha = 1; line(g, pt.slice(on, off + 1), col, 2.25); g.beginPath(); g.arc(...pt[on], 4, 0, 7); g.fillStyle = col; g.fill(); let m = pt[on]; for (const v of pt.slice(on, off + 1)) if (Math.hypot(v[0] - w / 2, v[1] - h / 2) > Math.hypot(m[0] - w / 2, m[1] - h / 2)) m = v; tips.push([T.labels[c], m]); }
+    if (k <= 12 && k > 1) for (const [t, m] of tips) { const L = m[0] < w / 2; g.font = 'bold ' + FONT; const q = g.measureText(t).width; text(g, t, Math.max(4 + (L ? q : 0), Math.min(w - 4 - (L ? 0 : q), m[0] + (L ? -7 : 7))), Math.max(8, Math.min(h - 8, m[1])), { color: ink.ink, align: L ? 'right' : 'left', font: 'bold ' + FONT }); }
+  },
+  drag(dx, dy) { this.turn = [this.turn[0] + dx / 120, Math.max(-1.5, Math.min(1.5, this.turn[1] + dy / 120))]; act.draw('path'); },
+};

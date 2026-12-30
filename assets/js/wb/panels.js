@@ -1,15 +1,15 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
 // All of them read the shared state S and call act.* to change it.
-import { css, rgb, netCss, theme } from './color.js?v=2';
+import { css, rgb, netCss, theme } from './color.js?v=3';
 import { niceTicks } from '../plot.js';
 
 let S, act;
 export function connect(state, actions) { S = state; act = actions; }
 
 const v = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-let ink;
-export function refreshInk() { ink = { ink: v('--ink'), t2: v('--text-2'), grid: v('--plot-grid'), axis: v('--plot-axis'), surf: v('--surface'), fmri: v('--fmri'), eeg: v('--eeg') }; }
-const FONT = '12px "Atkinson Hyperlegible", system-ui, sans-serif';
+export let ink;
+export function refreshInk() { ink = { neu: v('--neu'), mate: v('--mate'), ink: v('--ink'), t2: v('--text-2'), grid: v('--plot-grid'), axis: v('--plot-axis'), surf: v('--surface'), fmri: v('--fmri'), eeg: v('--eeg') }; }
+export const FONT = '12px "Atkinson Hyperlegible", system-ui, sans-serif';
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const num = (x, d = 2) => (x === null || !Number.isFinite(x) ? '–' : (x < 0 ? '−' : '') + Math.abs(x).toFixed(d));
 export const pval = (q) => (q < 0.001 ? '< 0.001' : q.toFixed(3));
@@ -25,27 +25,27 @@ export const currentFC = () => (S.win ? S.win.fc : S.res.fmri.fc);
 export const nowIndex = (len, step) => Math.max(0, Math.min(len - 1, Math.round(S.t / step)));
 
 // A cached picture, rebuilt only when its inputs change
-function raster(cache, key, w, h, paint) {
+export function raster(cache, key, w, h, paint) {
   if (cache.key !== key) {
     cache.key = key; const c = cache.c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'), im = g.createImageData(w, h); paint(im.data); g.putImageData(im, 0, 0);
   }
   return cache.c;
 }
-function text(g, s, x, y, o = {}) { g.font = o.font || FONT; g.fillStyle = o.color || ink.t2; g.textAlign = o.align || 'left'; g.textBaseline = o.base || 'middle'; if (o.max) while (s.length > 2 && g.measureText(s).width > o.max) s = s.slice(0, -2) + '…'; g.fillText(s, x, y); }
-function line(g, pts, color, w = 2) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = color; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); }
-function axes(g, b, xs, ys, fx, fy, xl, X, Y) {
+export function text(g, s, x, y, o = {}) { g.font = o.font || FONT; g.fillStyle = o.color || ink.t2; g.textAlign = o.align || 'left'; g.textBaseline = o.base || 'middle'; if (o.max) while (s.length > 2 && g.measureText(s).width > o.max) s = s.slice(0, -2) + '…'; g.fillText(s, x, y); }
+export function line(g, pts, color, w = 2) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = color; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); }
+export function axes(g, b, xs, ys, fx, fy, xl, X, Y) {
   g.lineWidth = 1; g.strokeStyle = ink.grid;
   for (const y of ys) { const p = Math.round(Y(y)) + 0.5; g.beginPath(); g.moveTo(b.l, p); g.lineTo(b.r, p); g.stroke(); text(g, fy(y), b.l - 6, p, { align: 'right' }); }
   g.strokeStyle = ink.axis; g.beginPath(); g.moveTo(b.l, b.b + .5); g.lineTo(b.r, b.b + .5); g.stroke();
   for (const x of xs) text(g, fx(x), X(x), b.b + 12, { align: 'center' });
   if (xl) text(g, xl, b.r, b.b + 27, { align: 'right' });
 }
-function cursor(g, x, t, b) { g.strokeStyle = ink.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, t); g.lineTo(x, b); g.stroke(); }
+export function cursor(g, x, t, b) { g.strokeStyle = ink.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, t); g.lineTo(x, b); g.stroke(); }
 const duration = () => S.duration;
-function timeTicks(a, b, n) { const st = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200].find((q) => (b - a) / q <= n) || 14400, o = []; for (let t = Math.ceil(a / st) * st; t <= b + 1e-6; t += st) o.push(t); return o; }
-const timeBox = (w, h, l = 46) => ({ l, r: w - 14, t: 10, b: h - 34 });
-const timeHit = (x, w, l) => { const b = timeBox(w, 100, l), f = (x - b.l) / (b.r - b.l); return f < 0 || f > 1 ? null : f * duration(); };
+export function timeTicks(a, b, n) { const st = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200].find((q) => (b - a) / q <= n) || 14400, o = []; for (let t = Math.ceil(a / st) * st; t <= b + 1e-6; t += st) o.push(t); return o; }
+export const timeBox = (w, h, l = 46) => ({ l, r: w - 14, t: 10, b: h - 34 });
+export const timeHit = (x, w, l) => { const b = timeBox(w, 100, l), f = (x - b.l) / (b.r - b.l); return f < 0 || f > 1 ? null : f * duration(); };
 
 // --------------------------------------------------------- connection matrix
 const mat = {};

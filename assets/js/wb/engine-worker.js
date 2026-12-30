@@ -1,12 +1,12 @@
 // Runs the Python engine off the main thread, so the page stays smooth.
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
-const FILES = ['__init__', 'connect', 'layout', 'readers', 'sample', 'session', 'signal', 'wire'];
-let run;
+const FILES = ['__init__', 'connect', 'layout', 'neurons', 'readers', 'sample', 'session', 'signal', 'wire'];
+let run, py;
 
 async function start() {
   postMessage({ status: 'Downloading Python…' });
   const { loadPyodide } = await import(PYODIDE + 'pyodide.mjs');
-  const py = await loadPyodide({ indexURL: PYODIDE });
+  py = await loadPyodide({ indexURL: PYODIDE });
   postMessage({ status: 'Loading NumPy…' });
   await py.loadPackage('numpy');
   postMessage({ status: 'Starting the analysis engine…' });
@@ -26,7 +26,7 @@ def _run(name, args, files):
     try:
         args = json.loads(args)
         if name == "open":
-            args["files"] = list(zip(args.pop("names"), [f.to_bytes() for f in files]))
+            args["files"] = list(zip(args.pop("names"), [f if isinstance(f, str) else f.to_bytes() for f in files]))
         return pack(getattr(_s, name)(**args))
     except ValueError as e:
         return str(e)
@@ -43,10 +43,21 @@ const ready = start().catch((e) => {
   throw e;
 });
 
+// NWB files can be many gigabytes. They're left on disk, and only the parts needed are read.
+let mounts = 0, hdf = null;
+async function onDisk(file) {
+  hdf ??= py.loadPackage('h5py');
+  await hdf;
+  const dir = `/open/${mounts++}`;
+  py.FS.mkdirTree(dir);
+  py.FS.mount(py.FS.filesystems.WORKERFS, { files: [file] }, dir);
+  return `${dir}/${file.name}`;
+}
+
 onmessage = async ({ data: { id, name, args, files } }) => {
   try {
     await ready;
-    const out = run(name, args, files.map((f) => new Uint8Array(f)));
+    const out = run(name, args, await Promise.all(files.map((f) => (f instanceof File ? onDisk(f) : new Uint8Array(f)))));
     if (typeof out === 'string') return postMessage({ id, error: out });
     const u = out.toJs();
     out.destroy?.();

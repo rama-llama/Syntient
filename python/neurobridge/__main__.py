@@ -15,7 +15,8 @@ from . import Session
 from .wire import pack
 
 ROOT = Path(__file__).resolve().parents[2]
-CALLS = {"load_sample", "open", "analyze", "eeg_window", "window_fc", "table"}
+CALLS = {"load_sample", "open", "analyze", "eeg_window", "window_fc", "table",
+         "neuron_response", "population_path"}
 session, lock = Session(), Lock()
 
 

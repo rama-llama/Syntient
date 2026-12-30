@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NeuroBridge Workbench: fMRI and EEG in one place</title>
-  <meta name="description" content="Explore fMRI and EEG together. Linked 3D brain, connectivity, scalp maps and spectra, with the analysis in Python.">
+  <title>NeuroBridge Workbench: neurons, fMRI and EEG in one place</title>
+  <meta name="description" content="Build your own view of brain data. Add spikes, tuning curves, 3D brains and EEG maps to a blank canvas. Everything stays linked and on your computer.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..700&family=JetBrains+Mono:wght@400;600&display=swap">
-  <link rel="stylesheet" href="../assets/css/site.css?v=2">
-  <link rel="stylesheet" href="../assets/css/workbench.css?v=2">
+  <link rel="stylesheet" href="../assets/css/site.css?v=3">
+  <link rel="stylesheet" href="../assets/css/workbench.css?v=3">
 </head>
-<body class="wb">
+<body class="wb plain">
   <a class="skip" href="#views">Skip to views</a>
   <header class="wb-head">
     <a class="brand" href="../" aria-label="NeuroBridge home">
@@ -22,29 +22,43 @@
     <h1>Workbench</h1>
     <div class="wb-data" id="data-label"></div>
     <div class="wb-actions">
-      <button type="button" id="open-btn" class="btn primary">Open files</button>
-      <details class="menu" id="views-menu"><summary class="btn">Views</summary><div class="menu-body" id="views-list"></div></details>
-      <details class="menu" id="export-menu"><summary class="btn">Export</summary><div class="menu-body" id="export-list"></div></details>
+      <button type="button" id="add-btn" class="btn primary" hidden>Add a view</button>
+      <details class="menu" id="data-menu"><summary class="btn">Data</summary><div class="menu-body">
+        <button type="button" id="open-btn"><b>Open your files</b><span>neurons, fMRI, EEG or tables</span></button>
+        <button type="button" id="s-neurons"><b>Simulated neurons</b><span>48 neurons on a probe</span></button>
+        <button type="button" id="s-scan"><b>Simulated fMRI and EEG</b><span>recorded together</span></button>
+      </div></details>
+      <details class="menu" id="arrange-menu" hidden><summary class="btn">Arrange</summary><div class="menu-body">
+        <button type="button" id="tidy"><b>Tidy up</b><span>close the gaps between views</span></button>
+        <button type="button" id="clear"><b>Clear the canvas</b><span>remove every view</span></button>
+      </div></details>
+      <details class="menu" id="export-menu" hidden><summary class="btn">Export</summary><div class="menu-body" id="export-list"></div></details>
     </div>
   </header>
 
   <div class="wb-body">
-    <aside class="wb-side" aria-label="Selection and settings">
-      <section id="sel-region">
+    <aside class="wb-side" id="side" aria-label="Selection and settings">
+      <section id="sel-unit" hidden>
+        <h2><label for="unit">Neuron</label></h2><select id="unit"></select>
+        <p class="side-note" id="unit-note"></p>
+      </section>
+      <section id="sel-mate" hidden><h2><label for="mate">Second neuron</label></h2><select id="mate"></select></section>
+      <section id="sel-group" hidden><h2><label for="group">Group trials by</label></h2><select id="group"></select></section>
+      <section id="sel-region" hidden>
         <h2>Region</h2>
         <label class="visually-hidden" for="region">Region</label><select id="region"></select>
         <p class="side-note" id="region-note"></p>
       </section>
-      <section id="sel-elec">
+      <section id="sel-elec" hidden>
         <h2>Electrode</h2>
         <label class="visually-hidden" for="elec">Electrode</label><select id="elec"></select>
         <p class="side-note" id="elec-note"></p>
       </section>
-      <section id="sel-band">
+      <section id="sel-band" hidden>
         <h2 id="band-h">EEG rhythm</h2>
         <div class="seg wrap" id="band" role="group" aria-labelledby="band-h"></div>
       </section>
-      <details class="set" id="set-fmri" open>
+      <details class="set" id="set-fmri" hidden>
         <summary>fMRI settings</summary>
         <div class="pair"><label>From (Hz)<input type="number" id="lo" value="0.01" min="0" max="1" step="0.005"></label><label>To (Hz)<input type="number" id="hi" value="0.1" min="0.02" max="2" step="0.01"></label></div>
         <label>Connection measure<select id="kind"><option value="correlation">Correlation</option><option value="partial">Partial correlation (direct links)</option></select></label>
@@ -52,7 +66,7 @@
         <input type="range" id="density" min="2" max="40" step="1" value="10">
         <label class="tick"><input type="checkbox" id="gsr"> Remove the whole-brain average</label>
       </details>
-      <details class="set" id="set-eeg">
+      <details class="set" id="set-eeg" hidden>
         <summary>EEG settings</summary>
         <div class="pair"><label>From (Hz)<input type="number" id="eeg_lo" value="1" min="0.1" max="100" step="0.5"></label><label>To (Hz)<input type="number" id="eeg_hi" value="40" min="2" max="200" step="1"></label></div>
         <label class="tick"><input type="checkbox" id="reref" checked> Average reference</label>
@@ -61,10 +75,18 @@
       <p class="side-note" id="engine-note"></p>
     </aside>
 
-    <main id="views" class="wb-grid" tabindex="-1"></main>
+    <main class="wb-main">
+      <div id="views" class="wb-grid empty" tabindex="-1" aria-label="Canvas"></div>
+      <div id="start" class="start"></div>
+    </main>
+    <aside id="gallery" class="gallery" aria-label="Add a view" hidden>
+      <div class="gal-head"><h2>Add a view</h2><button type="button" class="btn" id="gallery-close">Done</button></div>
+      <label class="visually-hidden" for="find">Search views</label><input type="search" id="find" placeholder="Search, for example “rhythm”" autocomplete="off">
+      <div id="gallery-list"></div>
+    </aside>
   </div>
 
-  <footer class="wb-time">
+  <footer class="wb-time" hidden>
     <button type="button" id="play" class="btn" aria-label="Play">Play</button>
     <label class="visually-hidden" for="time">Time in the recording</label>
     <input type="range" id="time" min="0" max="1" step="0.1" value="0">
@@ -72,18 +94,20 @@
   </footer>
 
   <div id="tip" class="plot-tip" hidden></div>
-  <div id="cover" class="cover" role="status"><div><b id="cover-title">Starting the workbench</b><span id="cover-text">Loading…</span><i aria-hidden="true"></i></div></div>
+  <div id="said" class="said" role="status"></div>
+  <div id="cover" class="cover" role="status" hidden><div><b id="cover-title">Starting the workbench</b><span id="cover-text">Loading…</span><i aria-hidden="true"></i></div></div>
   <div id="notes" class="notes" role="status" hidden></div>
 
   <dialog id="open-dialog" aria-labelledby="od-h">
     <form method="dialog">
       <h2 id="od-h">Open your recordings</h2>
-      <label class="drop" id="drop"><b>Choose files or drop them here</b><span>You can add several at once.</span><input type="file" id="files" multiple accept=".nii,.gz,.edf,.bdf,.csv,.tsv,.txt,.json"></label>
+      <label class="drop" id="drop"><b>Choose files or drop them here</b><span>You can add several at once.</span><input type="file" id="files" multiple accept=".nwb,.nii,.gz,.edf,.bdf,.csv,.tsv,.txt,.json"></label>
       <ul id="file-list" class="file-list"></ul>
       <dl class="kinds">
+        <dt>Neurons</dt><dd>An .nwb file with sorted spikes. Or a table with columns unit and time (seconds), plus a table of trials with start, stop and anything that describes them.</dd>
         <dt>fMRI</dt><dd>A cleaned 4D scan (.nii or .nii.gz). Add a region atlas (.nii) and its label table (.tsv) for named regions.</dd>
         <dt>EEG</dt><dd>.edf or .bdf with standard electrode names.</dd>
-        <dt>Tables</dt><dd>.csv or .tsv, one column per region or channel.</dd>
+        <dt>Other tables</dt><dd>.csv or .tsv, one column per fMRI region or EEG channel.</dd>
       </dl>
       <div class="od-row" id="table-row" hidden>
         <label>The table holds<select id="table"><option value="fmri">fMRI regions</option><option value="eeg">EEG channels (µV)</option></select></label>
@@ -93,9 +117,9 @@
       <label class="tick"><input type="checkbox" id="together"> The fMRI and EEG were recorded at the same time</label>
       <p class="side-note">Your files stay on this computer. Nothing is uploaded. This is a research tool and isn't for diagnosis.</p>
       <p class="od-err" id="od-err" role="alert"></p>
-      <div class="od-foot"><button type="button" class="btn" id="sample">Load the simulated sample</button><span></span><button type="button" class="btn" id="od-cancel">Cancel</button><button type="button" class="btn primary" id="od-go">Open</button></div>
+      <div class="od-foot"><span></span><button type="button" class="btn" id="od-cancel">Cancel</button><button type="button" class="btn primary" id="od-go">Open</button></div>
     </form>
   </dialog>
-  <script type="module" src="../assets/js/wb/app.js?v=2"></script>
+  <script type="module" src="../assets/js/wb/app.js?v=3"></script>
 </body>
 </html>

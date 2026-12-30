@@ -18,7 +18,7 @@ function unpack(buf) {
 
 class Native {
   async call(name, args, files = []) {
-    const head = new TextEncoder().encode(JSON.stringify({ args, sizes: files.map((f) => f.byteLength) }));
+    const head = new TextEncoder().encode(JSON.stringify({ args, sizes: files.map((f) => f.byteLength ?? f.size) }));
     const size = new Uint8Array(4);
     new DataView(size.buffer).setUint32(0, head.length, true);
     const r = await fetch('/api/' + name, { method: 'POST', headers: { 'X-NeuroBridge': '1' }, body: new Blob([size, head, ...files]) });
@@ -31,7 +31,7 @@ class Browser {
   constructor(onStatus) {
     this.jobs = new Map();
     this.next = 1;
-    this.w = new Worker(new URL('./engine-worker.js', import.meta.url), { type: 'module' });
+    this.w = new Worker(new URL("./engine-worker.js?v=3", import.meta.url), { type: 'module' });
     this.ready = new Promise((ok, no) => {
       this.w.onerror = () => no(new Error('The analysis engine could not start. Check your connection and reload the page.'));
       this.w.onmessage = ({ data: m }) => {
@@ -53,7 +53,7 @@ class Browser {
     const id = this.next++;
     return new Promise((ok, no) => {
       this.jobs.set(id, { ok, no });
-      this.w.postMessage({ id, name, args: JSON.stringify(args), files }, files);
+      this.w.postMessage({ id, name, args: JSON.stringify(args), files }, files.filter((f) => f instanceof ArrayBuffer));
     });
   }
 }
