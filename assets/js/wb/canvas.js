@@ -1,5 +1,5 @@
 // The canvas: an empty space people add views to, then move and resize as they like.
-import { COLS, bottom, fit, place, reading, restore, spot, tidy } from './layout.js?v=3';
+import { COLS, bottom, fit, place, reading, restore, spot, tidy } from './layout.js?v=4';
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const icon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;

@@ -9,7 +9,7 @@ import numpy as np
 from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from neurobridge import Session, neurons  # noqa: E402
+from neurobridge import model, Session, neurons  # noqa: E402
 from neurobridge.wire import pack  # noqa: E402
 
 rng = np.random.default_rng(4)
@@ -174,6 +174,36 @@ class Planted(unittest.TestCase):
         p = s.population_path("gratings/direction")
         self.assertGreater(min(p["agree"]), 0.8)
         pack(i), pack(r), pack(p), pack(s.neuron_response(0, "gratings/direction"))
+
+
+
+class Model(unittest.TestCase):
+    def test_rate_matches_theory(self):
+        for level, tau, sigma, rest in ((0.8, 10, 0.3, 2), (1.3, 20, 0.2, 2)):
+            want = model.steady_rate(level, tau, sigma, rest)
+            np.testing.assert_allclose(model.steady_rate(model.levels([want], tau, sigma, rest)[0], tau, sigma, rest), want, rtol=0.03)
+            got = np.mean([len(s) for s in model.simulate(np.full(4000, level), tau, sigma, rest, repeats=60)]) / 4
+            self.assertLess(abs(got / want - 1), 0.05)
+
+    def test_drive(self):
+        s = Session()
+        s.load_sample("neurons")
+        g, n = "gratings/direction", len(s.neu["units"][5]["spikes"])
+        d = s.model_drive(5, g)
+        self.assertEqual(sorted(set(d["half"].tolist())), [0, 1])
+        ev = neurons.events(s.neu, g)
+        for follow in (False, True):
+            self.assertLess(abs(model.assemble(d, ev, follow).mean() * d["end"] / n - 1), 0.08)
+        self.assertLess(abs(np.mean([len(q) for q in model.random_spikes(np.full(20000, 15.0))]) / 300 - 1), 0.05)
+        self.assertIsNone(s.model_drive(5, None)["shape"])
+        pack(d)
+
+    def test_flat_neuron_gets_a_flat_drive(self):
+        """Noise in the average shouldn't be passed on as if it were a response."""
+        t0 = np.arange(1, 240, 1.5)
+        u = [dict(name=str(i), spikes=np.sort(rng.uniform(0, 240, 2400)), area="", depth=None, quality="", wave=None, wave_sd=None, wave_fs=None) for i in range(20)]
+        rec = neurons.finish(u, dict(t=dict(start_time=t0, stop_time=t0 + 1, side=np.tile(["a", "b"], len(t0))[:len(t0)])), [])
+        self.assertLess(np.median([model.drive(rec, i, "t/side")["shape"].std() for i in range(20)]), 1.0)
 
 
 if __name__ == "__main__":

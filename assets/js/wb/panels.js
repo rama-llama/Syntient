@@ -1,6 +1,6 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
 // All of them read the shared state S and call act.* to change it.
-import { css, rgb, netCss, theme } from './color.js?v=3';
+import { css, rgb, netCss, theme } from './color.js?v=4';
 import { niceTicks } from '../plot.js';
 
 let S, act;

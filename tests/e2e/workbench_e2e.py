@@ -110,7 +110,36 @@ def main(p):
         assert Path(t, "neurons.csv").exists(), out.stderr
     print("ok  views are linked, exports work")
 
-    # 5. Real file formats
+    # 5. The model neuron: fits, says what's missing, and the exported model runs
+    g.click("#arrange-menu summary"); g.click("#clear"); expect(g.locator("#sel-model")).to_be_hidden()
+    g.click(".sets button >> nth=3"); add(g, "volts")
+    fitted = lambda: g.wait_for_function("document.querySelectorAll('.score li').length === 6 && !document.querySelector('#m-note').textContent", timeout=60000)
+    miss = lambda: g.eval_on_selector_all(".score .no b", "a => a.map(e => e.textContent)")
+    g.select_option("#unit", "14"); fitted()                               # a neuron that bursts
+    assert "Bursts" in miss(); expect(g.locator(".score")).to_contain_text("After-effects of its own spikes")
+    g.check("#m-after"); fitted(); assert "Bursts" not in miss(), miss()
+    g.select_option("#unit", "12"); g.check("#m-group"); fitted()          # one that follows a 30 to 40 Hz rhythm
+    assert "Rhythm" in miss() and "Slow ups and downs" not in miss(), miss()
+    g.click("#sel-model summary"); g.fill("#m-tau", "40"); g.dispatch_event("#m-tau", "change")
+    expect(g.locator("#m-note")).to_have_text("Using your own settings."); g.click("#m-fit"); fitted()
+    g.uncheck("#m-lif"); fitted(); expect(g.locator("#m-after")).to_be_disabled()
+    g.select_option("#unit", "3"); g.select_option("#unit", "5"); g.check("#m-lif"); fitted()   # changing your mind halfway
+    for what in ("Model scorecard", "Model neuron in Python"):
+        g.click("#export-menu summary")
+        with g.expect_download() as d:
+            g.click(f"#export-list button:has(b:text-is('{what}'))")
+        text = Path(d.value.path()).read_text()
+        if what.endswith("card"):
+            assert len(list(csv.reader(text.splitlines()))) == 7
+    with tempfile.TemporaryDirectory() as t:
+        Path(t, "a.py").write_text(text)
+        out = subprocess.run([sys.executable, "a.py"], cwd=t, env=dict(PYTHONPATH=str(ROOT / "python"), PATH="/usr/bin:/bin"), capture_output=True, text=True)
+        assert Path(t, "model_spikes.csv").exists(), out.stderr
+        a, b = [int(w) for w in out.stdout.replace(".", " ").split() if w.isdigit()][:2]
+        assert abs(a / b - 1) < 0.1, out.stdout
+    print("ok  the model neuron fits, finds what's planted, and exports:", out.stdout.splitlines()[0])
+
+    # 6. Real file formats
     t0 = np.arange(5, 185, 3.0)
     wave = np.tile(-np.exp(-((np.arange(40) - 12) / 3.0) ** 2) * 80, (4, 1))
     files = {"rec.nwb": nwb(trains(4), dict(waveform_mean=wave), dict(trials=dict(start_time=t0, stop_time=t0 + 1, image=np.tile([b"face", b"house"], 30)))),
@@ -121,14 +150,14 @@ def main(p):
         expect(g.locator(".start h2")).to_have_text("Your canvas is empty")
         g.click("#add-btn")
         assert g.locator("[data-id=response]").is_disabled() == (name != "rec.nwb") and g.locator("[data-id=types]").is_disabled()
-        add(g, "raster", "cells", "pair", "links", *(["tuning", "response", "path"] if name == "rec.nwb" else []))
+        add(g, "raster", "cells", "pair", "links", "score", "both", *(["twin", "tuning", "response", "path"] if name == "rec.nwb" else []))
         g.wait_for_timeout(500)
     g = page(); g.goto(URL); g.click(".choice >> nth=2")
     g.set_input_files("#files", dict(name="bad.nwb", mimeType="application/octet-stream", buffer=b"junk")); g.click("#od-go")
     expect(g.locator("#od-err")).to_contain_text("isn't a readable NWB file")
     print("ok  opens .nwb and .csv, and explains a bad file")
 
-    # 6. fMRI and EEG on the same canvas system
+    # 7. fMRI and EEG on the same canvas system
     g = page(); g.goto(URL + "?sample=scan"); g.wait_for_selector(".sets")
     add(g, "brain", "matrix", "strongest", "signal", "ring", "carpet", "spectro", "scalp", "traces", "psd")
     assert g.locator("[data-id=raster]").count() == 0
@@ -136,7 +165,7 @@ def main(p):
     g.click('#v-ring [title="Enlarge"]'); assert g.locator(".view:visible").count() == 1; g.keyboard.press("Escape"); assert g.locator(".view").count() == 10
     print("ok  fMRI and EEG views")
 
-    # 7. Phone
+    # 8. Phone
     g = page(); g.set_viewport_size(dict(width=390, height=844)); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); g.click(".sets button >> nth=1"); g.wait_for_timeout(500)
     assert g.evaluate("document.documentElement.scrollWidth") <= 390
     print("ok  fits a phone")

@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600..700&family=JetBrains+Mono:wght@400;600&display=swap">
-  <link rel="stylesheet" href="../assets/css/site.css?v=3">
-  <link rel="stylesheet" href="../assets/css/workbench.css?v=3">
+  <link rel="stylesheet" href="../assets/css/site.css?v=4">
+  <link rel="stylesheet" href="../assets/css/workbench.css?v=4">
 </head>
 <body class="wb plain">
   <a class="skip" href="#views">Skip to views</a>
@@ -43,6 +43,21 @@
         <p class="side-note" id="unit-note"></p>
       </section>
       <section id="sel-mate" hidden><h2><label for="mate">Second neuron</label></h2><select id="mate"></select></section>
+      <section id="sel-model" hidden>
+        <h2>Model neuron</h2>
+        <label class="tick"><input type="checkbox" id="m-lif" checked> Builds up and leaks</label>
+        <label class="tick"><input type="checkbox" id="m-after"> After-effects of its own spikes</label>
+        <label class="tick"><input type="checkbox" id="m-group"> Ups and downs of the group</label>
+        <p class="side-note" id="m-note" role="status"></p>
+        <details class="set"><summary>Settings</summary>
+          <label for="m-tau">Leak time <output id="m-tau-out"></output></label><input type="range" id="m-tau" min="2" max="80" step="0.1">
+          <label for="m-sigma">Noise <output id="m-sigma-out"></output></label><input type="range" id="m-sigma" min="0.05" max="1.2" step="0.01">
+          <label for="m-refractory">Rest after a spike <output id="m-refractory-out"></output></label><input type="range" id="m-refractory" min="0.5" max="8" step="0.1">
+          <div id="m-more"><label for="m-burst">Quick push after a spike <output id="m-burst-out"></output></label><input type="range" id="m-burst" min="0" max="3" step="0.05">
+          <label for="m-adapt">Slow tiring after a spike <output id="m-adapt-out"></output></label><input type="range" id="m-adapt" min="0" max="1" step="0.01"></div>
+          <button type="button" class="btn" id="m-fit">Fit to this neuron</button>
+        </details>
+      </section>
       <section id="sel-group" hidden><h2><label for="group">Group trials by</label></h2><select id="group"></select></section>
       <section id="sel-region" hidden>
         <h2>Region</h2>
@@ -120,6 +135,6 @@
       <div class="od-foot"><span></span><button type="button" class="btn" id="od-cancel">Cancel</button><button type="button" class="btn primary" id="od-go">Open</button></div>
     </form>
   </dialog>
-  <script type="module" src="../assets/js/wb/app.js?v=3"></script>
+  <script type="module" src="../assets/js/wb/app.js?v=4"></script>
 </body>
 </html>

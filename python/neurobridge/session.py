@@ -2,7 +2,7 @@
 import json
 import re
 import numpy as np
-from . import connect, layout, neurons, readers, sample, signal
+from . import connect, layout, model, neurons, readers, sample, signal
 
 BANDS = [("Delta", 1, 4), ("Theta", 4, 8), ("Alpha", 8, 13), ("Beta", 13, 30), ("Gamma", 30, 45)]
 DEFAULTS = dict(lo=0.01, hi=0.1, gsr=False, kind="correlation", density=0.1,
@@ -443,6 +443,9 @@ class Session:
     # ------------------------------------------------------------- on request
     def neuron_response(self, unit, group, step=0.02):
         return neurons.response(self.neu, unit, group, step)
+
+    def model_drive(self, unit, group):
+        return model.drive(self.neu, unit, group)
 
     def population_path(self, group):
         return neurons.population_path(self.neu, group)

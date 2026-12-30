@@ -17,6 +17,7 @@ The canvas starts empty. **Add a view** lists what the open data can show, each 
 | Response to trials, tuning curve, population path | Region signal, every region over time | Scalp map, recording |
 | Two neurons, possible connections | Network ring, scan slices | |
 | Time between spikes, rhythm, spike shape, cell types | | |
+| Model neuron: scorecard, next to the recording, gaps, inside the model | | |
 
 **Files it opens**
 
@@ -30,6 +31,8 @@ The canvas starts empty. **Add a view** lists what the open data can show, each 
 - Neuron responses: averages with 95% intervals from resampling trials (400 times).
 - Tuning: one-way ANOVA F, with p values from shuffling condition labels 500 times, adjusted for testing every neuron. Selectivity is 1 minus circular variance for directions, or (max − min) / (max + min), shown beside what shuffled labels give.
 - Two neurons: correlogram against 1,000 surrogates that move each spike inside its own 10 ms window. The band holds 95% of surrogates at every delay at once.
+- Model neuron: leaky integrate-and-fire with noise. It's given the neuron's average response from half the trials (shrunk toward flat by the share that noise explains), and its input is set so the average rate matches (Siegert's formula). Leak time, noise and rest after a spike are fitted to the gaps between spikes. Two optional parts: after-effects of each spike (4 ms push, 100 ms tiring) and the slow ups and downs shared by the other neurons.
+- Model scorecard: 60 runs of the fitted model, and the recording against the range where 99% of runs should land. Checks: response to the trials held back, trial-to-trial variability (Fano factor), evenness of gaps (local variation), bursts (gaps under 8 ms), strongest rhythm from 16 to 72 Hz, and drift over minutes. When the recording really came from this model, 5 of 192 checks failed (2.6%). Passing means the model is enough for that check, not that the neuron works that way. Recordings over 10 minutes use the first 10.
 - Possible connections: counts 1 to 4 ms after a spike against a smoothed baseline (Stark & Abeles, 2009). A link must also be stronger after than before. p values are adjusted across every pair.
 - Population path: PCA of trial averages, checked by fitting half the trials and testing on the other half.
 
@@ -75,6 +78,7 @@ python/tests/          checks against SciPy, scikit-learn, NetworkX and known an
 assets/js/wb/          canvas.js and layout.js (the blank canvas), neurons.js and panels.js (views),
                        spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
 wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm
+wasm/model.c           the model neuron, compiled to assets/js/wb/model.wasm (checked against python/neurobridge/model.py)
 workbench/             the page
 ```
 
@@ -119,7 +123,7 @@ python3 -m http.server 8000
 ```bash
 python3 python/tests/test_engine.py    # needs numpy, scipy, scikit-learn, networkx
 python3 python/tests/test_neurons.py   # needs h5py and scipy too
-node --test tests/*.test.mjs           # canvas layout and pair statistics
+node --test tests/*.test.mjs           # canvas layout, pair statistics and the model neuron
 python3 tests/e2e/workbench_e2e.py     # clicks through the workbench (needs playwright and Chrome)
 ```
 
@@ -164,4 +168,4 @@ Things to verify by hand before showing this to other students:
 - Lesson 2: Hodgkin–Huxley
 - Accounts, saved progress across devices, leaderboards
 - Python foundations track for students who've never coded
-- Workbench: simulations next to real data, comparing two conditions, machine learning on any view's data
+- Workbench: showing uncertainty in every view, comparing two conditions, machine learning on any view's data

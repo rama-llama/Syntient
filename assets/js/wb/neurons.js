@@ -1,9 +1,9 @@
 // The neuron views. Same shape as panels.js: draw(g, w, h), with optional hover, click and drag.
-import { rgb, theme } from './color.js?v=3';
+import { rgb, theme } from './color.js?v=4';
 import { niceTicks } from '../plot.js';
-import { ink, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc, FONT } from './panels.js?v=3';
-import { SpikeArt } from './spikes-gl.js?v=3';
-import { correlogram, jitterTest, findLinks } from './pairs.js?v=3';
+import { ink, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc, FONT } from './panels.js?v=4';
+import { SpikeArt } from './spikes-gl.js?v=4';
+import { correlogram, jitterTest, findLinks } from './pairs.js?v=4';
 
 let S, act;
 export function connect(state, actions) { S = state; act = actions; }

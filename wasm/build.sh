@@ -1,3 +1,6 @@
 #!/bin/sh
-# Turns pairs.c into the file the browser runs.
-cd "$(dirname "$0")" && clang --target=wasm32 -O3 -nostdlib -Wall -Wl,--no-entry -Wl,--export=__heap_base -Wl,-z,stack-size=16384 -o ../assets/js/wb/pairs.wasm pairs.c
+# Turns the C files into the files the browser runs.
+cd "$(dirname "$0")" || exit 1
+for f in pairs model; do
+  clang --target=wasm32 -mbulk-memory -O3 -nostdlib -Wall -Wl,--no-entry -Wl,--export=__heap_base -Wl,-z,stack-size=16384 -o ../assets/js/wb/$f.wasm $f.c || exit 1
+done
