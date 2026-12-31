@@ -6,10 +6,10 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** `main`
-- **Done:** setup, and items 1 to 5
+- **Branch:** `item-7-simulation` (`main` has items 1 to 6, live)
+- **Done:** setup, and items 1 to 6
 - **Half finished:** nothing
-- **Next step:** start item 6 on the branch `item-6-lfp`
+- **Next step:** item 7, the simulation lab. Read its section below, design it, and write the design here before the code
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
@@ -19,7 +19,7 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 - [x] 3. Analysis settings and chart styles
 - [x] 4. Commands and workspaces
 - [x] 5. EEG cleanup
-- [ ] 6. Spikes with brain waves
+- [x] 6. Spikes with brain waves
 - [ ] 7. Simulation lab
 - [ ] 8. Build your own modules
 - [ ] 9. Machine learning
@@ -62,6 +62,8 @@ Added as they are made, newest last.
 - 2026-12-31: A workspace file leaves out every choice that names something in a recording (neuron, region, trial type, event). Imported workspaces always open as a new one, never over an old one.
 - 2026-12-31: Cleanup never starts by itself. It suggests in two steps, because the parts can only be worked out once bad electrodes are dealt with.
 - 2026-12-31: A messy simulated EEG was added as a third sample, so the usual sample and every number measured on it stay the same.
+- 2026-12-31: The usual LFP channel is the nearest one over 100 micrometres from the neuron. Closer than that, no rhythm is ever called clear, because every neuron built to follow nothing seemed to follow something there.
+- 2026-12-31: LFP is kept at up to 16 channels, spread along the probe, and about 1,000 samples a second, to keep the page quick.
 
 ## Left out, and why
 

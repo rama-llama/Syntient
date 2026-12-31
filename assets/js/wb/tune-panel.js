@@ -1,7 +1,7 @@
 // The panel for one module's analysis settings. tune.js has the settings themselves.
-import { el } from './menus.js?v=19';
-import { TUNE, changed, say, tested, value } from './tune.js?v=19';
-import { hint, openPanel, panelKind, row, section } from './panel.js?v=19';
+import { el } from './menus.js?v=20';
+import { TUNE, changed, say, tested, value } from './tune.js?v=20';
+import { hint, openPanel, panelKind, row, section } from './panel.js?v=20';
 
 export function tunePanel({ canvas, relevant }) {
   let at = null;

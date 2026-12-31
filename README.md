@@ -41,10 +41,13 @@ Each view is a module you can put anywhere:
 | Response to trials, tuning curve, population path | Region signal, every region over time | Scalp map, recording |
 | Two neurons, possible connections | Network ring, scan slices | |
 | Time between spikes, rhythm, spike shape, cell types | | |
+| **With brain waves:** the raw waves, the wave around spikes, rhythms the spikes follow, preferred phase | | |
 | Model neuron: scorecard, next to the recording, gaps, inside the model | | |
 | | **After events:** regions that respond, fMRI after events, activation on the 3D brain and slices | **After events:** EEG after events, EEG map after events, rhythms after events |
 
 **Events.** Open a table of event times next to an EEG or fMRI recording to see what happens after each kind of event. **Event times** shows them, and passes the kind you click along a cable. Under **Events** in the side panel you can correct a time offset, choose the baseline, and set how big a swing makes a trial bad. Every EEG view says how many trials were used and how many were dropped.
+
+**Spikes with brain waves.** If an `.nwb` file also holds local field potentials (LFP, the slow voltage around each electrode), four views link them to one neuron's spikes. Click a line in **Brain waves** to choose a channel, and a rhythm in **Rhythms it follows** to see where in the wave the spikes land. Both choices travel along the LFP cable. The usual channel is the nearest one over 100 µm from the neuron, because closer electrodes pick up its own spikes. If you choose a closer one, or the file doesn't say where the neuron is, the answer is never "Clear". The simulated sample has LFP to try.
 
 **⋯ → Settings** changes how one module works things out: the width of steps, smoothing, time windows, and how strict a check is. Each setting has a plain explanation, a unit, and the range it was tested in. Changed modules say what was changed, with a **Reset** beside it, and so do exports.
 
@@ -141,6 +144,9 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - EEG cleanup, in this order: a narrow notch at the power line's frequency and its multiples; bad electrodes rebuilt from the others with spherical splines (Perrin et al., 1989); and independent component analysis (FastICA, tanh). The split is done twice from different starts, and only parts that come back are suggested. What a part is likely to be comes from simple rules on its map, its spectrum and its rhythm in time.
 
   Measured on 150 made-up recordings where the brain signal underneath is known (`python/measure/cleanup.py`): the suggestions took out at least 80% of the blinks, eye movements, muscle and heartbeat in 97 to 100% of recordings, kept 98% or more of alpha, beta and theta, and suggested no part wrongly. A good electrode was called bad in about 1 recording in 20. Rebuilt electrodes were off by about 60% of the real signal, so they aren't separate evidence. Real recordings are messier than these.
+- Spikes with brain waves: Morlet wavelets, 26 rhythms from 2 to 100 Hz. How strongly spikes follow a rhythm is the pairwise phase consistency (Vinck et al., 2010), which doesn't grow when there are few spikes. The test slides the spikes along the recording 500 times, and one bar covers all rhythms, or all moments around the spike, at once. Intervals leave out one twentieth of the recording at a time. LFP is read at up to 16 channels and about 1,000 samples a second.
+
+  Measured on made-up recordings (`python/measure/lfp.py`): with no link, following a rhythm raised a false alarm 3 to 7% of the time, and the wave around spikes 3 to 7%, in even, slow, drifting and rhythmic waves. A weak link was found every time with 320 spikes or more, and a third of the time with 80. Intervals held the truth 94 to 96% of the time, or 89% with 80 spikes. In the simulated sample, all 37 neurons built to follow nothing seemed to follow something within 100 µm of their own electrode, at frequencies as low as 2 Hz. Further away, 3 to 11% did.
 - Compare: every difference is B minus A with a 95% interval. Numbers for each neuron, region or electrode use Welch's t, adjusted for everything compared. Curves and maps shuffle the labels 400 times and judge touching points together. When one kind of trial comes in runs, each run counts once, or whole runs are shuffled, and with too few runs the page gives no verdict. Two correlations are compared on Fisher's z, counting independent samples in each stretch, with Zou's (2007) interval for the difference.
 
   Measured on made-up data with nothing different (`python/measure/compare.py`): false alarms were 1 to 6% for rates, one neuron's response, EEG after events and spectra, 0 to 6% for scalp maps, links and activation. In runs they were 1 to 6%, but a real EEG difference was found only 40 to 48% of the time there, because runs leave fewer ways to shuffle. Two single stretches of a neuron that slowly drifts gave a false difference up to 100% of the time, which is why they are never called clear.
@@ -165,6 +171,7 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 
 - The scan should already be cleaned and aligned (for example with fMRIPrep). EEG recorded inside a scanner needs its scanner artifacts removed first.
 - Cleanup was only tested on made-up EEG. Notching out the power line also removes any brain signal within 1 Hz of it. Trigger pulses, sweating, electrode pops and scanner artifacts aren't looked for.
+- LFP was only tested on made-up recordings, where spikes leak into nearby electrodes in a simple way. The 100 µm rule comes from there. A real neuron may leak further. A link between spikes and waves can also come from trials that move both, or from far away.
 - The nearest electrode isn't the source of a region's activity. There is no source localization yet.
 - The brain surface is a drawing. Region positions are real, the folds aren't.
 - The sample is simulated. This is a research tool and isn't for diagnosis.
@@ -257,6 +264,7 @@ node --test tests/*.test.mjs           # canvas layout, settings, saved layouts,
 python3 tests/e2e/workbench_e2e.py     # clicks through the workbench (needs playwright and Chrome)
 python3 python/tests/test_compare.py   # comparing two conditions
 python3 python/tests/test_clean.py     # EEG cleanup on recordings with a known answer
+python3 python/tests/test_lfp.py       # reading LFP, and spikes that do and don't follow it
 python3 tests/all.py                   # all of these at once, side by side
 ```
 
