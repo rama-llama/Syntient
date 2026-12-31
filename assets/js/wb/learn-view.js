@@ -1,11 +1,11 @@
 // Machine learning on the page: Features, Labels, Model, Results and Find groups. The rules are in learn.js, and the sums in
 // python/neurobridge/learn.py. Results and Find groups use the data their Features module does, with its filters and stretch of time.
-import { niceTicks } from '../plot.js?v=26';
-import { BAND, axes, clock, esc, ink, line, marker, num, pval, styled, text } from './panels.js?v=26';
-import { rgb } from './color.js?v=26';
-import { contrast } from './check.js?v=26';
-import { result } from './choices.js?v=26';
-import { MODELS, PICKS, TABLES, TABS, USUAL, learnerWords, usualTable } from './learn.js?v=26';
+import { niceTicks } from '../plot.js?v=27';
+import { BAND, axes, clock, esc, ink, line, marker, num, pval, styled, text } from './panels.js?v=27';
+import { rgb } from './color.js?v=27';
+import { contrast } from './check.js?v=27';
+import { result } from './choices.js?v=27';
+import { MODELS, PICKS, TABLES, TABS, USUAL, learnerWords, usualTable } from './learn.js?v=27';
 
 let S; export function connect(state) { S = state; }
 const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; }, pc = (v) => `${Math.round(v * 100)}%`, plural = (k, one) => `${k.toLocaleString('en')} ${one}${k === 1 ? '' : 's'}`, low = (t) => (/^(EEG|fMRI)/.test(t) ? t : t[0].toLowerCase() + t.slice(1));

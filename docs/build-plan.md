@@ -6,10 +6,10 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** `item-11-explain` (`main` has items 1 to 10, live)
-- **Done:** setup, and items 1 to 10
+- **Branch:** `item-12-final` (`main` has items 1 to 11, live)
+- **Done:** setup, and items 1 to 11
 - **Half finished:** nothing
-- **Next step:** item 11, explain this view. Read its section below. Every view needs an entry, and a test has to check that. Confirm any paper exists before citing it
+- **Next step:** item 12, the final pass: everything together (long chains, undo, reload, old layouts, exports, themes, 20 modules), dead code, docs. Then the final report
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
@@ -24,7 +24,7 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 - [x] 8. Build your own modules
 - [x] 9. Machine learning
 - [x] 10. Send to other tools
-- [ ] 11. Explain this view
+- [x] 11. Explain this view
 - [ ] 12. Final pass
 
 ## Agreed with the owner before starting
@@ -73,6 +73,8 @@ Added as they are made, newest last.
 - 2026-12-31: Machine learning tests on blocks of time, not on randomly chosen trials, because neighbours are alike. Intervals are widened by a quarter: without that they held the truth only 84 to 91% of the time.
 - 2026-12-31: Find groups has to beat two kinds of cloud, not one. It misses more faint groups, but drift no longer makes false ones.
 - 2026-12-31: Scripts for other tools were checked against the official source, read but never installed or run, as the plan asks. The source was only looked at outside the repo.
+- 2026-12-31: The conclusion in an explanation is the "How sure?" sentence itself, so the two can't disagree. A paper on spike sorting was left out, because its abstract isn't in PubMed and it couldn't be checked.
+- 2026-12-31: Found while testing: in the version run on your own computer, all browser tabs shared one recording, so one tab could get answers about another's. Every tab has its own now, six at most. The website never had this problem.
 
 ## Left out, and why
 

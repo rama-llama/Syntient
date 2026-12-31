@@ -48,6 +48,7 @@ Static site, no build step, ES modules.
 - `workbench/sandbox.html` (with `sandbox.js`, `custom.py`) runs people's own code. **Never weaken it:** no `allow-same-origin`, no `unsafe-eval` after the lock, nothing new in `ALLOW` without knowing what it does, and never run custom code in `engine-worker.js` or the local server. A new Pyodide version needs new fingerprints. Run the `hostile` tests after any change. `own.js` (rules, examples), `own-view.js` (editor, runner, Chart) and `numbers.js` (each view's numbers: list a new view there and in `HAS`). Answers are data, shown as text only.
 - `learn.js`, `learn-view.js`: machine learning (`tables.py` makes the table, `learn.py` learns). Anything that looks at the data goes inside `prepare` or a model, so it only sees training trials. Results and Find groups use the settings and results of the Features module above them.
 - `tools.js` (scripts for MNE, Nilearn, Brian2, NEURON, **never run**: they say so, keep it that way until they are), `send.py` (their data), `zip.js`, and `svg.js`, which records a view's drawing. A new canvas command in a view has to be added to it.
+- `explain-text.js` (words only, for reviewers), `explain.js` (rules) and `explain-view.js` (panel, "Show me"). "What stands out" is always the `VERDICT` sentence. "Clear" isn't always good news, so read the verdict before writing `mean`. A new view needs an entry. Cite a paper only after finding it and reading what it says.
 - `keys.js` (shortcuts), `spaces.js` (workspaces and their files) and `commands.js` (search) are pure rules, with `keys-panel.js` for changing shortcuts. A workspace file is refused if any field is unknown or odd, and never holds names from a recording: add a new per-recording choice to `TIED` in `choices.js`. A new action goes in `KEYS` and in `ACTS` (`canvas.js`) or `DO` (`app.js`).
 - `tune.js`: every analysis setting, with its tested range, as plain data. A card's changes are in `set.tune`. Read them with `my.tune('bin')`, and add `my.mark` to the name a result is kept under. A new setting needs measuring in `python/measure/settings.py` first (a test checks). `tune-panel.js` is its panel.
 - `compare-view.js`: Compare and What changed most? (`compare.py`). An input can take several kinds of cable (`any` in `PORT`): use `accepts` and `flowKind`, never `p.kind ===`. `changed` uses the results of the module above it.
@@ -73,7 +74,7 @@ Static site, no build step, ES modules.
 - The same view can be open many times. Find cards with `canvas.of('tuning')`, never by view name alone. Ids are `tuning`, `tuning-2`.
 - The canvas can be zoomed: turn pointer positions back into the drawing's own pixels (see `make` in `app.js`).
 - Layouts are saved in `neurobridge.canvas.v2`. The older `v1` is converted when needed and never deleted. Saved data is checked in `layout.js` and `choices.js`: add any new choice to `VALID` there.
-- Module, style and picture addresses end in `?v=26`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module, style and picture addresses end in `?v=27`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
 - After editing `wasm/*.c`, run `sh wasm/build.sh` with its name (needs clang and wasm-ld) and commit that `.wasm` file.
 - **Looks never change a result.** A card's look is in `set.style`. `P.styled` swaps `ink`, line widths and color maps while that card draws. An up-and-down axis must use `upright`, so a cut axis is always said, in the module, pictures and exports.
@@ -81,6 +82,7 @@ Static site, no build step, ES modules.
 - Text sizes are `calc(15px * var(--text))`. A plain `px` size ignores the text size setting. Colors have meanings: orange neurons, pink second neuron, yellow trials, responses and input, blue fMRI, violet EEG, pale or dark grey model. Tests check that words are readable and that these look different to colorblind people. In light mode, draw trials with `--trial-line` and write with `--trial`. Check light and dark mode, and phone width.
 - One filled button per screen. Titles 38px, buttons 42px, corners 3px, dots every 20px.
 - "Nothing found" must never read as proof of nothing. Say what could be missed.
+- Python on this computer keeps one session for each browser tab (`Tabs` in `__main__.py`). Never share one: a tab would get answers about another tab's recording.
 - If Python refuses a follow-up calculation, the reason is kept as `failed` and the card shows it. Never leave a card waiting.
 - `recordings/` holds public recordings for testing, with sources in `SOURCES.txt`. Git ignores it and every `.nwb`. Never commit, publish or force-add one, and check the license before adding another. Copy a quirk into a small made-up file for the tests (`RealFiles` in `test_neurons.py`).
 
@@ -117,7 +119,7 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 - fMRI and EEG views. Neuron recordings: 13 views (`.nwb`, `.csv`), checked on six real recordings. Model neuron: 4 views. "How sure are we?" under every view, drawn intervals, and an export
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only. Patchbay step 2a: the free canvas. Move, zoom, align, group, lock, collapse, duplicate and undo, choices kept with each card, and a phone layout
 - Patchbay step 3a: eight themes, a theme editor with warnings and fixes, theme files, and a look for each module.
-- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most? Item 3, settings, chart styles and log axes. Item 4, command bar, shortcuts, workspaces, movable panels. Item 5, EEG cleanup. Item 6, spikes with brain waves (4 views). Item 7, simulation lab. Item 8, your own modules and Chart. Item 9, machine learning (5 modules). Item 10, scripts for other tools and SVG
+- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most? Item 3, settings, chart styles and log axes. Item 4, command bar, shortcuts, workspaces, movable panels. Item 5, EEG cleanup. Item 6, spikes with brain waves (4 views). Item 7, simulation lab. Item 8, your own modules and Chart. Item 9, machine learning (5 modules). Item 10, scripts for other tools and SVG. Item 11, explain this view
 - Patchbay step 2b: cables. fMRI and EEG filters, stretches of time and trial types, each with its own kept results. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
 
 **On the `accounts` branch, not merged**
@@ -137,10 +139,9 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 - Themes were checked with a standard model of red-green color blindness, not with colorblind people. Blue-yellow color blindness isn't checked.
 - Drift checks and the population path don't allow for trials that come in runs.
 - The sandbox has only been attacked in Chrome, and only by us. The free canvas and cables were tested in Chrome only, with made-up touches, not on a real phone, tablet, Safari or Firefox.
-- "Possible connections" often misses weak "fewer spikes" links.
 - "How sure?" on real spikes with nothing to find: Two neurons 4.5 to 5.5% false alarms, tuning 3 to 5%, response 5 to 8%, rise and fall together 5 to 8%, rhythm 0%. The drift check has only been measured on made-up neurons, where it gives 6 to 8% false alarms for neurons with quick ups and downs. The rhythm check finds 7 of 11 planted rhythms.
 - fMRI links were checked on made-up noise, even and slow, not on a real scan. Head movement and other sudden artifacts weren't simulated. Average-connection intervals hold the truth about 93% of the time, not 95%.
-- The scorecard marks about 2.6% of checks as misses even when the model is right.
+- The scorecard marks about 2.6% of checks as misses even when the model is right. "Possible connections" often misses weak "fewer spikes" links. No scientist has reviewed the explanations.
 
 ## What's next
 

@@ -36,7 +36,7 @@ class Browser {
   constructor(onStatus) {
     this.jobs = new Map();
     this.next = 1;
-    this.w = new Worker(new URL("./engine-worker.js?v=26", import.meta.url), { type: 'module' });
+    this.w = new Worker(new URL("./engine-worker.js?v=27", import.meta.url), { type: 'module' });
     this.ready = new Promise((ok, no) => {
       this.w.onerror = () => no(new Error('The analysis engine could not start. Check your connection and reload the page.'));
       this.w.onmessage = ({ data: m }) => {

@@ -75,6 +75,8 @@ Each view is a module you can put anywhere:
 - **Results** shows how often it's right on trials it never saw, what it mixes up, its mistakes, which inputs matter, when in the trial it works, whether more data would help, and every step, including why a score on its own training trials means nothing. It counts how many ways you've tried.
 - **Find groups** looks for trials, or neurons, that are alike, and says whether they're clearer than a cloud with no groups.
 
+**Explain this view.** The light bulb on every module says, in plain words, what you're looking at, what stands out, what it might mean, what it can't tell you, what to try next, and how it was worked out. Choose **New to this**, **Student** or **Researcher**: the detail changes, and the conclusion never does, because it's the same sentence "How sure?" gives. **Show me** points at the part of the picture each sentence is about. The words are written by hand, not by an AI service, and sit in one file for experts to review: `assets/js/wb/explain-text.js`. They haven't been reviewed by a scientist yet. Papers were found in [PubMed](https://pubmed.ncbi.nlm.nih.gov/) and their abstracts read before they were cited.
+
 **Send it to other tools.** Under **Export**, NeuroBridge writes the script and the data to carry on elsewhere, with your filters, cleanup, stretch of time and events:
 
 | Tool | For | You get |

@@ -374,8 +374,8 @@ class LocalServer(unittest.TestCase):
         try:
             self.assertEqual(ask(one, "load_sample", dict(kind="neurons"))[0], 200)
             self.assertEqual(ask(two, "load_sample", dict(kind="scan"))[0], 200)
-            self.assertIn(b"Unit 1", ask(one, "table", dict(what="neurons"))[1])
             self.assertEqual(ask(one, "analyze", {})[0], 200)
+            self.assertIn(b"Unit 1", ask(one, "table", dict(what="neurons"))[1])
             code, said = ask(two, "neuron_sure", dict(unit=0, group=None))
             self.assertNotEqual(code, 200)                                     # the scan's tab has no neurons, whatever the other one opened
             self.assertEqual(ask(None, "load_sample", dict(kind="scan"))[0], 400)
