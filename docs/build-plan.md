@@ -6,17 +6,17 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** `item-3-settings` (not merged. `main` has items 1 and 2, live)
-- **Done:** setup, and items 1 and 2
-- **Half finished:** item 3. Written: engine settings, measured (`python/measure/settings.py`, `pairs.mjs`), the table of settings (`tune.js`), its panel (`tune-panel.js`), chart styles and log axes (`styles.js`, `panels.js`, `neurons.js`), and `tests/tune.test.mjs`. **Not yet opened in a browser, and the click-through suite hasn't been run on it.**
-- **Next step:** run `python3 tests/all.py` and fix what fails. Look at every setting and chart style in dark, light and phone width. Write `tests/e2e/tuning_part.py` (change, mark, one-click reset, undo, reload, "Rough guide" outside the tested range, exports and script agree). Update README and CLAUDE.md, raise `?v=14` to 15, merge, check the live page, then start item 4 on `item-4-commands`
+- **Branch:** `main`
+- **Done:** setup, and items 1 to 3
+- **Half finished:** nothing
+- **Next step:** start item 4 on the branch `item-4-commands`
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
 
 - [x] 1. Brain responses to events
 - [x] 2. Compare two conditions
-- [ ] 3. Analysis settings and chart styles
+- [x] 3. Analysis settings and chart styles
 - [ ] 4. Commands and workspaces
 - [ ] 5. EEG cleanup
 - [ ] 6. Spikes with brain waves

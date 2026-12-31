@@ -211,7 +211,7 @@ def files(p, URL):
     g = page(); g.goto(URL + "?sample=scan"); g.wait_for_selector(".sets")
     add(g, "brain", "matrix", "strongest", "signal", "ring", "carpet", "spectro", "scalp", "traces", "psd")
     assert g.locator("[data-id=raster]").count() == 0
-    g.wait_for_timeout(1500); g.click("#v-matrix .seg button >> nth=1"); g.wait_for_function("__wb.recs.fmri.win"); g.click('[aria-label="Remove Brain"]'); g.click(".said button"); g.wait_for_timeout(500)
+    g.wait_for_timeout(1500); g.click("#v-matrix .seg button >> nth=1"); g.wait_for_function("__wb.recs.fmri.wins?.[60]"); g.click('[aria-label="Remove Brain"]'); g.click(".said button"); g.wait_for_timeout(500)
     more(g, "ring", "Enlarge"); assert g.locator(".view:not(.source):visible").count() == 1; g.keyboard.press("Escape"); assert g.locator(".view:not(.source)").count() == 10
     settled(g); assert g.locator(".sure:visible").count() == 10; g.click("#v-scalp .seg button >> nth=1"); expect(g.locator("#v-scalp .sure")).to_contain_text("trongest at")
     say("ok  fMRI and EEG views")
@@ -571,7 +571,8 @@ if __name__ == "__main__":       # the parts don't depend on each other, so they
     sys.path.insert(0, str(Path(__file__).parent))
     from compare_part import comparing
     from events_part import event_files, events
-    parts = (free_canvas, model_and_trust, one_recording, cables, data_modules, appearance, looks, files, events, event_files, comparing)
+    from tuning_part import tuning
+    parts = (free_canvas, model_and_trust, one_recording, cables, data_modules, appearance, looks, files, events, event_files, comparing, tuning)
     wanted = [q for q in sys.argv[1:] if not Path(q).is_dir()]         # names of parts, to run only those
     with ProcessPoolExecutor(8) as pool:
         jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate(parts) if not wanted or part.__name__ in wanted]

@@ -1,8 +1,8 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
 // They read the recording, results and time from the shared state S, and what their card has chosen from this.my (see choices.js).
-import { css, rgb, netCss, readTheme, theme, withMaps } from './color.js?v=14';
-import { result } from './choices.js?v=14';
-import { niceTicks } from '../plot.js?v=14';
+import { css, rgb, netCss, readTheme, theme, withMaps } from './color.js?v=15';
+import { result } from './choices.js?v=15';
+import { niceTicks } from '../plot.js?v=15';
 
 let S;
 export function connect(state) { S = state; }
@@ -23,7 +23,7 @@ export function upright(b, top, seen) {
   return { lo, hi, Y: (v) => b.b - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (b.b - b.t) };
 }
 // Marks for that axis: even steps, or 1, 2, 5, 10... when it's logarithmic
-export function yticks(lo, hi, n) { if (!pen.log) return niceTicks(lo, hi, n); const all = []; for (let d = Math.floor(Math.log10(lo)); d <= Math.log10(hi); d++) for (const m of [1, 2, 5]) { const v = +(m * 10 ** d).toPrecision(2); if (v >= lo * 0.999 && v <= hi) all.push(v); } return all.length > n + 3 ? all.filter((v) => /^[0.]*1[0.]*$/.test(String(v))) : all; }
+export function yticks(lo, hi, n) { if (!pen.log) return niceTicks(lo, hi, n); const all = []; for (let d = Math.floor(Math.log10(lo)); d <= Math.log10(hi); d++) for (const m of [1, 2, 5]) { const v = +(m * 10 ** d).toPrecision(2); if (v >= lo * 0.999 && v <= hi) all.push(v); } return all.length > n + 1 ? all.filter((v) => /^[0.]*1[0.]*$/.test(String(v))) : all; }
 // Lines, bars or dots: what this module draws, given what it usually draws. A bar has to start at zero, and a log axis has none.
 export function form(usual) { const f = pen.form || usual; if (f === 'bars' && pen.log) { cut.add('Bars need a zero to start from, so a line is drawn instead.'); return usual === 'dots' ? 'dots' : 'lines'; } return f; }
 export const logX = () => !!pen.logx, evenY = () => !!pen.flat, tellCut = (t) => cut.add(t);

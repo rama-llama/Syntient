@@ -1,10 +1,10 @@
 // The neuron views. Same shape as panels.js: draw(g, w, h), with optional hover, click and drag.
-import { hex, rgb, theme } from './color.js?v=14';
-import { niceTicks } from '../plot.js?v=14';
-import { BAND, FONT, columns, form, yticks, LINE, ink, marker, rateUnit, upright, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc } from './panels.js?v=14';
-import { result } from './choices.js?v=14';
-import { SpikeArt } from './spikes-gl.js?v=14';
-import { correlogram, jitterTest, findLinks } from './pairs.js?v=14';
+import { hex, rgb, theme } from './color.js?v=15';
+import { niceTicks } from '../plot.js?v=15';
+import { BAND, FONT, columns, form, yticks, LINE, ink, marker, rateUnit, upright, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc } from './panels.js?v=15';
+import { result } from './choices.js?v=15';
+import { SpikeArt } from './spikes-gl.js?v=15';
+import { correlogram, jitterTest, findLinks } from './pairs.js?v=15';
 
 // S is the shared state: the recording, the results and the time. What a card has chosen is this.my (see choices.js).
 let S;
@@ -163,7 +163,7 @@ export const gaps = {
   draw(g, w, h) {
     const d = this.data(this.my), e = unsure(this.my)?.gaps, b = { l: 40, r: w - 12, t: 10, b: h - 34 }, top = Math.max(...d.c, e ? most(e.hi) : 0, 0.1), X = (i) => b.l + i / d.n * (b.r - b.l), { Y, lo, hi } = upright(b, top * 1.05, top), at = (m) => X((Math.log10(m) - d.lo) / (d.hi - d.lo) * d.n);
     g.fillStyle = ink.fast; g.fillRect(b.l, b.t, at(this.my.tune('refractory')) - b.l, b.b - b.t);
-    axes(g, b, [1, 10, 100, 1000, 10000], yticks(lo, hi, 3), (m) => (m < 1000 ? `${m} ms` : `${m / 1000} s`), (v) => `${v}%`, 'gap to the next spike', (m) => Math.min(at(m), b.r - 8), Y); form('bars') === 'bars' ? bars(g, b, d.c, X, Y) : line(g, Array.from(d.c, (v, i) => [X(i + 0.5), Y(v)]), ink.neu); if (e) limits(g, e.lo, e.hi, X, Y);
+    axes(g, b, [1, 10, 100, 1000, 10000], yticks(lo, hi, 3), (m) => (m < 1000 ? `${m} ms` : `${m / 1000} s`), (v) => `${v}%`, 'gap to the next spike (logarithmic)', (m) => Math.min(at(m), b.r - 8), Y); form('bars') === 'bars' ? bars(g, b, d.c, X, Y) : line(g, Array.from(d.c, (v, i) => [X(i + 0.5), Y(v)]), ink.neu); if (e) limits(g, e.lo, e.hi, X, Y);
   },
   hover(x, y, w) { const d = this.data(this.my), i = Math.floor((x - 40) / (w - 52) * d.n); if (i < 0 || i >= d.n) return null; const e = (k) => 10 ** (d.lo + k / d.n * (d.hi - d.lo)), f = (m) => (m < 1000 ? `${m.toPrecision(2)} ms` : `${(m / 1000).toPrecision(2)} s`); return `${f(e(i))} to ${f(e(i + 1))}<br><b>${d.c[i].toFixed(1)}%</b> of gaps${unsure(this.my) ? `<br>95% interval ${unsure(this.my).gaps.lo[i].toFixed(1)} to ${unsure(this.my).gaps.hi[i].toFixed(1)}%` : ''}`; },
 };

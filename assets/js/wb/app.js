@@ -1,25 +1,25 @@
-import { startEngine } from './engine.js?v=14';
-import { Brain3D } from './brain3d.js?v=14';
-import * as P from './panels.js?v=14';
-import * as U from './neurons.js?v=14';
-import * as W from './model-views.js?v=14';
-import * as X from './event-views.js?v=14';
-import * as C from './compare-view.js?v=14';
-import * as H from './sure.js?v=14';
-import { loadModel } from './model.js?v=14';
-import { loadPairs } from './pairs.js?v=14';
-import { createCanvas } from './canvas.js?v=14';
-import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=14';
-import { KIND, inputs } from './cables.js?v=14';
-import { createRuns } from './runs.js?v=14';
-import { closeMenu, el, phone } from './menus.js?v=14';
-import { SKETCH } from './sketches.js?v=14';
-import { closePanel, panelKind, syncPanel } from './panel.js?v=14';
-import { INK, lookPanel } from './look-panel.js?v=14';
-import { tunePanel } from './tune-panel.js?v=14';
-import * as T_ from './tune.js?v=14';
-import { themes } from './theme-panel.js?v=14';
-import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=14';
+import { startEngine } from './engine.js?v=15';
+import { Brain3D } from './brain3d.js?v=15';
+import * as P from './panels.js?v=15';
+import * as U from './neurons.js?v=15';
+import * as W from './model-views.js?v=15';
+import * as X from './event-views.js?v=15';
+import * as C from './compare-view.js?v=15';
+import * as H from './sure.js?v=15';
+import { loadModel } from './model.js?v=15';
+import { loadPairs } from './pairs.js?v=15';
+import { createCanvas } from './canvas.js?v=15';
+import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=15';
+import { KIND, inputs } from './cables.js?v=15';
+import { createRuns } from './runs.js?v=15';
+import { closeMenu, el, phone } from './menus.js?v=15';
+import { SKETCH } from './sketches.js?v=15';
+import { closePanel, panelKind, syncPanel } from './panel.js?v=15';
+import { INK, lookPanel } from './look-panel.js?v=15';
+import { tunePanel } from './tune-panel.js?v=15';
+import * as T_ from './tune.js?v=15';
+import { themes } from './theme-panel.js?v=15';
+import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=15';
 
 const $ = (id) => document.getElementById(id);
 const { esc, num, clock } = P;
@@ -139,7 +139,7 @@ const VIEWS = [
   { id: 'gaps', kind: NEU, title: 'Time between spikes', ask: 'Is this really one neuron?', w: 4, h: 3, p: U.gaps, foot: gapsFoot, uses: ['unit'], help: 'How long the neuron waits between spikes, on a stretched scale. The red zone is under 1.5 ms, too fast for one neuron. A bump near 3 to 6 ms means it fires in bursts.' },
   { id: 'rhythm', kind: NEU, title: 'Rhythm', ask: 'Does this neuron fire in a rhythm?', w: 4, h: 3, p: U.rhythm, bar: (my) => seg('Time span', [['50', '50 ms'], ['500', '500 ms']], () => my.acg, (k) => my.act.set({ acg: +k })), uses: ['unit'], help: 'The chance of another spike at each delay before and after a spike. Evenly spaced bumps mean a rhythm. The gap at zero is the pause every neuron needs after firing.' },
   { id: 'shape', kind: NEU, title: 'Spike shape', ask: 'What does its spike look like?', w: 3, h: 3, p: U.shape, uses: ['unit'], lack: () => (S.info.neu.waves ? '' : 'Needs spike waveforms, and this file has none.'), foot: () => (S.info.neu.wave_sd ? 'Band: ±1 SD across spikes' : ''), help: 'The average voltage on the neuron’s largest channel. A spike that barely rises above the noise is harder to separate from its neighbours.' },
-  { id: 'types', kind: NEU, title: 'Cell types', ask: 'Which neurons have narrow, fast spikes?', w: 4, h: 3, p: U.types, foot: () => 'Up: spikes per second. Narrow is under 0.4 ms.', uses: ['unit'], lack: () => (S.res?.neu && S.res.neu.width.some((v) => v !== null) ? '' : 'Needs spike waveforms with a sampling rate.'), help: 'Narrow spikes with high rates are often fast-spiking inhibitory neurons, and broad ones are often excitatory. It’s a useful guess, not proof. Click a dot to choose that neuron.' },
+  { id: 'types', kind: NEU, title: 'Cell types', ask: 'Which neurons have narrow, fast spikes?', w: 4, h: 3, p: U.types, foot: () => 'Up: spikes per second, on a logarithmic axis. Narrow is under 0.4 ms.', uses: ['unit'], lack: () => (S.res?.neu && S.res.neu.width.some((v) => v !== null) ? '' : 'Needs spike waveforms with a sampling rate.'), help: 'Narrow spikes with high rates are often fast-spiking inhibitory neurons, and broad ones are often excitatory. It’s a useful guess, not proof. Click a dot to choose that neuron.' },
   { id: 'score', kind: MOD, title: 'Model scorecard', ask: 'What does a simple model neuron explain, and what does it miss?', w: 4, h: 4, custom: scorePanel, uses: ['unit', 'model', 'group'], help: `A simple neuron is fitted to this one and run ${W.REPEATS} times. The bar is where 99% of runs should land, and the dot is the recording. A dot outside the bar means the real neuron probably does something the model can’t. By luck alone, even the right model misses 2 or 3 checks in 100. The model is told only the average response, from half the trials.` },
   { id: 'twin', kind: MOD, title: 'Model next to recording', ask: 'Does the model answer trials like the real neuron?', w: 5, h: 4, p: W.twin, foot: (my, p) => html(p.foot()), uses: ['unit', 'model', 'group'], lack: trials, help: 'The same trials twice: recorded spikes on top, one run of the model below. The lines compare their averages, using only trials that were held back from the model. The band is where 95% of runs fall.' },
   { id: 'both', kind: MOD, title: 'Gaps, model and real', ask: 'Does the model time its spikes like the real neuron?', w: 4, h: 3, p: W.both, foot: (my, p) => html(p.foot()), uses: ['unit', 'model'], help: 'How long each waits between spikes. Where orange rises above the model’s band, the real neuron does something extra. Extra short gaps mean bursts.' },
@@ -154,11 +154,11 @@ const VIEWS = [
   { id: 'spectro', kind: E, title: 'EEG spectrogram', ask: 'Which rhythms come and go?', w: 6, h: 2, p: P.spectro, uses: ['elec', 'band', 'eeg'], clock: true, help: 'Time runs across and frequency runs up. Brighter means stronger. Dashed lines mark the chosen rhythm.' },
   { id: 'scalp', kind: E, title: 'Scalp map', ask: 'Where on the head is this rhythm strongest?', w: 3, h: 3, p: P.scalp, bar: scalpBar, foot: scalpFoot, uses: ['elec', 'band', 'eeg'], clock: true, help: 'The head from above, nose at the top. Colours between electrodes are filled in. The strongest spot isn’t always right above the source.' },
   { id: 'traces', kind: E, title: 'EEG recording', ask: 'What do the raw brain waves look like?', w: 6, h: 3, p: P.traces, sub: () => '10 seconds around the time below', uses: ['elec', 'eeg'], clock: true, help: 'Voltage at every electrode. Big swings at the front are usually eye blinks.' },
-  { id: 'psd', kind: E, title: 'Power spectrum', ask: 'Which rhythms are strongest overall?', w: 3, h: 3, p: P.psd, foot: (my) => el('span', { className: 'keys', innerHTML: `<i class="key" style="background:var(--eeg)"></i>${esc(elecName(my))} <i class="key" style="background:var(--plot-axis)"></i>all electrodes, µV²/Hz` }), uses: ['elec', 'band', 'eeg'], help: 'How strong each frequency is. A bump above the falling line is a real rhythm, such as alpha near 10 Hz.' },
+  { id: 'psd', kind: E, title: 'Power spectrum', ask: 'Which rhythms are strongest overall?', w: 3, h: 3, p: P.psd, foot: (my) => el('span', { className: 'keys', innerHTML: `<i class="key" style="background:var(--eeg)"></i>${esc(elecName(my))} <i class="key" style="background:var(--plot-axis)"></i>all electrodes, µV²/Hz${my.style?.flat ? '' : ', on a logarithmic axis'}` }), uses: ['elec', 'band', 'eeg'], help: 'How strong each frequency is. A bump above the falling line is a real rhythm, such as alpha near 10 Hz.' },
   { id: 'happened', kind: EV, title: 'Event times', ask: 'What happened, and when?', tone: 'trial', w: 8, h: 2, p: X.happened, uses: ['ev', 'evset'], clock: true, lack: timed('ev'), help: 'Each row is one kind of event, and each mark is one time it happened. Click a row to choose that kind for the other views. If the marks are late or early, correct them under Events in the side panel.' },
   { id: 'erp', kind: EV, of: E, title: 'EEG after events', ask: 'What does the EEG do after each event?', tone: 'eeg', w: 5, h: 3.5, p: X.erp, bar: kindsBar, foot: erpFoot, uses: ['elec', 'ev', 'evset', 'eegset'], lack: timed('erp'), help: 'The average voltage at one electrode, with every event lined up at zero. Averaging leaves what happens every time and cancels the rest. The band is a 95% interval. The bar along the bottom marks moments that pass the test. Click a moment to see it on the EEG map after events.' },
   { id: 'erpmap', kind: EV, of: E, title: 'EEG map after events', ask: 'Where on the head is the response at one moment?', tone: 'eeg', w: 3, h: 3.5, p: X.erpmap, bar: momentBar, foot: erpmapFoot, uses: ['elec', 'ev', 'evset', 'eegset'], lack: timed('erp'), help: 'The average voltage at every electrode, at one moment after the event. Move the slider, or click a moment in EEG after events. Ringed electrodes pass the test at that moment. Colours between electrodes are filled in.' },
-  { id: 'evpower', kind: EV, of: E, title: 'Rhythms after events', ask: 'Which rhythms get stronger or weaker after an event?', tone: 'eeg', w: 5, h: 3.5, p: X.evpower, foot: evpowerFoot, uses: ['elec', 'ev', 'evset', 'eegset'], lack: timed('erp'), help: 'Time runs across and frequency runs up. Orange is stronger than just before the event, and blue is weaker. 3 dB is double the power, and −3 dB is half. The outline marks what passes the test.' },
+  { id: 'evpower', kind: EV, of: E, title: 'Rhythms after events', ask: 'Which rhythms get stronger or weaker after an event?', tone: 'eeg', w: 5, h: 3.5, p: X.evpower, foot: evpowerFoot, uses: ['elec', 'ev', 'evset', 'eegset'], lack: timed('erp'), help: 'Time runs across and frequency runs up, on a logarithmic axis. Orange is stronger than just before the event, and blue is weaker. 3 dB is double the power, and −3 dB is half. The outline marks what passes the test.' },
   { id: 'active', kind: EV, of: F, title: 'Regions that respond', ask: 'Which regions respond to an event?', tone: 'fmri', w: 4, h: 4, custom: activePanel, uses: ['region', 'ev', 'evset', 'glmset'], lack: timed('glm'), help: 'Every region is compared with the blood response that events should cause. The strongest are at the top. The number is how far the signal moves at the peak of one typical event. Bars are 95% intervals. Click a region to choose it.' },
   { id: 'evshape', kind: EV, of: F, title: 'fMRI after events', ask: 'What does this region do after an event?', tone: 'fmri', w: 4, h: 3.5, p: X.evshape, bar: kindsBar, foot: evshapeFoot, uses: ['region', 'ev', 'evset', 'glmset'], lack: timed('glm'), help: 'The average fMRI signal after an event, with overlap between close events taken apart. Blood responds slowly, so a peak near 5 seconds is normal. The dashed line is the standard response, fitted to this region.' },
   { id: 'compare', kind: VS, title: 'Compare', ask: 'Is B different from A?', tone: 'text-2', w: 5, h: 4, custom: comparePanel, uses: [], lack: () => (S.res && !C.can().length ? 'Nothing here can be compared.' : ''), help: 'Choose what to compare, then what A and B are. Or plug in cables: a trial type from Tuning curve, a kind of event from Event times, or a Time stretch. The difference is always B minus A. Faint marks could be chance. Two single stretches of time can show that something changed, but not why.' },
@@ -368,7 +368,7 @@ function linksPanel({ my }, body) {
 }
 
 function make(card, body, head, sub) {
-  const { q, my } = card, limits = el('p', { className: 'limits', hidden: true }), note = el('p', { className: 'noted', hidden: true }), tuned = el('p', { className: 'limits tuned', hidden: true }); let v;
+  const { q, my } = card, limits = el('p', { className: 'limits', hidden: true }), note = el('p', { className: 'noted', hidden: true }), tuned = el('p', { className: 'tuned', hidden: true }); let v;
   // What the module's own look leaves out of the picture, such as values above the top of the axis. It's always said.
   card.limits = []; const tell = (list) => { if (list.join() === card.limits.join()) return; card.limits = list; limits.textContent = list.join(' '); limits.hidden = !list.length; };
   if (q.custom) v = q.custom(card, body, head);

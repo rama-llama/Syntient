@@ -221,12 +221,12 @@ body:not([data-sheet=side], [data-sheet=more]) > #shade, .dock, .sheet-head, #mo
 .wiring .view.goal { border-color: var(--ink); outline: 2px solid var(--ink); }
 .fed { display: none; }
 /* A module's own look: a note, what its axis leaves out, no legend, or a shorter "How sure?" */
-.limits, .noted { font-size: calc(14px * var(--text)); line-height: calc(19px * var(--text)); padding: 6px 14px 0; overflow-wrap: anywhere; }
-.limits { color: var(--text-2); }
+.limits, .tuned, .noted { font-size: calc(14px * var(--text)); line-height: calc(19px * var(--text)); padding: 6px 14px 0; overflow-wrap: anywhere; }
+.limits, .tuned { color: var(--text-2); }
 .noted { border-top: 1px solid var(--rule); margin-top: 7px !important; max-height: 5.5rem; overflow-y: auto; }
 .tuned button { font: inherit; border: 0; background: none; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .panel .side-note.warned { color: var(--ink); }
-.limits[hidden], .noted[hidden] { display: none; }
+.limits[hidden], .tuned[hidden], .noted[hidden] { display: none; }
 .no-legend .foot > :is(.lg, .nets, .keys), .no-legend .mfoot > .lg { display: none; }
 .no-legend .foot:not(:has(> :not(.lg, .nets, .keys))) { display: none; }
 .mark-only .sure button[aria-expanded=false] .what { display: none; }
