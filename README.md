@@ -1,4 +1,4 @@
-# NeuroBridge
+# Syntient
 
 One place to explore brain data, and to learn how it works. Everything runs on your own computer.
 
