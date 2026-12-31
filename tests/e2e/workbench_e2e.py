@@ -569,8 +569,9 @@ def run(part, port):
 
 if __name__ == "__main__":       # the parts don't depend on each other, so they run side by side
     sys.path.insert(0, str(Path(__file__).parent))
+    from compare_part import comparing
     from events_part import event_files, events
-    parts = (free_canvas, model_and_trust, one_recording, cables, data_modules, appearance, looks, files, events, event_files)
+    parts = (free_canvas, model_and_trust, one_recording, cables, data_modules, appearance, looks, files, events, event_files, comparing)
     wanted = [q for q in sys.argv[1:] if not Path(q).is_dir()]         # names of parts, to run only those
     with ProcessPoolExecutor(8) as pool:
         jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate(parts) if not wanted or part.__name__ in wanted]

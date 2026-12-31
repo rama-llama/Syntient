@@ -42,6 +42,7 @@ Static site, no build step, ES modules.
 - `app.js`: the `VIEWS` list (every view), `KINDS`, `STARTS` (starter sets), side controls and exports.
 - `neurons.js`, `panels.js` (fMRI and EEG), `model-views.js`: how views draw. Each has `draw(g, w, h)` and may have `hover`, `click`, `drag`. Every card gets its own copy, with its choices in `this.my`.
 - `event-views.js`: what happens after events. The engine is `events.py` (reading and sorting, in the same shape as trials), `evoked.py` (EEG) and `glm.py` (fMRI). Session parts `ev`, `erp`, `glm`. Kinds of event travel by name (`my.ev`), never by number.
+- `compare-view.js`: Compare and What changed most? (`compare.py`). An input can take several kinds of cable (`any` in `PORT`): use `accepts` and `flowKind`, never `p.kind ===`. `changed` uses the results of the module above it.
 - `model.js`: fitting, running and scoring the model neuron. `python/neurobridge/model.py` is the slow reference it's checked against.
 - `sure.js`: the "How sure?" line under every view. It only puts words to numbers. The statistics are in `python/neurobridge/sure.py`, fetched when a view on the canvas needs them (`needs`). Levels: `set` a filter or stretch, which is a choice, `yes` clear, `no` not clear, `none` tested and nothing found, `raw` as recorded, `rough` no honest number, `wait`.
 - `assets/css/theme.css`: every color, font and corner, for dark and light. Styles, canvas and WebGL drawings and saved pictures all read it (`color.js`, `refreshInk` in `panels.js`), and a test fails if a color is set anywhere else. `theme.js` picks the theme, keeps people's own changes on top of it, and fires `themechange`, which repaints without recalculating.
@@ -64,7 +65,7 @@ Static site, no build step, ES modules.
 - The same view can be open many times. Find cards with `canvas.of('tuning')`, never by view name alone. Ids are `tuning`, `tuning-2`.
 - The canvas can be zoomed: turn pointer positions back into the drawing's own pixels (see `make` in `app.js`).
 - Layouts are saved in `neurobridge.canvas.v2`. The older `v1` is converted when needed and never deleted. Saved data is checked in `layout.js` and `choices.js`: add any new choice to `VALID` there.
-- Module, style and picture addresses end in `?v=13`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module, style and picture addresses end in `?v=14`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
 - After editing `wasm/*.c`, run `sh wasm/build.sh` (needs clang and wasm-ld) and commit the `.wasm` files.
 - **Looks never change a result.** A card's look is in `set.style`. `P.styled` swaps `ink`, line widths and color maps while that card draws. An up-and-down axis must use `upright`, so a cut axis is always said, in the module, pictures and exports.
@@ -75,6 +76,7 @@ Static site, no build step, ES modules.
 - "Nothing found" must never read as proof of nothing. Say what could be missed.
 - Numbers quoted in the "How sure?" text (false alarm rates, links found in the sample) were measured. If you change a method in `sure.py`, measure again and update the text and README.
 - Random flips aren't fair to power in decibels, which is lopsided: compare with random moments instead (`differs_from_any_moment`). In the fMRI model, a region must never set its own noise weights: that gave 21% of scans a false region.
+- One stretch of A and one of B can't be told from drift: never `yes`. When kinds come in runs, the run is the unit (`compare.rows`), and with under 39 orders to shuffle there is no verdict.
 - If Python refuses a follow-up calculation, the reason is kept as `failed` and the card shows it. Never leave a card waiting.
 - After an EEG filter (`cut`), everything uses the filtered signal. Never test for a peak near a filter's edge (`passed` in `sure.spectrum`): it gave 90 to 100% false rhythms.
 - Never count fMRI samples as images or as waves kept by the filter. Use `connect.independent`, which gives a number for each pair (`neff`). Test anything new on slow (1/f) noise as well as even noise: even noise hid an 89% false alarm rate.
@@ -97,6 +99,7 @@ python3 python/tests/test_engine.py      # numpy, scipy, scikit-learn, networkx
 python3 python/tests/test_neurons.py     # numpy, scipy, h5py
 python3 python/tests/test_sure.py        # numpy, scipy
 python3 python/tests/test_events.py      # numpy, scipy
+python3 python/tests/test_compare.py     # numpy, scipy
 node --test tests/*.test.mjs             # Node only
 python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses the GPU on a Mac
 ```
@@ -108,15 +111,12 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 *Updated 2026-12-31.*
 
 **Live on `main`**
-- fMRI and EEG views, linked in time and space
-- Neuron recordings: 13 views, opening `.nwb` and `.csv`. Checked on six real recordings (mouse and monkey, 4 to 778 neurons)
-- Model neuron next to a recorded one: 4 views, including the scorecard
-- "How sure are we?": an answer under all 28 views, drawn intervals, and an export
+- fMRI and EEG views. Neuron recordings: 13 views (`.nwb`, `.csv`), checked on six real recordings. Model neuron: 4 views
+- "How sure are we?" under every view, drawn intervals, and an export
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
-- Patchbay step 1: the new look on every page, with dark, light and match-my-computer
 - Patchbay step 2a: the free canvas. Move, zoom, align, group, lock, collapse, duplicate and undo, choices kept with each card, and a phone layout
 - Patchbay step 3a: eight themes, a theme editor with warnings and fixes, theme files, and a look for each module. Asked for but not built: chart styles (such as bars for lines) and log axes
-- Events (plan item 1): 6 views, an events cable, and activation on the brain
+- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most?
 - Patchbay step 2b: cables. fMRI and EEG filters, stretches of time and trial types, each with its own kept results. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
 
 **On the `accounts` branch, not merged**
@@ -130,6 +130,7 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 - Six real recordings were opened, all from one archive. No published result has been reproduced yet, and no scientist has checked the answers. fMRI and EEG have still only seen simulated data.
 - "May be one neuron listed twice" was checked against probe depth in two files only. Two real neurons that fire together very tightly could be flagged.
 - Filters have only been tried on simulated fMRI and EEG. Trying many filters or stretches isn't corrected for, only warned about. An EEG file filtered before it was opened can still show a false rhythm at that filter's edge.
+- Compare has only seen simulated data. With kinds in runs it misses about half of clear EEG differences.
 - Event views have only seen simulated EEG and fMRI. Small EEG responses are often missed with 20 trials: one 0.8 times the noise was found a third of the time.
 - Themes were checked with a standard model of red-green color blindness, not with colorblind people. Blue-yellow color blindness isn't checked.
 - Drift checks and the population path don't allow for trials that come in runs.

@@ -19,7 +19,7 @@ test('cables: a view has inputs only for what it uses with the settings it has',
 });
 test('cables: every view on the canvas has rules', () => {
   const app = fs.readFileSync(new URL('../assets/js/wb/app.js', import.meta.url), 'utf8'), views = [...app.matchAll(/^  \{ id: '(\w+)', kind: (\w+)/gm)]; assert.ok(views.length >= 28);
-  for (const [, v, kind] of views) { assert.ok(K.GIVES[v], `${v} has no outputs listed`); if (v === 'stretch') { assert.deepEqual(K.inputs(v, SCAN), []); continue; } const first = K.inputs(v, kind === 'NEU' || kind === 'MOD' ? NEU : SCAN)[0]; assert.equal(first.kind, { NEU: 'spikes', MOD: 'spikes', F: 'fmri', E: 'eeg', BOTH: 'fmri', TOOL: { bold: 'fmri', waves: 'eeg' }[v], EV: { happened: 'events', erp: 'eeg', erpmap: 'eeg', evpower: 'eeg', active: 'fmri', evshape: 'fmri' }[v] }[kind], v); if (kind === 'EV') assert.ok(K.inputs(v, SCAN).some((p) => p.id === 'events' && p.need), v); assert.ok(first.need); }
+  for (const [, v, kind] of views) { assert.ok(K.GIVES[v], `${v} has no outputs listed`); if (v === 'stretch') { assert.deepEqual(K.inputs(v, SCAN), []); continue; } const first = K.inputs(v, kind === 'NEU' || kind === 'MOD' ? NEU : SCAN)[0]; assert.equal(first.kind, { NEU: 'spikes', MOD: 'spikes', F: 'fmri', E: 'eeg', BOTH: 'fmri', TOOL: { bold: 'fmri', waves: 'eeg' }[v], EV: { happened: 'events', erp: 'eeg', erpmap: 'eeg', evpower: 'eeg', active: 'fmri', evshape: 'fmri' }[v], VS: { compare: 'fmri', changed: 'versus' }[v] }[kind], v); if (kind === 'EV') assert.ok(K.inputs(v, SCAN).some((p) => p.id === 'events' && p.need), v); assert.ok(first.need); }
 });
 test('cables: what can’t connect says why, in plain words', () => {
   const items = [card('from-neu'), card('raster'), card('tuning', { spikes: 'raster' }), card('gaps', { spikes: 'tuning' }), card('pair', { spikes: 'raster' }), card('score')], w = world(items), no = (f, k, t, p) => K.refuse(w, { id: f, kind: k }, { id: t, port: p });
@@ -89,6 +89,23 @@ test('cables: settings travel along the cables, and only through them', () => {
   assert.deepEqual([matrix.region, signal.region, strongest.region, signal.via('region').act, strongest.via('region')], [7, 7, 1, 'matrix', null]);        // a filter doesn't choose a region, and what's behind it does
   assert.deepEqual(strongest.stretch, [20, 60]); assert.equal(strongest.res.fmri, 'fmri 0.01-0.05 20,60'); assert.equal(matrix.stretch, null); assert.equal(waves.settings.cut, true); assert.equal(bold.settings.cut, undefined);
   items = items.map((i) => (i.id === 'stretch' ? { ...i, set: {} } : i)); assert.equal(stretch.whole, true); assert.equal(strongest.stretch, null); items = items.map((i) => (i.id === 'bold' ? K.relink(i, 'fmri', 'off') : i)); assert.deepEqual([matrix.on('fmri'), signal.on('fmri'), ring.on('fmri')], [false, false, true]);
+});
+test('cables: A and B in Compare each take a trial type, a kind of event or a stretch of time', () => {
+  const E = { ...ALL, spikes: true, events: true }, w = world([card('compare', null, { what: 'rate' }), card('tuning'), card('stretch'), card('happened'), card('changed', { versus: 'compare' }), card('raster'), card('from-neu')], E), no = (f, k, t, p) => K.refuse(w, { id: f, kind: k }, { id: t, port: p });
+  assert.equal(ids(K.inputs('compare', E, { what: 'rate' })), 'spikes trials? a? b?'); assert.equal(ids(K.inputs('compare', E, { what: 'links' })), 'fmri a? b?'); assert.equal(ids(K.inputs('changed', E)), 'versus'); assert.deepEqual(K.outputs('compare', E), ['versus']);
+  for (const [f, k] of [['tuning', 'type'], ['stretch', 'time'], ['happened', 'events']]) { assert.equal(no(f, k, 'compare', 'a'), ''); assert.equal(K.flowKind('a', f), k); assert.equal(K.landing(w, { id: f, kind: k }, 'compare').id, 'a'); }
+  assert.match(no('raster', 'spikes', 'compare', 'a'), /That input takes trial type, events and stretch of time/); assert.match(no('compare', 'versus', 'raster', 'spikes'), /This cable carries comparison/); assert.equal(no('compare', 'versus', 'changed', 'versus'), '');
+  assert.match(no('changed', 'spikes', 'compare', 'spikes'), /round in a circle/);          // a circle that changes kind on the way
+  const known = ['compare', 'changed', 'raster', 'tuning', 'stretch', 'gaps'], get = (list) => Object.fromEntries(L.restore({ items: list }, known).items.map((i) => [i.id, i.from]));
+  assert.deepEqual(get([card('compare', { a: 'tuning', b: 'raster', spikes: 'raster' }), card('tuning'), card('raster', { a: 'tuning' }), card('changed', { versus: 'compare' }), card('gaps', { versus: 'compare' })]), { compare: { a: 'tuning', spikes: 'raster' }, tuning: undefined, raster: undefined, changed: { versus: 'compare' }, gaps: undefined });
+  const loop = get([card('compare', { spikes: 'raster' }), card('changed', { versus: 'compare' }), card('raster', { spikes: 'changed' })]); assert.ok(Object.values(loop).filter(Boolean).length < 3);
+});
+test('comparing: what is plugged in wins, and the ranked list uses the comparison’s own results', () => {
+  const S = { unit: 0, duration: 100, base: { group: 'g' }, recs: { neu: 'plain' }, res: { neu: { trials: { labels: ['x', 'y'] }, tuning: { best: [1] } } }, runs: { get: (k, s) => `${k} ${s.stretch || ''}` }, opt: {} };
+  let items = [card('tuning', null, { cond: 'x' }), card('stretch', null, { part: [5, 50] }), card('compare', { a: 'tuning', b: 'stretch' }, { a: ['type', 'y'] }), card('changed', { versus: 'compare' })]; const cards = {};
+  for (const { id, view } of items) { const me = () => items.find((i) => i.id === id); cards[id] = choices(S, () => me().set, id, (p) => cards[K.above(items, me(), p)?.id] || null, () => me().from, view); }
+  assert.deepEqual(cards.compare.side('a'), ['type', 'x']); assert.deepEqual(cards.compare.side('b'), ['time', 5, 50]); assert.equal(cards.compare.stretch, null); assert.equal(cards.changed.recs, cards.compare.recs);
+  items = items.map((i) => (i.id === 'compare' ? K.relink(i, 'a', null) : i)); assert.equal(cards.compare.side('a'), null); assert.deepEqual(cards.compare.own.a, ['type', 'y']);
 });
 test('results: kept per setting, shared, and late ones never land in the wrong place', async () => {
   const calls = [], wait = []; const R = createRuns((name, a) => { calls.push(a); return new Promise((ok, no) => wait.push({ a, ok, no })); }, 2), s = { lo: 0.01, hi: 0.1, kind: 'correlation', group: 'g', offset: 0 }, t = { ...s, hi: 0.05 };

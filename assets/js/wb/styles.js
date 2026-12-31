@@ -15,10 +15,11 @@ export const LOOK = {
   signal: { colors: [['fmri', 'fMRI'], ['eeg', 'EEG']], line: 1, grid: 1, legend: 1 },
   spectro: { map: 'amt' }, scalp: { map: 'both', legend: 1 }, traces: { colors: [['eeg', 'Chosen electrode']] }, psd: { colors: [['eeg', 'Chosen electrode']], line: 1, grid: 1, legend: 1 },
   bold: {}, waves: {}, stretch: {},
+  compare: { map: 'both', line: 1, grid: 1 }, changed: {},
   happened: {}, erp: { colors: [['eeg', 'Chosen kind']], line: 1, grid: 1, xl: 1 }, erpmap: { map: 'div' }, evpower: { map: 'div' }, active: {}, evshape: { colors: [['fmri', 'Chosen kind']], line: 1, grid: 1, xl: 1 },
 };
 export const MAPS = { div: [['orange', 'Blue to orange', '--usual-both'], ['yellow', 'Blue to yellow', '--map-yellow'], ['violet', 'Violet to yellow', '--map-violet']], amt: [['violet', 'Violet', '--usual-one'], ['orange', 'Orange', '--ramp-orange'], ['gray', 'Gray', '--ramp-gray']] };
-export const mapKind = (id, my) => (LOOK[id].map === 'both' ? (my.scalp === 'mean' ? 'amt' : 'div') : LOOK[id].map);
+export const mapKind = (id, my) => (LOOK[id].map === 'both' ? ((id === 'compare' ? my.show !== 'diff' && my.what === 'bands' : my.scalp === 'mean') ? 'amt' : 'div') : LOOK[id].map);
 
 const words = (n) => (v) => { const t = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').slice(0, n) : ''; return t.trim() ? t : undefined; };
 const within = (a, b) => (v) => (typeof v === 'number' && v >= a && v <= b ? v : undefined), only = (...all) => (v) => (all.includes(v) ? v : undefined), INKS = [...new Set(Object.values(LOOK).flatMap((l) => (l.colors || []).map(([k]) => k)))];

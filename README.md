@@ -44,6 +44,12 @@ Each view is a module you can put anywhere:
 
 **Events.** Open a table of event times next to an EEG or fMRI recording to see what happens after each kind of event. **Event times** shows them, and passes the kind you click along a cable. Under **Events** in the side panel you can correct a time offset, choose the baseline, and set how big a swing makes a trial bad. Every EEG view says how many trials were used and how many were dropped.
 
+**Compare** asks whether B is different from A. Choose what to compare, then what A and B are: two trial types, two kinds of event, or two stretches of time. Pick them in the module, or plug in cables from Tuning curve, Event times or Time stretch. It shows A, B, both, or the difference, which is always B minus A.
+
+- It can compare firing rates, one neuron's response to trials, connections, a region's strongest links, links or responses on the 3D brain, regions' responses to events, the EEG after events, the EEG spectrum and the scalp map.
+- **What changed most?** plugs into it and lists the clearest changes first. Click one to choose it in the other views. Changes that could be chance are faint.
+- Two single stretches of time can't separate a real difference from slow drift, so that is never called clear.
+
 **Theme** (on every page) switches between dark, light and matching the computer. In the Workbench it also has eight ready-made themes: Graphite, Amber, Crimson, Ultraviolet, Silver, Copper, Magenta and Yellow. They tint the frame and never the data. Your theme follows you to every page.
 
 **Edit this theme** opens an editor beside the canvas for colors, text size, spacing, background, corners, cables, color maps and fonts. Changing a ready-made theme makes a copy of your own.
@@ -118,6 +124,9 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - fMRI after events: the same model with a free value at each delay, so overlapping responses are taken apart. Events at a perfectly regular pace can't be, and the page says so.
 
   Measured on made-up data with even noise, slow noise and drift, with kinds of event mixed or in runs (`python/measure/events.py`). With nothing planted: EEG responses raised a false alarm 4 to 7% of the time, rhythms 3 to 6%, and 4 to 6% of scans showed any false region. fMRI intervals held the truth 95% of the time. With something planted: regions responding by one standard deviation of the noise were found 85 to 97% of the time from about 25 events, and a clear drop in a rhythm 89 to 100%. A small EEG bump (0.8 of the noise) was found only about a third of the time, so small responses need more trials.
+- Compare: every difference is B minus A with a 95% interval. Numbers for each neuron, region or electrode use Welch's t, adjusted for everything compared. Curves and maps shuffle the labels 400 times and judge touching points together. When one kind of trial comes in runs, each run counts once, or whole runs are shuffled, and with too few runs the page gives no verdict. Two correlations are compared on Fisher's z, counting independent samples in each stretch, with Zou's (2007) interval for the difference.
+
+  Measured on made-up data with nothing different (`python/measure/compare.py`): false alarms were 1 to 6% for rates, one neuron's response, EEG after events and spectra, 0 to 6% for scalp maps, links and activation. In runs they were 1 to 6%, but a real EEG difference was found only 40 to 48% of the time there, because runs leave fewer ways to shuffle. Two single stretches of a neuron that slowly drifts gave a false difference up to 100% of the time, which is why they are never called clear.
 - EEG and fMRI: log band power, convolved with the standard blood response, correlated with each region. p values are adjusted for false discovery rate across every rhythm, electrode and region.
 
 **Limits**
@@ -128,6 +137,7 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 
 - The time an EEG change starts, and which electrodes it covers, aren't tested. Only that something changed.
 - Regions are tested, not single points in the scan, and only with the standard blood response. A region that responds differently looks weaker than it is.
+- Compare looks at two things in one recording. It can't compare people or recordings, and connections can only be compared between stretches of time.
 - Trigger codes in plain `.bdf` files (the Status channel) aren't read as events yet.
 - Trying many filters or stretches and keeping the best one makes luck look real. The page says so, but doesn't correct for it.
 - If an EEG file was already filtered before you opened it, the edges of that filter can look like a rhythm in Power spectrum.
@@ -226,6 +236,7 @@ python3 python/tests/test_sure.py      # intervals and false alarms on known ans
 python3 python/tests/test_events.py    # events, average responses, the cluster test and the fMRI model
 node --test tests/*.test.mjs           # canvas layout, saved layouts, cables, each module's choices, pair statistics, the model neuron, "How sure?" and themes
 python3 tests/e2e/workbench_e2e.py     # clicks through the workbench (needs playwright and Chrome)
+python3 python/tests/test_compare.py   # comparing two conditions
 python3 tests/all.py                   # all of these at once, side by side
 ```
 
@@ -273,4 +284,4 @@ Things to verify by hand before showing this to other students:
 - Lesson 2: Hodgkin–Huxley
 - Accounts, saved progress across devices, leaderboards
 - Python foundations track for students who've never coded
-- Workbench: comparing two conditions, machine learning on any view's data
+- Workbench: machine learning on any view's data

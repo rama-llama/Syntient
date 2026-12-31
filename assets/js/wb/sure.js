@@ -1,11 +1,12 @@
 // How sure are we? One plain answer for every view. The statistics come from python/neurobridge/sure.py;
 // this file turns them into words.
 //   level: yes (the data settle it), no (they don't), none (looked, found nothing), raw (as recorded), set (a filter or a stretch of time: a choice, not a result), rough (no number possible), off (an input it needs has no cable)
-import { ci, clock, num, pval, samples, scalpValues } from './panels.js?v=13';
-import * as U from './neurons.js?v=13';
-import * as W from './model-views.js?v=13';
-import * as X from './event-views.js?v=13';
-import { result } from './choices.js?v=13';
+import { ci, clock, num, pval, samples, scalpValues } from './panels.js?v=14';
+import * as U from './neurons.js?v=14';
+import * as W from './model-views.js?v=14';
+import * as X from './event-views.js?v=14';
+import * as C from './compare-view.js?v=14';
+import { result } from './choices.js?v=14';
 
 export const LEVEL = { yes: ['✓', 'Clear'], no: ['~', 'Not clear'], none: ['○', 'Nothing found'], raw: ['●', 'As recorded'], set: ['◆', 'Your choice'], rough: ['?', 'Rough guide'], wait: ['…', 'Working it out'], off: ['–', 'Not connected'] };
 // S is shared by every card. my is what one card has chosen: its neuron, region, electrode and settings.
@@ -26,6 +27,7 @@ export function needs(id, my) {
   if (r.fmri && NET.includes(id) && my.on('fmri')) out.push(['net', 'network_sure', sent('fmri')]);
   if (r.eeg && EEG.includes(id) && my.on('eeg')) out.push(['eeg', 'eeg_sure', sent('eeg')]);
   if (r.erp && ['erp', 'erpmap', 'evpower'].includes(id)) { const cond = X.which(my, r.erp); if (cond >= 0) out.push(id === 'evpower' ? [`erpw|${my.elec}|${my.ev}`, 'erp_power', { elec: my.elec, cond, ...sent('erp') }] : [`erps|${my.ev}`, 'erp_sure', { cond, ...sent('erp') }]); }
+  if (id === 'compare' || id === 'changed') { const c = C.from(my), q = c && C.ask(c); if (q) out.push([q.key, 'compare', { ...q.args, ...(c.recs[q.part] && { settings: Object.fromEntries(Object.entries(c.recs[q.part].settings).filter(([k, v]) => v !== null && k !== 'stretch')) }) }]); }
   if (r.glm && id === 'evshape' && my.region >= 0) out.push([`shape|${my.region}`, 'glm_shape', { region: my.region, ...sent('glm') }]);
   return out;
 }
@@ -164,6 +166,17 @@ VERDICT.evshape = (my) => {
   const r = my.res.glm, k = X.which(my, r), n = S.info.fmri.names.length, i = k * n + my.region, u = r.unit === '%' ? '%' : ' SD'; if (my.region < 0) return answer('raw', 'Choose a region.', ''); if (!got(`shape|${my.region}`, my)) return WAIT; const yes = r.q[i] < 0.05;
   return answer(yes ? 'yes' : 'none', yes ? `${region(my)} ${r.effect[i] > 0 ? 'rises' : 'falls'} by ${num(Math.abs(r.effect[i]))}${u} after a typical “${my.ev}” event (95% interval ${num(r.lo[i])} to ${num(r.hi[i])}).` : `${region(my)} doesn’t clearly respond to “${my.ev}” events (adjusted p ${pval(r.q[i])}).`, `The answer comes from fitting the standard response, drawn dashed. The solid line can take any shape, and its band is a 95% interval at each delay by itself. Where they differ a lot, trust the size less. ${GLM} ${moved(r)}${yes ? '' : WARN}`);
 };
+// --------------------------------------------------------------- comparing
+const SWAP = 'Labels were shuffled at random 400 times to see how different A and B get by luck, and touching points are judged together, so the whole picture is covered at once.', ROWS = 'The interval comes from how much trials differ, and p is adjusted for everything compared.', ONE = 'A and B are one stretch each. Whatever changed slowly in between, such as tiredness, the electrode moving or the scanner warming up, looks exactly the same as a real difference. On made-up recordings that only drift, this kind of comparison finds a “difference” most of the time. To tell them apart, A and B have to take turns several times.';
+VERDICT.compare = (my) => {
+  const q = C.got(my), id = C.what(my), { a, b } = C.sides(my), W = C.WHAT[id]; if (!a || !b) return answer('rough', 'Choose what A and B are.', ''); if (!q) return WAIT; const area = !q.rank || q.p_all !== undefined, warn = q.warn.length ? ` ${q.warn.join(' ')}` : '', A = C.words(a), B = C.words(b);
+  if (area && q.p_all === null) return answer('rough', `Too few turns between ${A} and ${B} to test.`, `Trials of one kind came in a row, so slow drift could look like a difference. Whole runs have to be shuffled to allow for that, and there are too few of them here.${warn}`);
+  const c = q.clumps?.[0], hit = area ? q.p_all < 0.05 : q.rank.passed > 0, at = (k) => (W.x === 'Hz' ? `${num(q.x[k], 0)} Hz` : `${Math.round(q.x[q.x.length - q.map.shape[1] + k] * 1000)} ms`), where = area && c ? (q.map.shape[0] > 1 ? ` at ${S.info.eeg.names[c.row]}` : '') : '';
+  const found = area ? (hit ? `${B} is ${c.up ? 'higher' : 'lower'} than ${A}${where}, most at ${at(c.at)} (p ${pval(q.p_all)})` : `No difference beyond chance (p ${pval(q.p_all)})`) : hit ? `${q.rank.passed.toLocaleString()} of ${q.rank.tested.toLocaleString()} ${W.call === 'rate' ? 'neurons' : W.call === 'links' ? 'links' : W.call === 'bands' ? 'electrodes and rhythms' : 'regions'} differ` : 'Nothing differs beyond chance';
+  const why = `${area ? SWAP : W.call === 'links' ? 'Each correlation rests on a number of independent samples, counted from how strong each slow wave is. p is adjusted for every link.' : W.call === 'active' ? 'Both kinds of event are fitted together with the standard blood response, and the difference is fitted as one number. p is adjusted for every region.' : ROWS} ${q.runs && !q.one ? 'Trials of one kind came in runs, so each run counts once. ' : ''}${warn}${hit ? '' : ` ${WARN}`}${W.call === 'erp' || W.call === 'spectrum' ? ' The dark bar marks where they differ at this electrode.' : ''}`;
+  if (q.one) return answer(hit ? 'no' : 'none', hit ? `${found}, but that could be drift.` : `${found}.`, `${ONE} ${why}`); if (q.loose) return answer('rough', `${found}, but the kinds took turns too few times to be sure.`, why); return answer(hit ? 'yes' : 'none', `${found}.`, why);
+};
+VERDICT.changed = (my) => { const c = C.from(my), v = c && VERDICT.compare(c); if (!v || v === WAIT) return WAIT; const q = C.got(c); return answer(v.level, v.say, `${v.why} The changes at the top were picked for being big, so they are probably a little smaller than they look.${q.rank?.passed ? ' About 5% of the ones that pass are expected to be false.' : ''}${C.looksTwice(c, q) ? ' Two of the neurons that pass may be one neuron listed twice, so they aren’t separate evidence.' : ''}`); };
 // Filters and stretches of time are choices, not results. Their line says how much of the recording is left.
 VERDICT.bold = (my) => { const f = my.res.fmri, n = f.neff_mid; return answer('set', `Lets through ${f.waves} of ${f.all_waves} waves${n && n < 12 ? ', which is very little to work with' : ''}.`, `A scan is made of waves, from slow to fast, and a filter keeps only some of them. ${n ? `What’s left is worth about ${num(n, 0)} independent samples for a typical pair of regions. ` : ''}Fewer waves mean wider intervals and weaker links. ${MANY}`); };
 VERDICT.waves = (my) => { const b = my.res.eeg.bands, low = (q) => q.map((x) => x.name.toLowerCase()).join(', '), all = b.filter((q) => q.left >= 0.99), some = b.filter((q) => q.left < 0.99 && q.left >= 0.5); return answer('set', all.length || some.length ? `Keeps ${[all.length && low(all), some.length && `part of ${low(some)}`].filter(Boolean).join(', and ')}.` : 'Keeps none of the usual rhythms whole.', `Views fed by this filter use only what gets through, in what they draw and in what they check. ${MANY}`); };
