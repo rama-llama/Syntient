@@ -1,10 +1,10 @@
 // The numbers behind the built-in views, for charts and people's own modules: columns, or a grid. Only what's on the screen or right
 // behind it: nothing new is worked out here.
-import * as L from './lfp-view.js?v=23';
-import * as X from './event-views.js?v=23';
-import * as C from './compare-view.js?v=23';
-import { train } from './neurons.js?v=23';
-import { result } from './choices.js?v=23';
+import * as L from './lfp-view.js?v=24';
+import * as X from './event-views.js?v=24';
+import * as C from './compare-view.js?v=24';
+import { train } from './neurons.js?v=24';
+import { result } from './choices.js?v=24';
 
 let S; export function connect(state) { S = state; }
 const n = (name, a) => ({ name, numbers: Float64Array.from(a, (v) => (v === null || v === undefined ? NaN : v)) }), w = (name, a) => ({ name, words: Array.from(a, (v) => String(v ?? '').slice(0, 120)) }), cols = (...columns) => ({ kind: 'columns', columns: columns.filter(Boolean) }), row = (a, i, m) => a.subarray(i * m, (i + 1) * m), grid = (a, rows, c) => ({ kind: 'grid', rows, cols: c, numbers: Float64Array.from(a) });

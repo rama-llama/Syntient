@@ -1,13 +1,13 @@
 // Modules people write themselves, and the chart builder. Their code only ever runs in the sandbox (sandbox.js), and only after
 // someone on this computer has pressed Run on exactly that code. What comes back is data: it's drawn, and written as plain text.
-import { niceTicks } from '../plot.js?v=23';
-import { axes, esc, ink, line, num, styled, text } from './panels.js?v=23';
-import { rgb } from './color.js?v=23';
-import { createSandbox } from './sandbox.js?v=23';
-import { BLANK, EXAMPLES, FORMS, MAKES, MOST, TAKES, cleanOwn, mark, nameOk, portOf } from './own.js?v=23';
-import { custom, numbersOf } from './numbers.js?v=23';
-import { train } from './neurons.js?v=23';
-import { result } from './choices.js?v=23';
+import { niceTicks } from '../plot.js?v=24';
+import { axes, esc, ink, line, num, styled, text } from './panels.js?v=24';
+import { rgb } from './color.js?v=24';
+import { createSandbox } from './sandbox.js?v=24';
+import { BLANK, EXAMPLES, FORMS, MAKES, MOST, TAKES, cleanOwn, mark, nameOk, portOf } from './own.js?v=24';
+import { custom, numbersOf } from './numbers.js?v=24';
+import { train } from './neurons.js?v=24';
+import { result } from './choices.js?v=24';
 
 let S; export function connect(state) { S = state; }
 const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; }, plural = (k, one) => `${k.toLocaleString('en')} ${one}${k === 1 ? '' : 's'}`;
@@ -40,7 +40,7 @@ export function createOwn({ cards, told, wrap }) {
   // Has exactly this code been run here before? Worked out once for each version
   function known(own) { const k = key(own); if (!marks.has(k)) { marks.set(k, null); mark(own).then((h) => { marks.set(k, h); told(); }); } const h = marks.get(k); return h ? ok.has(h) : null; }
   async function next() {
-    if (busy || !queue.length) return; const { id, own, values, print } = queue.shift(), r = of(id); box ??= createSandbox({ url: new URL('../../../workbench/sandbox.html?v=23', import.meta.url).href, wrap });
+    if (busy || !queue.length) return; const { id, own, values, print } = queue.shift(), r = of(id); box ??= createSandbox({ url: new URL('../../../workbench/sandbox.html?v=24', import.meta.url).href, wrap });
     const job = box.start({ code: own.code, inputs: values, outs: own.outs, seconds: own.seconds || 10 }); busy = { id, job, print }; r.state = 'running'; told(id); const d = await job.done; busy = null; Object.assign(r, { print, ms: d.ms || 0, text: d.text || '', stale: false, out: d.out || null, error: d.error || null, state: d.stopped ? 'stopped' : d.error ? 'error' : 'done' }); told(id, true); next();
   }
   return {
@@ -64,11 +64,12 @@ export function customPanel(card, body, bar) {
   const { my } = card, { id } = card, seg = el('div', { className: 'seg', role: 'group', ariaLabel: 'Module shows' }, ...[['picture', 'Code'], ['values', 'Result']].map(([k, t]) => { const b = el('button', { type: 'button', textContent: t, onclick: () => my.act.set({ page: k === 'picture' ? null : k }) }); b.dataset.k = k; return b; }));
   const gutter = el('pre', { className: 'lines', ariaHidden: 'true' }), area = el('textarea', { className: 'code', spellcheck: false, autocapitalize: 'off', autocomplete: 'off', wrap: 'off', maxLength: MOST.code, ariaLabel: `Python code of ${card.name}. Tab makes a space. Press Escape, then Tab, to leave.` }), warn = el('p', { className: 'unread', hidden: true }), said = el('div', { className: 'told', role: 'status' }), go = el('button', { type: 'button', className: 'btn run', textContent: 'Run' }), pick = el('select', { ariaLabel: 'Examples' }), time = el('select', { ariaLabel: 'Stop it after' }, ...[5, 10, 30, 60].map((s) => new Option(`${s} s`, s)));
   const lists = el('details', { className: 'puts' }), sum = el('summary'), ins = el('div', { className: 'put' }), outs = el('div', { className: 'put' }); lists.append(sum, el('h3', { textContent: 'What goes in' }), ins, el('h3', { textContent: 'What comes out' }), outs);
-  const editor = el('div', { className: 'editor' }, gutter, area), write = el('div', { className: 'own-code' }, warn, lists, editor, el('div', { className: 'acts' }, go, el('label', {}, 'Stop after ', time), pick), said), show = el('div', { className: 'links own-result', hidden: true }); bar.append(seg); body.append(write, show);
-  let draft = null, asked = false; const now = () => ({ ...codeOf(my), ...(draft !== null && { code: draft }) }), changed = () => JSON.stringify(now()) !== JSON.stringify(codeOf(my)), save = (patch = {}) => { const v = cleanOwn({ ...now(), ...patch }); draft = null; if (v) my.act.set({ code: v }); return v; };
+  const editor = el('div', { className: 'editor' }, gutter, area), write = el('div', { className: 'own-code' }, el('div', { className: 'acts' }, go, el('label', {}, 'Stop after ', time), pick), warn, lists, editor, said)          /* Run is at the top, so nothing above it can appear and push it out from under a press */, show = el('div', { className: 'links own-result', hidden: true }); bar.append(seg); body.append(write, show);
+  let draft = null, asked = false;          // asked: they've typed in it here, so it's theirs
+  const now = () => ({ ...codeOf(my), ...(draft !== null && { code: draft }) }), changed = () => JSON.stringify(now()) !== JSON.stringify(codeOf(my)), save = (patch = {}) => { const v = cleanOwn({ ...now(), ...patch }); draft = null; if (v) my.act.set({ code: v }); return v; };
   const number = () => { const n = area.value.split('\n').length, bad = S.own.of(id).error?.line; gutter.replaceChildren(...Array.from({ length: n }, (_, k) => el('span', { textContent: `${k + 1}\n`, className: k + 1 === bad && !changed() ? 'bad' : '' }))); gutter.scrollTop = area.scrollTop; };
   let leave = false; area.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') { leave = true; return; } if (e.key === 'Tab' && !leave && !e.shiftKey) { e.preventDefault(); area.setRangeText('    ', area.selectionStart, area.selectionEnd, 'end'); area.oninput(); } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go.click(); } else if (e.key === 'Enter') { const at = area.value.slice(0, area.selectionStart), l = at.slice(at.lastIndexOf('\n') + 1), pad = l.match(/^ */)[0] + (/:\s*(#.*)?$/.test(l) ? '    ' : ''); if (pad) { e.preventDefault(); area.setRangeText(`\n${pad}`, area.selectionStart, area.selectionEnd, 'end'); area.oninput(); } } leave = false; };
-  area.oninput = () => { draft = area.value; number(); status(); }; area.onscroll = () => { gutter.scrollTop = area.scrollTop; }; area.onchange = () => { if (changed()) save(); };
+  area.oninput = () => { draft = area.value; asked = true; number(); status(); }; area.onscroll = () => { gutter.scrollTop = area.scrollTop; }; area.onchange = () => { if (changed()) save(); };
   // Approved code can start by itself, so a press in the first moment was meant for Run, not Stop
   go.onclick = async () => { const r = S.own.of(id); if (['running', 'waiting'].includes(r.state)) return performance.now() - r.began < 900 ? undefined : S.own.stop(id); if (r.state !== 'running') { const v = changed() || !my.own.code ? cleanOwn(now()) : codeOf(my); if (!v) return; await S.own.run(id, v); draft = null; if (JSON.stringify(my.own.code) !== JSON.stringify(v)) my.act.set({ code: v }); S.own.look(); status(); } };
   time.onchange = () => save({ seconds: +time.value });
