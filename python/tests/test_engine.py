@@ -337,5 +337,24 @@ class Parts(unittest.TestCase):
         self.assertAlmostEqual(sum(c["value"] * c["trials"] for c in q["change_by"]) / 160, q["change"]["value"])
 
 
+class LocalServer(unittest.TestCase):
+    def test_many_requests_at_once(self):
+        """The page asks for dozens of files at the same moment, and every one has to arrive."""
+        import threading
+        import urllib.request
+        from concurrent.futures import ThreadPoolExecutor
+        from neurobridge.__main__ import Handler, Server
+        server = Server(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_port}/assets/js/wb/panels.js"
+        try:
+            with ThreadPoolExecutor(50) as pool:
+                got = list(pool.map(lambda _: len(urllib.request.urlopen(url, timeout=10).read()), range(300)))
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(len(set(got)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

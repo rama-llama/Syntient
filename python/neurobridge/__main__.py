@@ -76,12 +76,18 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
 
+class Server(ThreadingHTTPServer):
+    # The page asks for dozens of files at once. The usual line of 5 turns some away when the computer is busy, and then it never starts
+    request_queue_size = 256
+    daemon_threads = True
+
+
 def main():
     ap = argparse.ArgumentParser(prog="neurobridge")
     ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--no-browser", action="store_true")
     a = ap.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    server = Server(("127.0.0.1", a.port), Handler)
     url = f"http://localhost:{a.port}/workbench/"
     print("NeuroBridge workbench:", url, "(Ctrl+C to stop)")
     if not a.no_browser:

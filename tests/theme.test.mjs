@@ -26,7 +26,7 @@ test('theme: colors are set in theme.css and nowhere else', () => {
   assert.deepEqual(found, []);
 });
 test('theme: every color name used exists', () => {
-  const own = new Set(['--row', '--rows', '--h', '--tone', '--x', '--y', '--w', '--map-', '--ramp-']), missing = [...scripts, ...pages, 'assets/css/site.css', 'assets/css/workbench.css'].flatMap((p) => [...read(p).matchAll(/var\((--[\w-]+)|(?:color|v|_css|get)[:(]\s*'(--[\w-]+)'/g)].map((m) => m[1] || m[2]).filter((n) => !(n in dark) && !own.has(n)).map((n) => `${p}: ${n}`));
+  const own = new Set(['--row', '--rows', '--h', '--tone', '--x', '--y', '--w', '--map-', '--ramp-', '--side-w', '--list-w']), missing = [...scripts, ...pages, 'assets/css/site.css', 'assets/css/workbench.css'].flatMap((p) => [...read(p).matchAll(/var\((--[\w-]+)|(?:color|v|_css|get)[:(]\s*'(--[\w-]+)'/g)].map((m) => m[1] || m[2]).filter((n) => !(n in dark) && !own.has(n)).map((n) => `${p}: ${n}`));
   assert.deepEqual(missing, []);
 });
 test('theme: eight of them, and the ready-made ones never change what a color means', () => {

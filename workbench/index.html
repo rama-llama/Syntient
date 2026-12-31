@@ -26,6 +26,7 @@
     <button type="button" id="more-btn" class="btn">More</button>
     <div class="wb-actions">
       <div class="sheet-head"><h2>More</h2><button type="button" class="btn" id="more-done">Done</button></div>
+      <button type="button" id="cmd-btn" class="btn" title="Search every action, view, module and setting"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 11.500a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM10.500 10.500 14 14"/></svg><span>Search</span> <kbd></kbd></button>
       <button type="button" id="add-btn" class="btn" hidden>Add a view</button>
       <details class="menu" id="data-menu"><summary class="btn">Data</summary><div class="menu-body">
         <button type="button" id="open-btn"><b>Open your files</b><span>neurons, fMRI, EEG or tables</span></button>
@@ -36,6 +37,7 @@
         <button type="button" id="tidy"><b>Tidy up</b><span>pack modules close together</span></button>
         <button type="button" id="clear"><b>Clear the canvas</b><span>remove every view</span></button>
       </div></details>
+      <details class="menu" id="space-menu" hidden><summary class="btn">Workspace</summary><div class="menu-body" id="space-list"></div></details>
       <details class="menu theme-menu"><summary class="btn">Theme</summary></details>
       <details class="menu" id="export-menu" hidden><summary class="btn">Export</summary><div class="menu-body" id="export-list"></div></details>
     </div>
@@ -44,6 +46,7 @@
   <div class="wb-body">
     <aside class="wb-side" id="side" aria-label="Selection and settings">
       <div class="sheet-head"><h2>Settings</h2><button type="button" class="btn" id="side-done">Done</button></div>
+      <div class="side-head" title="Drag to the other side"><b>Settings</b><span></span><button type="button" id="side-move" title="Move to the other side" aria-label="Move the settings to the other side"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.500h10M10.500 3 13 5.500 10.500 8M13 10.500H3M5.500 8 3 10.500 5.500 13"/></svg></button><button type="button" id="side-hide" title="Hide the settings" aria-label="Hide the settings"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
       <section id="sel-unit" hidden>
         <h2><label for="unit">Neuron</label></h2><select id="unit"></select>
         <p class="side-note" id="unit-note"></p>
@@ -118,6 +121,7 @@
     <main class="wb-main">
       <div id="views" class="wb-grid empty" tabindex="-1" aria-label="Canvas"></div>
       <div id="over"></div>
+      <button type="button" id="side-show" class="btn" hidden>Settings</button>
       <div id="start" class="start"></div>
     </main>
     <aside id="gallery" class="gallery" aria-label="Add a view" hidden>
