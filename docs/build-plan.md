@@ -6,10 +6,10 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** `item-8-modules` (`main` has items 1 to 7, live)
-- **Done:** setup, and items 1 to 7
+- **Branch:** `item-9-learning` (`main` has items 1 to 8, live)
+- **Done:** setup, and items 1 to 8
 - **Half finished:** nothing
-- **Next step:** item 8, build your own modules. Read its section below. Security comes first: build the sandbox and the hostile tests before the editor
+- **Next step:** item 9, machine learning. Read its section below, and write the design here before the code
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
@@ -21,7 +21,7 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 - [x] 5. EEG cleanup
 - [x] 6. Spikes with brain waves
 - [x] 7. Simulation lab
-- [ ] 8. Build your own modules
+- [x] 8. Build your own modules
 - [ ] 9. Machine learning
 - [ ] 10. Send to other tools
 - [ ] 11. Explain this view
@@ -66,6 +66,10 @@ Added as they are made, newest last.
 - 2026-12-31: LFP is kept at up to 16 channels, spread along the probe, and about 1,000 samples a second, to keep the page quick.
 - 2026-12-31: The simulation lab has its own canvas. Its recorder takes the place of a recording, so a simulation can't be compared side by side with a real one yet.
 - 2026-12-31: Networks stop at 1,000 neurons and 400,000 connections, and the recorder keeps 300 neurons. That was measured: 1.4 seconds for every answer, no frame over 33 ms.
+- 2026-12-31: Custom code runs behind two walls that were attacked separately (see the README). The first version let a flood of messages crash the page. Shutting Python off from JavaScript completely closed that, and every other way we found.
+- 2026-12-31: Pressing Run approves exactly that code, with those inputs, on that computer. Approved code runs again by itself when its inputs change. Any change to it needs a new press.
+- 2026-12-31: Custom results can only go into a Chart or another custom module, never into a built-in analysis, so they can't make a checked answer wrong.
+- 2026-12-31: Sharing code in workspace files is on, because every hostile test passes.
 
 ## Left out, and why
 

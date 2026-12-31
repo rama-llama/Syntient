@@ -30,14 +30,15 @@ export function createSandbox({ url, wrap, doc = document }) {
     get open() { return !!frame; }, close,
     // Runs some code. outs: [name, kind] for each output. Gives { out, text, ms }, or { error: { line, says }, text }, or { stopped }
     start({ code, inputs, outs, seconds = LIMIT.seconds }) {
-      const id = ++count; let late = 0, over = false; const limit = Math.min(LIMIT.most, Math.max(1, seconds)); if (!frame) open(); const mine = ready;
+      const id = ++count; let late = 0, over = false, begun = false, finish = null; const limit = Math.min(LIMIT.most, Math.max(1, seconds)); if (!frame) open(); const mine = ready;
       const done = new Promise((ok) => {
-        const finish = (d) => { clearTimeout(late); if (over) return; over = true; const text = str(d.text, LIMIT.text), ms = typeof d.ms === 'number' ? d.ms : 0; if (d.stopped) return ok({ stopped: true }); if (d.error) return ok({ error: { line: Number.isInteger(d.error.line) ? d.error.line : null, says: str(d.error.says, 500) || 'It stopped.' }, text, ms }); const out = checked(d, outs); ok(out ? { out, text, ms } : { error: { line: null, says: 'What it gave back made no sense.' }, text, ms }); };
+        finish = (d) => { clearTimeout(late); if (over) return; over = true; const text = str(d.text, LIMIT.text), ms = typeof d.ms === 'number' ? d.ms : 0; if (d.stopped) return ok({ stopped: true }); if (d.error) return ok({ error: { line: Number.isInteger(d.error.line) ? d.error.line : null, says: str(d.error.says, 500) || 'It stopped.' }, text, ms }); const out = checked(d, outs); ok(out ? { out, text, ms } : { error: { line: null, says: 'What it gave back made no sense.' }, text, ms }); };
         // The frame stops code that runs too long. If the frame itself has hung, it's thrown away
-        jobs.set(id, { done: finish, begun: () => { late = setTimeout(() => close('It had to be stopped by closing the sandbox.'), limit * 1000 + 3000); } });
+        jobs.set(id, { done: finish, begun: () => { begun = true; late = setTimeout(() => close('It had to be stopped by closing the sandbox.'), limit * 1000 + 3000); } });
         mine.then(() => port?.postMessage({ run: { id, code, inputs, outs, seconds: limit } }), (e) => { jobs.delete(id); finish({ error: { line: null, says: e.message } }); });
       });
-      return { done, stop() { if (over) return; port?.postMessage({ stop: id }); late = setTimeout(() => close('Stopped.'), 1500); } };
+      return { done, // Stopping answers at once. If the frame hasn't confirmed soon after, it's thrown away with everything in it
+        stop() { if (over) return; const sent = begun; finish({ stopped: true }); if (!port) return; port.postMessage({ stop: id }); if (!sent) return void jobs.delete(id); const gone = setTimeout(() => close('The sandbox had to be restarted.'), 1500); jobs.set(id, { done: () => clearTimeout(gone), begun() {} }); } };
     },
   };
 }

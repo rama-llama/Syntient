@@ -1,13 +1,13 @@
 // Modules people write themselves, and the chart builder. Their code only ever runs in the sandbox (sandbox.js), and only after
 // someone on this computer has pressed Run on exactly that code. What comes back is data: it's drawn, and written as plain text.
-import { niceTicks } from '../plot.js?v=22';
-import { axes, esc, ink, line, num, styled, text } from './panels.js?v=22';
-import { rgb } from './color.js?v=22';
-import { createSandbox } from './sandbox.js?v=22';
-import { BLANK, EXAMPLES, FORMS, MAKES, MOST, TAKES, cleanOwn, mark, nameOk, portOf } from './own.js?v=22';
-import { custom, numbersOf } from './numbers.js?v=22';
-import { train } from './neurons.js?v=22';
-import { result } from './choices.js?v=22';
+import { niceTicks } from '../plot.js?v=23';
+import { axes, esc, ink, line, num, styled, text } from './panels.js?v=23';
+import { rgb } from './color.js?v=23';
+import { createSandbox } from './sandbox.js?v=23';
+import { BLANK, EXAMPLES, FORMS, MAKES, MOST, TAKES, cleanOwn, mark, nameOk, portOf } from './own.js?v=23';
+import { custom, numbersOf } from './numbers.js?v=23';
+import { train } from './neurons.js?v=23';
+import { result } from './choices.js?v=23';
 
 let S; export function connect(state) { S = state; }
 const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; }, plural = (k, one) => `${k.toLocaleString('en')} ${one}${k === 1 ? '' : 's'}`;
@@ -40,7 +40,7 @@ export function createOwn({ cards, told, wrap }) {
   // Has exactly this code been run here before? Worked out once for each version
   function known(own) { const k = key(own); if (!marks.has(k)) { marks.set(k, null); mark(own).then((h) => { marks.set(k, h); told(); }); } const h = marks.get(k); return h ? ok.has(h) : null; }
   async function next() {
-    if (busy || !queue.length) return; const { id, own, values, print } = queue.shift(), r = of(id); box ??= createSandbox({ url: new URL('../../../workbench/sandbox.html?v=22', import.meta.url).href, wrap });
+    if (busy || !queue.length) return; const { id, own, values, print } = queue.shift(), r = of(id); box ??= createSandbox({ url: new URL('../../../workbench/sandbox.html?v=23', import.meta.url).href, wrap });
     const job = box.start({ code: own.code, inputs: values, outs: own.outs, seconds: own.seconds || 10 }); busy = { id, job, print }; r.state = 'running'; told(id); const d = await job.done; busy = null; Object.assign(r, { print, ms: d.ms || 0, text: d.text || '', stale: false, out: d.out || null, error: d.error || null, state: d.stopped ? 'stopped' : d.error ? 'error' : 'done' }); told(id, true); next();
   }
   return {
@@ -49,11 +49,11 @@ export function createOwn({ cards, told, wrap }) {
     look() {
       const here = new Set(); for (const c of cards()) { const { id } = c, my = c.my, own = codeOf(my), r = of(id); here.add(id); if (!my.own.code || known(own) !== true) { if (r.code !== key(own)) { Object.assign(r, { code: key(own), state: 'new', out: null, text: '', error: null, print: null }); told(id); } continue; }
         const g = gather(my); r.why = g.why || ''; if (!g.values) { if (!g.wait && r.out) Object.assign(r, { out: null, state: 'new' }); r.stale = true; continue; } const print = `${key(own)}|${g.print}`; if (r.print === print || (busy?.id === id && busy.print === print) || queue.some((q) => q.id === id && q.print === print)) continue; if (r.state === 'stopped' && r.held === print) continue;
-        r.code = key(own); r.stale = true; queue = queue.filter((q) => q.id !== id); if (busy?.id === id) busy.job.stop(); queue.push({ id, own, values: g.values, print }); r.state = 'waiting'; r.held = print; r.began = performance.now(); }
+        r.code = key(own); r.stale = true; queue = queue.filter((q) => q.id !== id); if (busy?.id === id) busy.job.stop(); queue.push({ id, own, values: g.values, print }); r.state = 'waiting'; r.held = print; r.began = r.pressed ? -1e9 : performance.now(); r.pressed = false; }
       for (const id of [...results.keys()]) if (!here.has(id)) { if (busy?.id === id) busy.job.stop(); queue = queue.filter((q) => q.id !== id); results.delete(id); } next();
     },
     // Pressing Run is what approves code, and only exactly this code
-    async run(id, own) { const h = await mark(own); marks.set(key(own), h); ok.add(h); try { localStorage.setItem(TRUST, JSON.stringify([...ok].slice(-300))); } catch { /* it's asked again next time */ } const r = of(id); r.print = r.held = null; r.state = 'waiting'; },
+    async run(id, own) { const h = await mark(own); marks.set(key(own), h); ok.add(h); try { localStorage.setItem(TRUST, JSON.stringify([...ok].slice(-300))); } catch { /* it's asked again next time */ } const r = of(id); r.print = r.held = null; r.state = 'waiting'; r.pressed = true; r.began = -1e9; },
     stop(id) { const r = of(id); queue = queue.filter((q) => q.id !== id); if (busy?.id === id) busy.job.stop(); else r.state = 'stopped'; told(id); },
     why: (my) => gather(my).why || '',
   };

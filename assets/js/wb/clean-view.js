@@ -1,9 +1,9 @@
 // EEG cleanup: which electrodes look bad, which parts of the signal look like blinks, eyes, muscle or heart, and what it looks
 // like before and after. It only suggests. The person ticks what should go, and the recording itself never changes.
-import { el } from './menus.js?v=22';
-import { rgb, theme } from './color.js?v=22';
-import { axes, clock, ink, line, num, scalp, text, timeTicks, esc } from './panels.js?v=22';
-import { result } from './choices.js?v=22';
+import { el } from './menus.js?v=23';
+import { rgb, theme } from './color.js?v=23';
+import { axes, clock, ink, line, num, scalp, text, timeTicks, esc } from './panels.js?v=23';
+import { result } from './choices.js?v=23';
 
 let S;
 export function connect(state) { S = state; }

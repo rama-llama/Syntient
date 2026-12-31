@@ -1,5 +1,5 @@
 // Is a color easy to read, and easy to tell apart from the others? Used by the theme editor and by the tests, so both follow the same rules.
-import { hex } from './color.js?v=22';
+import { hex } from './color.js?v=23';
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], clip = (v) => Math.min(1, Math.max(0, v));
 export const linear = (h) => hex(h).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));

@@ -1,17 +1,17 @@
 // How sure are we? One plain answer for every view. The statistics come from python/neurobridge/sure.py;
 // this file turns them into words.
 //   level: yes (the data settle it), no (they don't), none (looked, found nothing), raw (as recorded), set (a filter or a stretch of time: a choice, not a result), rough (no number possible), off (an input it needs has no cable)
-import { ci, clock, num, pval, samples, scalpValues } from './panels.js?v=22';
-import * as U from './neurons.js?v=22';
-import * as W from './model-views.js?v=22';
-import * as X from './event-views.js?v=22';
-import * as C from './compare-view.js?v=22';
-import * as Q from './clean-view.js?v=22';
-import * as L from './lfp-view.js?v=22';
-import * as M from './lab-view.js?v=22';
-import * as O from './own-view.js?v=22';
-import { TUNE, beyond, say as sayValue, words as tuneWords } from './tune.js?v=22';
-import { result } from './choices.js?v=22';
+import { ci, clock, num, pval, samples, scalpValues } from './panels.js?v=23';
+import * as U from './neurons.js?v=23';
+import * as W from './model-views.js?v=23';
+import * as X from './event-views.js?v=23';
+import * as C from './compare-view.js?v=23';
+import * as Q from './clean-view.js?v=23';
+import * as L from './lfp-view.js?v=23';
+import * as M from './lab-view.js?v=23';
+import * as O from './own-view.js?v=23';
+import { TUNE, beyond, say as sayValue, words as tuneWords } from './tune.js?v=23';
+import { result } from './choices.js?v=23';
 
 export const LEVEL = { yes: ['✓', 'Clear'], no: ['~', 'Not clear'], none: ['○', 'Nothing found'], raw: ['●', 'As recorded'], set: ['◆', 'Your choice'], rough: ['?', 'Rough guide'], wait: ['…', 'Working it out'], off: ['–', 'Not connected'], own: ['✎', 'Custom, not checked by us'] };
 // S is shared by every card. my is what one card has chosen: its neuron, region, electrode and settings.
