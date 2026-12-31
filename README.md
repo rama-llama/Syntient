@@ -2,7 +2,7 @@
 
 One place to explore brain data, and to learn how it works. Everything runs on your own computer.
 
-**Live site:** https://rama-llama.github.io/neurobridge/
+**Live site:** https://rama-llama.github.io/Syneurops/
 
 - **Workbench** (`workbench/`): single neurons, fMRI and EEG on a blank canvas. People add only the views they want, and the views stay linked.
 - **Learn** (`learn/`): lessons that teach Python, math and machine learning through working models of neurons.
