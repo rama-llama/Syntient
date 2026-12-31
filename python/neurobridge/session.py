@@ -3,7 +3,7 @@ import json
 import re
 from types import SimpleNamespace
 import numpy as np
-from . import clean, compare as versus, connect, events, evoked, glm, lab, layout, lfp, messy, model, neurons, readers, sample, signal, sure
+from . import clean, compare as versus, connect, events, evoked, glm, lab, layout, learn, lfp, messy, model, neurons, readers, sample, signal, sure, tables
 
 BANDS = [("Delta", 1, 4), ("Theta", 4, 8), ("Alpha", 8, 13), ("Beta", 13, 30), ("Gamma", 30, 45)]
 DEFAULTS = dict(lo=0.01, hi=0.1, gsr=False, kind="correlation", density=0.1,
@@ -865,6 +865,50 @@ class Session:
         n = int(seconds * e["fs"])
         i = int(np.clip(start * e["fs"], 0, max(clean.shape[1] - n, 0)))
         return dict(start=i / e["fs"], fs=e["fs"], x=clean[:, i:i + n])
+
+    # --------------------------------------------------------- machine learning
+    def learn_table(self, source, kinds=None):
+        """The table a model would learn from: trials by inputs. See tables.make."""
+        q = tables.make(self, source, kinds)
+        x = q["x"]
+        sd = x.std(0)
+        return dict(x=((x - x.mean(0)) / np.where(sd > 0, sd, 1)).astype(np.float32), names=q["names"], y=q["y"].astype(np.int32), labels=q["labels"], start=q["start"], notes=q["notes"], win=q["win"], unit=q["unit"], count=np.bincount(q["y"], minlength=len(q["labels"])).astype(np.int32))
+
+    def _learn(self, source, kinds, model):
+        q = tables.make(self, source, kinds)
+        return q, (q["x"], q["y"], q["start"], q["stop"]), dict(model=model.get("model", "ridge"), squeeze=bool(model.get("squeeze")), pick=int(model.get("pick") or 0), seed=int(model.get("seed") or 0))
+
+    def learn_score(self, source, kinds, model):
+        """How well a model does on trials it hasn't seen. See learn.score."""
+        q, data, how = self._learn(source, kinds, model)
+        return dict(learn.score(*data, **how), labels=q["labels"], notes=q["notes"], win=q["win"])
+
+    def learn_luck(self, source, kinds, model):
+        _, data, how = self._learn(source, kinds, model)
+        return learn.luck(*data, **how)
+
+    def learn_matter(self, source, kinds, model):
+        q, data, how = self._learn(source, kinds, model)
+        if len(q["names"]) > 400:
+            raise ValueError(f"There are {len(q['names'])} inputs, too many to test one by one. Choose fewer.")
+        return dict(learn.matter(*data, **how), names=q["names"])
+
+    def learn_more(self, source, kinds, model):
+        _, data, how = self._learn(source, kinds, model)
+        return learn.learning(*data, **how)
+
+    def learn_through(self, source, kinds, model):
+        q, (_, y, a, b), how = self._learn(source, kinds, model)
+        return dict(learn.through(q["through"], y, a, b, model=how["model"], seed=how["seed"]), times=q["times"], wide=q["wide"])
+
+    def learn_groups(self, source=None, kinds=None, settings=None, seed=0):
+        """Do trials fall into groups, or neurons when there's no source? See learn.groups."""
+        if source is None:
+            x, names, at = tables.cells(self, self._used(settings))
+            return dict(learn.groups(x, seed=seed), names=names, rows=at.astype(np.int32), of="neurons")
+        q = tables.make(self, source, kinds)
+        x = np.sqrt(np.maximum(q["x"], 0)) if q["what"] == "rates" else q["x"]
+        return dict(learn.groups(x, seed=seed), names=q["names"], y=q["y"].astype(np.int32), labels=q["labels"], start=q["start"], of="trials")
 
     def series(self, elec, settings=None):
         """One electrode, all the way through, with any filter, cleanup or stretch of time. For people's own modules."""
