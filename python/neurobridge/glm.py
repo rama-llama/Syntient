@@ -114,6 +114,22 @@ def regions(ts, tr, ev, move=None, first=0, last=None, lo=0.0, hi=np.inf, gsr=Fa
                 expected=x[:k], images=int(last - first))
 
 
+def versus(ts, tr, ev, a, b, move=None, first=0, last=None, lo=0.0, hi=np.inf, gsr=False):
+    """Response to kind b minus kind a, for every region. The other kinds stay in the model."""
+    images = ts.shape[1]
+    last = last or images
+    k = len(ev["labels"])
+    x = [expected(ev["start"][ev["cond"] == i], (ev["stop"] - ev["start"])[ev["cond"] == i], images, tr)[first:last] for i in range(k)]
+    rest = [x[i] for i in range(k) if i not in (a, b)]
+    x = np.array([(x[b] - x[a]) / 2, x[a] + x[b]] + rest + _extra(last - first, move, first, ts if gsr else None))      # the first one's effect is b - a
+    scale, unit = units(ts[:, first:last])
+    beta, se, df = fit(ts[:, first:last].astype(float) * scale[:, None], x, waves(last - first, tr, lo, hi))
+    d, se, df, both = beta[:, 0], se[:, 0], df[:, 0], beta[:, 1]
+    t = d / np.maximum(se, 1e-30)
+    half = t95(df) * se
+    return dict(a=both - d / 2, b=both + d / 2, diff=d, lo=d - half, hi=d + half, t=t, q=connect.fdr(np.minimum(2 * t_above(np.abs(t), df), 1)), unit=unit)
+
+
 def _extra(n, move, first, ts=None):
     """What else could move the signal: a straight-line drift, which slow waves alone can't follow at the ends, and head movement."""
     out = [np.linspace(-1, 1, n)]
