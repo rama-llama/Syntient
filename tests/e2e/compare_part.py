@@ -57,6 +57,7 @@ def comparing(p, URL):
 
     # 14d. A filter reaches the comparison, the table and the script agree with the page, and it all comes back
     add(g, "waves"); was = text(g, "compare"); plug(g, "compare", "eeg", "waves"); g.fill("#v-waves input >> nth=1", "12"); g.keyboard.press("Tab"); g.wait_for_timeout(80); settled(g); assert text(g, "compare") != was; expect(fed(g, "compare")).to_have_text("Uses only EEG 1 to 12 Hz")
+    g.evaluate("document.querySelector('#export-list').replaceChildren()")          # as if the comparison came in after the list was made
     rows = list(csv.reader(export(g, "Comparison: EEG after events").splitlines())); assert "A: “Blank”. B: “Sound”" in ",".join(rows[0]) and rows[1][0] == "what" and len(rows) == 33
     q = s.compare("erp", ev("Blank"), ev("Sound"), settings=dict(cut=True, eeg_lo=1, eeg_hi=12)); assert abs(float(rows[2][3]) - q["rank"]["diff"][0]) < 1e-3
     code = export(g, "Python script"); compile(code, "script.py", "exec"); assert 's.compare(what="erp", a=["event", "Blank"], b=["event", "Sound"], settings=' in code

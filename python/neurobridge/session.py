@@ -416,7 +416,7 @@ class Session:
             if self.neu.get("lfp"):
                 f, at = self.neu["lfp"], lfp.places(self.neu)
                 out["neu"]["lfp"] = dict(names=f["names"], depth=[None if f["depth"] is None else float(v) for v in (f["depth"] if f["depth"] is not None else f["names"])], fs=f["fs"], near=[q["near"] for q in at],
-                                         clear=[q["clear"] for q in at], um=[[self._apart(u_, f, c) for c in range(len(f["names"]))] for u_ in u], close=lfp.NEAR)
+                                         clear=[q["clear"] for q in at], um=[[self._apart(u_, f, c) for c in range(len(f["names"]))] for u_ in u], close=lfp.NEAR, fast=lfp.FAST)
         if self.fmri and self.eeg:
             out["nearest"] = layout.nearest_electrode(self.fmri["xyz"], self.eeg["unit"])
         return out

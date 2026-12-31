@@ -31,6 +31,8 @@ def brain_waves(p, URL):
     fast = s.neu["truth"]["fast"]; u = next(u for u in range(48) if not fast[u] and f["um"][u][f["near"][u]] < 25 and len(s.neu["units"][u]["spikes"]) > 800)
     choose(g, "#unit", label=info["names"][u]); expect(g.locator("#chan-note")).not_to_contain_text("close enough"); choose(g, "#chan", value=str(f["near"][u])); expect(g.locator("#chan-note")).to_contain_text("close enough to pick up its spikes")
     for c in ("around", "follows", "phases"): expect(sure(g, c)).to_have_attribute("data-level", "no"); expect(sure(g, c)).to_contain_text("leak")
+    # A trace of them reaches the usual channel too, at fast rhythms. That must not look clear either
+    choose(g, "#chan", value="-1"); choose(g, "#unit", label="Unit 3"); q3 = s.spikes_and_waves(2, f["clear"][2]); assert (q3["p"][q3["f"] >= 50] < .05).any(); expect(sure(g, "follows")).to_have_attribute("data-level", "no"); expect(sure(g, "follows")).to_contain_text("made of spikes"); assert sure(g, "phases").get_attribute("data-level") != "yes"
     say("ok  brain waves: same numbers as Python, and its own spikes are never called a rhythm")
 
     # 18c. A channel and a rhythm travel along a cable, by clicking
