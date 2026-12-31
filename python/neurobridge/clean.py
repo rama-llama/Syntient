@@ -95,7 +95,10 @@ def check_electrodes(x, fs, unit, placed=True):
         same = np.median(near, 1)
     out = []
     for i in range(len(x)):
-        why = ("flat" if flat[i] > .2 else "noisy" if (hiss[i] > 4 and loud[i] > 1.5) or loud[i] > 5 or (same[i] < .3 and loud[i] > 2.5) else "loose" if same[i] < .25 and np.median(same) > .45 else "")
+        # Loud isn't bad by itself: a strong rhythm is loud too. It also has to hiss, or not look like its neighbours. Without that, the
+        # three electrodes with the strongest alpha were called bad in the ordinary sample, and rebuilding them took the alpha away
+        strange = hiss[i] > 1 or same[i] < .6 or not placed
+        why = ("flat" if flat[i] > .2 else "noisy" if (hiss[i] > 4 and loud[i] > 1.5) or (loud[i] > 5 and strange) or (same[i] < .3 and loud[i] > 2.5) else "loose" if same[i] < .25 and np.median(same) > .45 else "")
         out.append(dict(why=why, flat=float(flat[i]), loud=float(np.exp(level[i] - np.median(level))), hiss=float(hiss[i]), same=float(same[i])))
     return out
 

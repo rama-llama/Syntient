@@ -69,7 +69,6 @@ export function scoreHtml(my) {
   const X = (z) => 50 + Math.max(-7, Math.min(7, z)) / 7 * 48;
   return `<table><thead><tr><th scope="col">Check</th><th scope="col">Data</th><th scope="col">Model</th><th scope="col">Fit</th></tr></thead>${o.score.map((c) => `<tbody class="${c.ok ? 'yes' : 'no'}"><tr><th scope="row">${esc(c.name)}</th><td class="val">${show(c, c.real)}</td><td class="val">${show(c, Math.max(c.id === 'response' ? -1 : 0, c.lo))} to ${show(c, c.hi)}</td><td class="fit">${c.ok ? '✓ Match' : '✕ Miss'}</td></tr><tr class="more"><td colspan="4"><div class="gauge" aria-hidden="true"><i class="span" style="left:${X(-2.6)}%;width:${X(2.6) - X(-2.6)}%"></i><i class="dot" style="left:${X(c.z)}%"></i></div>${c.ok ? '' : esc(c.z < 0 ? c.low : c.high)}</td></tr></tbody>`).join('')}</table>${advice(o).map((t) => `<p class="tipline">${esc(t)}</p>`).join('')}`;
 }
-export const scoreSum = (my) => { const o = result(my); return o && !o.few ? `${o.score.filter((c) => c.ok).length} of ${o.score.length} match` : ''; };
 export function scoreCsv(name, o) { return 'neuron,check,recording,model_low,model_high,sd_from_model,explained\n' + o.score.map((c) => `"${name.replace(/"/g, '""')}",${c.name},${[c.real, c.lo, c.hi, c.z].map((v) => +v.toPrecision(5)).join()},${c.ok ? 'yes' : 'no'}`).join('\n') + '\n'; }
 
 // ------------------------------------------------- the same trials, both ways

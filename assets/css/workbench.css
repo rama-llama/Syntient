@@ -564,8 +564,8 @@ dialog .side-note { margin: 12px 0 0; }
 #gallery-list i { font: 600 calc(13px * var(--text))/calc(20px * var(--text)) var(--mono); text-align: center; }
 #gallery-list svg { width: 52px; height: 37px; background: var(--plot); border-radius: 2px; fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .c1 { stroke: var(--tone); } .f1 { fill: var(--tone); }
-.c2 { stroke: var(--plot-axis); } .f2 { fill: var(--plot-axis); }
-.c3 { stroke: var(--model); }
+.c2 { stroke: var(--plot-axis); }
+
 .thin { stroke-width: .8; } .w3 { stroke-width: 3; stroke-linecap: butt; } .w4 { stroke-width: 3.2; stroke-linecap: butt; }
 
 /* ------------------------------------------------------- smaller screens */

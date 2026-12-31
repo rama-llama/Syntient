@@ -59,7 +59,7 @@ export function inputs(view, data, set = {}) {
   if (view === 'decode') return own(PARTS_IN.decode, false).map((p) => ({ ...p, need: p.id === 'feat' })); if (view === 'groups') return own(PARTS_IN.groups, !firing(data)); if (view === 'learner') return [];
   if (view === 'chart') return own(['num1'], true);
   if (view === 'custom') { const c = set.code || BLANK; return portsFor(c.ins).map(({ id, name }) => ({ id, kind: PORT[id].kind, name: name.replace(/_/g, ' '), tone: KIND[PORT[id].kind].tone, need: true, ...(c.ins.filter(([, t]) => TAKES[t].kind === PORT[id].kind).length > 1 && !id.startsWith('num') && { name: KIND[PORT[id].kind].name }) })); }
-  const list = USES[view]?.(data, set) || [FMRI.includes(view) ? 'fmri' : EEG.includes(view) ? 'eeg' : 'spikes'];
+  const list = [...(USES[view]?.(data, set) || [FMRI.includes(view) ? 'fmri' : EEG.includes(view) ? 'eeg' : 'spikes'])];          // a copy: it's added to below
   if (TIMED.includes(view)) list.push('time?');
   return list.filter(Boolean).map((t) => { const id = t.replace('?', ''), { kind, name, tone } = PORT[id]; return { id, kind, name: name || KIND[kind].name, tone: tone || KIND[kind].tone, need: !t.endsWith('?') }; }).filter((p) => (['type', 'time'].includes(p.kind) ? data[p.kind] : p.need || data[p.kind] !== false));
 }

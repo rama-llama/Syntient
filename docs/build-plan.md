@@ -8,8 +8,8 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 - **Branch:** `item-12-final` (`main` has items 1 to 11, live)
 - **Done:** setup, and items 1 to 11
-- **Half finished:** nothing
-- **Next step:** item 12, the final pass: everything together (long chains, undo, reload, old layouts, exports, themes, 20 modules), dead code, docs. Then the final report
+- **Half finished:** item 12. Written: `tests/e2e/final_part.py` (everything together, 20 modules, old layouts). Fixed: a view's inputs grew each time they were asked for, and strong alpha was called a bad electrode. Unused code removed
+- **Next step:** compare the new cleanup measurement (150 recordings) with the README, run every suite, bring README and CLAUDE.md up to date, publish. Then the final report
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist

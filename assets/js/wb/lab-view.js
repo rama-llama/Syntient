@@ -1,7 +1,7 @@
 // The simulation lab on the page: runs what's on the canvas in its own worker, and draws the Neuron, Group of neurons, Input
 // and Synapse modules. The rules are in lab.js. What the recorder keeps goes to Python as a recording (python/neurobridge/lab.py).
 import { niceTicks } from '../plot.js?v=27';
-import { axes, clock, ink, line, marker, num, styled, text } from './panels.js?v=27';
+import { axes, ink, line, marker, num, styled, text } from './panels.js?v=27';
 import { CELL, LINK, MODULES, countOf, isPart, kindOf, numbers, planOf, shown, tooBig, valueOf } from './lab.js?v=27';
 
 let S; export function connect(state) { S = state; }
@@ -96,4 +96,3 @@ export function verdict(my, answer) {
   const r = rates(my), few = L().notes.find((n) => n.startsWith(`${my.act.card.name}: `)); if (!r) return answer('set', 'Not simulated yet.', why); if (few) return answer('rough', few, `The time step is under Settings, Simulation. It was checked by running this neuron alone at this step and at one eighth of it. ${why}`);
   return answer('set', r.mean ? `${CELL[k].name}, firing ${num(r.mean, 1)} times a second.` : `${CELL[k].name}. It never fired. Give it more input.`, `${what} The time step was checked by running this neuron alone at this step and at one eighth of it: how often it fires changed by under 5%. ${why}`);
 }
-export const windowWords = () => (L()?.plan ? windowAt().map(clock).join(' to ') : '');

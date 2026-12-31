@@ -86,6 +86,16 @@ class Steps(unittest.TestCase):
 
 
 class InTheSession(unittest.TestCase):
+    def test_a_strong_rhythm_is_not_a_bad_electrode(self):
+        """The ordinary sample has strong alpha at the back of the head, and nothing wrong with it."""
+        s = Session()
+        s.load_sample("scan")
+        s.analyze()
+        q = s.cleanup(False, [])
+        loud = {n: e for n, e in zip(s.eeg["names"], q["electrodes"])}
+        self.assertGreater(loud["O1"]["loud"], 2)                 # loud, but like its neighbours and with little hiss
+        self.assertEqual([n for n, e in loud.items() if e["why"]], [])
+
     @classmethod
     def setUpClass(cls):
         cls.s = Session()

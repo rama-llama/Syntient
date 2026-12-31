@@ -1,7 +1,7 @@
 // Modules people write themselves, and the chart builder. Their code only ever runs in the sandbox (sandbox.js), and only after
 // someone on this computer has pressed Run on exactly that code. What comes back is data: it's drawn, and written as plain text.
 import { niceTicks } from '../plot.js?v=27';
-import { axes, esc, ink, line, num, styled, text } from './panels.js?v=27';
+import { axes, esc, ink, line, num, text } from './panels.js?v=27';
 import { rgb } from './color.js?v=27';
 import { createSandbox } from './sandbox.js?v=27';
 import { BLANK, EXAMPLES, FORMS, MAKES, MOST, TAKES, cleanOwn, mark, nameOk, portOf } from './own.js?v=27';
@@ -152,4 +152,3 @@ export function script(cards, py, own) {
     const port = portOf(codeOf(my).ins, name), u = my.up(port), k = (my.own.picks?.[port] || 1) - 1; if (u?.view === 'custom') return `as_input(${v(u.act.card)}, ${k})`; const q = u && numbersOf(u, 1); if (!q) return 'None'; const list = (a) => `np.array([${Array.from(a, (x) => (Number.isFinite(x) ? +x.toPrecision(12) : 'np.nan')).join(', ')}])`; return q.kind === 'grid' ? (q.numbers.length > 20000 ? 'None   # too big to write here' : `${list(q.numbers)}.reshape(${q.rows}, ${q.cols})`) : `{${q.columns.map((x) => `${py(x.name)}: ${x.numbers ? list(x.numbers) : py(x.words)}`).join(', ')}}`; };
   return `\n# ------------------------------------------------------------- modules people wrote themselves. Custom, not checked by us.\n# On the page this code runs closed in. Here it would run with everything your account can do, so it's switched off.\n# Read it first. Then change False to True to run it.\nRUN_CUSTOM = False\nif RUN_CUSTOM:\n    import numpy as np\n    from neurobridge import custom\n\n    def spike_times(u, a=0.0, b=1e12):\n        t = np.rint(s.neu["units"][u]["spikes"] / 1e-5) * 1e-5\n        return t[(t >= a) & (t < b)]\n\n    def as_input(made, k):\n        o = made["out"][k]\n        if o["kind"] == "grid":\n            return o["numbers"].reshape(o["rows"], o["cols"])\n        return {o["name"]: np.array([o["number"]])} if o["kind"] == "number" else {c["name"]: c.get("numbers", c.get("words")) for c in o["columns"]}\n\n${order.map((c) => { const o = codeOf(c.my); return `    # ${c.name.replace(/[\r\n]+/g, ' ')}\n    ${v(c)} = custom.run(${py(o.code)}, {${o.ins.map(([n, t]) => `${py(n)}: ${give(c, n, t)}`).join(', ')}}, ${py(o.outs)})\n    print(${py(c.name)}, ${v(c)}["text"] or ${v(c)}["error"] or "done")\n`; }).join('\n')}`;
 }
-export const colsText = (o) => (o.kind === 'grid' ? 'grid' : o.columns.map((c) => c.name).join(', '));
