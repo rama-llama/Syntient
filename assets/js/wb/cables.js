@@ -3,7 +3,7 @@
 // A module's inputs are on its left and its outputs on its right. Without a cable of its own, an input takes everything
 // from the recording. A card keeps where else its data comes from in `from`: { spikes: 'raster' } means "the neuron chosen
 // in the Spike raster", and 'off' means nothing is plugged in. A card passes on the one neuron, region, electrode or model it's about.
-import { FILTERS, PORT, PORT_OF, accepts, isTool } from './choices.js?v=17';
+import { FILTERS, PORT, PORT_OF, accepts, isTool } from './choices.js?v=19';
 
 export { PORT, accepts, isTool };
 // kind: what the cable carries. tone: its color. one: how to say what a module passes on.
@@ -17,7 +17,7 @@ export const sourceOf = (kind) => Object.keys(SOURCE).find((s) => SOURCE[s].incl
 
 // What each view passes on, whatever its settings
 const NEU = ['raster', 'cells', 'response', 'tuning', 'rate', 'population', 'pair', 'links', 'gaps', 'rhythm', 'shape', 'types'], MODEL = ['score', 'twin', 'both', 'volts'], FMRI = ['matrix', 'strongest', 'signal', 'ring', 'carpet', 'slices'], EEG = ['spectro', 'scalp', 'traces', 'psd'];
-export const GIVES = { ...SOURCE, path: [], brain: ['fmri', 'eeg'], ...Object.fromEntries([...NEU.map((v) => [v, ['spikes']]), ...MODEL.map((v) => [v, ['spikes', 'model']]), ...FMRI.map((v) => [v, ['fmri']]), ...EEG.map((v) => [v, ['eeg']])]), strongest: ['fmri', 'eeg'], signal: ['fmri', 'eeg'], tuning: ['spikes', 'type'], bold: ['fmri'], waves: ['eeg'], stretch: ['time'], happened: ['events'], erp: ['eeg', 'events'], erpmap: ['eeg', 'events'], evpower: ['eeg', 'events'], active: ['fmri', 'events'], evshape: ['fmri', 'events'], compare: ['versus'], changed: ['spikes', 'fmri', 'eeg'] };
+export const GIVES = { ...SOURCE, path: [], brain: ['fmri', 'eeg'], ...Object.fromEntries([...NEU.map((v) => [v, ['spikes']]), ...MODEL.map((v) => [v, ['spikes', 'model']]), ...FMRI.map((v) => [v, ['fmri']]), ...EEG.map((v) => [v, ['eeg']])]), strongest: ['fmri', 'eeg'], signal: ['fmri', 'eeg'], tuning: ['spikes', 'type'], bold: ['fmri'], waves: ['eeg'], stretch: ['time'], clean: ['eeg'], happened: ['events'], erp: ['eeg', 'events'], erpmap: ['eeg', 'events'], evpower: ['eeg', 'events'], active: ['fmri', 'events'], evshape: ['fmri', 'events'], compare: ['versus'], changed: ['spikes', 'fmri', 'eeg'] };
 // Which kind of cable runs from this view into this input
 export const flowKind = (port, view) => (PORT[port].any || [PORT[port].kind]).find((k) => GIVES[view]?.includes(k)) || PORT[port].kind;
 // Views that can look at only a stretch of time. The rest draw the whole recording along a time axis, or use averages made before the file was saved.
@@ -35,7 +35,7 @@ const USES = {
   score: () => ['spikes', 'trials?', 'model?'], both: () => ['spikes', 'trials?', 'model?'], volts: () => ['spikes', 'trials?', 'model?'],
   brain: (d, set) => (d.fmri ? ['fmri', (set.elecs !== false || (d.both && set.map === 'eeg')) && 'eeg?', set.map === 'act' && 'events?'] : ['eeg']), slices: (d, set) => ['fmri', d.both && set.map === 'eeg' && 'eeg?', set.map === 'act' && 'events?'],
   strongest: (d) => ['fmri', d.both && 'eeg?'], signal: (d) => ['fmri', d.both && 'eeg?'], scalp: (d, set) => ['eeg', d.both && set.scalp === 'fmri' && 'fmri?'],
-  bold: () => ['fmri'], waves: () => ['eeg'], stretch: () => [],
+  bold: () => ['fmri'], waves: () => ['eeg'], clean: () => ['eeg'], stretch: () => [],
   compare: (d, set) => [...({ rate: ['spikes', 'trials?'], response: ['spikes', 'trials'], links: ['fmri'], strongest: ['fmri'], onbrain: ['fmri'], active: ['fmri', 'events'], actbrain: ['fmri', 'events'], spectrum: ['eeg', 'events?'], bands: ['eeg', 'events?'], erp: ['eeg', 'events'] }[whatOf(d, set)]), 'a?', 'b?'], changed: () => ['versus'],
   happened: () => ['events'], erp: () => ['eeg', 'events'], erpmap: () => ['eeg', 'events'], evpower: () => ['eeg', 'events'], active: () => ['fmri', 'events'], evshape: () => ['fmri', 'events'],
 };
@@ -77,7 +77,7 @@ const fits = (view, p) => (p === 'time' ? TIMED.includes(view) : p === 'type' ? 
 // Saved links aren't trusted, and cards come and go: drop any that lead nowhere, carry the wrong thing or make a loop
 export function untangle(items, others = []) {
   const all = [...items, ...others]; let out = items.map((i) => {
-    if (!i.from) return i; let k = i; for (const [p, f] of Object.entries(i.from)) { const s = f === 'off' ? null : find(all, f); if (!Object.hasOwn(PORT, p) || isSource(i) || (f === 'off' ? Object.hasOwn(FREE, p) : !fits(i.view, p) || !s || isSource(s) || !!FILTERS[i.view] || s.id === i.id || !GIVES[s.view]?.some((g) => accepts(p, g)))) k = relink(k, p, null); } return k;
+    if (!i.from) return i; let k = i; for (const [p, f] of Object.entries(i.from)) { const s = f === 'off' ? null : find(all, f); if (!Object.hasOwn(PORT, p) || isSource(i) || (f === 'off' ? Object.hasOwn(FREE, p) : !fits(i.view, p) || !s || isSource(s) || i.view === 'clean' || (!!FILTERS[i.view] && !(i.view === 'waves' && s.view === 'clean')) || s.id === i.id || !GIVES[s.view]?.some((g) => accepts(p, g)))) k = relink(k, p, null); } return k;
   });
   for (const i of out) for (const [p, f] of Object.entries(i.from || {})) if (f !== 'off' && (reaches([...out, ...others], i.id, f, PORT[p].kind) || circles([...out, ...others], i.id, f))) out = out.map((o) => (o.id === i.id ? relink(o, p, null) : o));
   return out;
@@ -99,7 +99,8 @@ export function refuse({ items, name, ins }, from, to) {
   if (from.kind === 'type' && !fits(b.view, 'type') && b.view !== 'compare') return `${name(b.id)} doesn’t look at one type of trial.`;
   if (!p || !accepts(p.id, from.kind)) { const takes = list([...new Set(all.flatMap((q) => (PORT[q.id].any || [q.kind]).map((k) => low(KIND[k].name))))]); return p && all.some((q) => accepts(q.id, from.kind)) ? `That input takes ${list((PORT[p.id].any || [p.kind]).map((k) => low(KIND[k].name)))}. This cable carries ${what}.` : `${name(b.id)} uses ${takes}. This cable carries ${what}.`; }
   if (isSource(a)) return '';
-  if (FILTERS[b.view]) return isTool(a.id) ? 'Filters don’t stack. Set the whole range in one filter.' : 'A filter works on the recording itself, so plug the recording in.';
+  if (b.view === 'clean') return 'Cleanup works on the recording itself, so it goes first. Plug it into a filter, not the other way round.';
+  if (FILTERS[b.view] && !(b.view === 'waves' && a.view === 'clean')) return isTool(a.id) ? 'Filters don’t stack. Set the whole range in one filter.' : 'A filter works on the recording itself, so plug the recording in.';
   if (reaches(items, b.id, a.id, from.kind)) return `That would go round in a circle: ${name(a.id)} already gets its ${KIND[from.kind].one} from ${name(b.id)}.`;
   if (circles(items, b.id, a.id, new Set(), ['compare', 'changed'].includes(b.view))) return `That would go round in a circle: ${name(a.id)} already depends on ${name(b.id)}.`;
   const other = { spikes: 'mate', mate: 'spikes' }[p.id]; if (other && all.some((q) => q.id === other) && link(b, other) === a.id) return `Both inputs would get the same neuron. ${name(b.id)} compares two different ones.`;

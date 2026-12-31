@@ -449,7 +449,7 @@ def data_modules_more(p, URL):
     g.click("#v-tuning .m"); g.locator(".pop select").last.select_option("90°"); g.keyboard.press("Escape"); settled(g); expect(foot(g, "response")).to_contain_text("90°,"); g.keyboard.press("ControlOrMeta+z"); settled(g); expect(foot(g, "response")).to_contain_text("135°,")
     add(g, "stretch"); expect(g.locator(".port[data-port=time]").first).to_be_visible(); [plug(g, c, "time", "stretch") for c in ("gaps", "links", "response")]; assert text(g, "gaps") == whole; stretch(g, 30, 150); expect(fed(g, "links")).to_have_text("Uses only 0:30 to 2:30"); assert text(g, "gaps") != whole
     t = g.evaluate("(() => { const n = __wb.info.neu, s = n.ticks.subarray(n.start[2], n.start[3]); let k = 0, short = 0, p = null; for (const v of s) { const q = v * n.tick; if (q < 30 || q >= 150) continue; if (p !== null) { k++; short += q - p < 0.0015; } p = q; } return short / k * 100; })()"); expect(sure(g, "gaps")).to_contain_text(f"{t:.2f}%")
-    assert len(export(g, "Neurons, 0:30 to 2:30").splitlines()) == 49 and "stretch=[30,150]" in export(g, "Python script"); stretch(g, 30, 36); expect(sure(g, "response")).to_contain_text("Fewer than 5 trials"); expect(sure(g, "gaps")).to_contain_text("too few"); g.click("#v-stretch button:has-text('All of it')"); settled(g); assert text(g, "gaps") == whole
+    assert len(export(g, "Neurons, 0:30 to 2:30").splitlines()) == 49 and "stretch=[30, 150]" in export(g, "Python script"); stretch(g, 30, 36); expect(sure(g, "response")).to_contain_text("Fewer than 5 trials"); expect(sure(g, "gaps")).to_contain_text("too few"); g.click("#v-stretch button:has-text('All of it')"); settled(g); assert text(g, "gaps") == whole
     q = box(g, "stretch"); a, z = port(g, "stretch", "out", "time").bounding_box(), box(g, "tuning"); g.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2); g.mouse.down(); g.mouse.move(a["x"] + 20, a["y"] + 20); g.mouse.move(z["x"] + 60, z["y"] + 80, steps=3); assert "whole recording" in g.inner_text("#tip"); g.mouse.up(); assert g.locator(".wire[data-kind=time][data-to=tuning]").count() == 1
     say("ok  trial types and stretches of time")
 
@@ -589,11 +589,12 @@ def run(part, port):
 
 if __name__ == "__main__":       # the parts don't depend on each other, so they run side by side
     sys.path.insert(0, str(Path(__file__).parent))
+    from clean_part import cleaning
     from compare_part import comparing
     from events_part import event_files, events
     from spaces_part import workspaces
     from tuning_part import tuning
-    parts = (free_canvas, model_and_trust, one_recording, cables, data_modules, data_modules_more, free_canvas_more, appearance, looks, files, events, event_files, comparing, tuning, workspaces)
+    parts = (free_canvas, model_and_trust, one_recording, cables, data_modules, data_modules_more, free_canvas_more, appearance, looks, files, events, event_files, comparing, tuning, workspaces, cleaning)
     wanted = [q for q in sys.argv[1:] if not Path(q).is_dir()]         # names of parts, to run only those
     with ProcessPoolExecutor(8) as pool:
         jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate(parts) if not wanted or part.__name__ in wanted]

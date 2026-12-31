@@ -25,6 +25,7 @@ Each view is a module you can put anywhere:
 - **Pass a choice on.** Drag from a module's right side to another module, for example from Spike raster to Tuning curve. The second now uses the neuron chosen in the first, and is worked out again whenever that changes. Regions, electrodes, the second neuron and the model's settings travel the same way.
 - **What a cable carries.** The recording's data, with any filter it came through, plus the choice made in the module it comes from. A stretch of time only applies to the modules it's plugged into. A cable doesn't carry a module's results, such as a tuning curve's numbers.
 - **Filter the data.** Add an **fMRI filter** or **EEG filter**, set its range, and plug it into a view. That view, and anything it feeds, is worked out again from what gets through. Two filters can feed two copies of a view side by side. The side panel's EEG range only changes the EEG recording view, but an EEG filter changes everything after it.
+- **Clean the EEG.** Add **EEG cleanup**. It finds power line noise, bad electrodes, blinks, eye movements, muscle and heartbeat, says why it thinks so, and suggests what to do. You tick what goes. Plug it into any EEG view, or into an EEG filter. **Before and after** shows what changed and how much of each rhythm went. Your recording is never changed. To practice, open **Simulated messy EEG** under Data.
 - **Use part of the recording.** Add a **Time stretch**, choose a start and an end, and plug it into another module's time input. Views that draw the whole recording along a time axis don't take one.
 - **Send a type of trial.** Click a condition in Tuning curve, then run a cable to the trial type input of Response to trials or Model next to recording.
 - A module that gets filtered or shortened data says so under its title, in saved pictures, in "How sure?" exports, in table names and in the Python script.
@@ -137,6 +138,9 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - fMRI after events: the same model with a free value at each delay, so overlapping responses are taken apart. Events at a perfectly regular pace can't be, and the page says so.
 
   Measured on made-up data with even noise, slow noise and drift, with kinds of event mixed or in runs (`python/measure/events.py`). With nothing planted: EEG responses raised a false alarm 4 to 7% of the time, rhythms 3 to 6%, and 4 to 6% of scans showed any false region. fMRI intervals held the truth 95% of the time. With something planted: regions responding by one standard deviation of the noise were found 85 to 97% of the time from about 25 events, and a clear drop in a rhythm 89 to 100%. A small EEG bump (0.8 of the noise) was found only about a third of the time, so small responses need more trials.
+- EEG cleanup, in this order: a narrow notch at the power line's frequency and its multiples; bad electrodes rebuilt from the others with spherical splines (Perrin et al., 1989); and independent component analysis (FastICA, tanh). The split is done twice from different starts, and only parts that come back are suggested. What a part is likely to be comes from simple rules on its map, its spectrum and its rhythm in time.
+
+  Measured on 150 made-up recordings where the brain signal underneath is known (`python/measure/cleanup.py`): the suggestions took out at least 80% of the blinks, eye movements, muscle and heartbeat in 97 to 100% of recordings, kept 98% or more of alpha, beta and theta, and suggested no part wrongly. A good electrode was called bad in about 1 recording in 20. Rebuilt electrodes were off by about 60% of the real signal, so they aren't separate evidence. Real recordings are messier than these.
 - Compare: every difference is B minus A with a 95% interval. Numbers for each neuron, region or electrode use Welch's t, adjusted for everything compared. Curves and maps shuffle the labels 400 times and judge touching points together. When one kind of trial comes in runs, each run counts once, or whole runs are shuffled, and with too few runs the page gives no verdict. Two correlations are compared on Fisher's z, counting independent samples in each stretch, with Zou's (2007) interval for the difference.
 
   Measured on made-up data with nothing different (`python/measure/compare.py`): false alarms were 1 to 6% for rates, one neuron's response, EEG after events and spectra, 0 to 6% for scalp maps, links and activation. In runs they were 1 to 6%, but a real EEG difference was found only 40 to 48% of the time there, because runs leave fewer ways to shuffle. Two single stretches of a neuron that slowly drifts gave a false difference up to 100% of the time, which is why they are never called clear.
@@ -160,6 +164,7 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - Averages assume the neuron was watched the whole time. A note says so if the file shows it wasn't.
 
 - The scan should already be cleaned and aligned (for example with fMRIPrep). EEG recorded inside a scanner needs its scanner artifacts removed first.
+- Cleanup was only tested on made-up EEG. Notching out the power line also removes any brain signal within 1 Hz of it. Trigger pulses, sweating, electrode pops and scanner artifacts aren't looked for.
 - The nearest electrode isn't the source of a region's activity. There is no source localization yet.
 - The brain surface is a drawing. Region positions are real, the folds aren't.
 - The sample is simulated. This is a research tool and isn't for diagnosis.
@@ -251,6 +256,7 @@ python3 python/tests/test_events.py    # events, average responses, the cluster 
 node --test tests/*.test.mjs           # canvas layout, settings, saved layouts, cables, each module's choices, pair statistics, the model neuron, "How sure?" and themes
 python3 tests/e2e/workbench_e2e.py     # clicks through the workbench (needs playwright and Chrome)
 python3 python/tests/test_compare.py   # comparing two conditions
+python3 python/tests/test_clean.py     # EEG cleanup on recordings with a known answer
 python3 tests/all.py                   # all of these at once, side by side
 ```
 

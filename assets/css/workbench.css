@@ -313,6 +313,20 @@ body:not([data-sheet=side], [data-sheet=more]) > #shade, .dock, .sheet-head, #mo
 .ab label { display: flex; gap: 6px; align-items: center; min-width: 0; flex: 1 1 110px; }
 .wb .ab select { font-size: calc(14px * var(--text)); line-height: calc(18px * var(--text)); padding: 3px 5px; min-width: 0; flex: 1; background: var(--surface); }
 .ab-warn { padding: 4px 14px 0; margin: 0; }
+.clean p:not(:first-child) { margin-top: 10px; }
+.clean li { grid-template-columns: minmax(0, 1fr) auto; }
+.clean li:has(small) { border-left: 3px solid var(--eeg); padding-left: 9px; }
+.parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 14px; margin-top: 10px; }
+.part { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; align-items: start; }
+.part.off canvas { opacity: .35; }
+.part small, .plainp { color: var(--text-2); }
+.part .tick { font-weight: 600; }
+.acts { display: flex; gap: 8px; padding: 10px 14px 0; flex-wrap: wrap; }
+.acts .btn { padding: 7px 12px; }
+.foot table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.foot :is(th, td) { padding: 1px 10px 1px 0; text-align: left; font-weight: 400; }
+[data-view=clean] .links { grid-row: auto; }
+[data-view=clean] .links[hidden], [data-view=clean] .canvas-wrap[hidden] { display: none; }
 .moment input { width: 90px; min-width: 40px; }
 .moment output { font: calc(12px * var(--text))/1 var(--mono); color: var(--text-2); min-width: 7ch; text-align: right; }
 .links small { grid-column: 1 / -1; color: var(--text-2); font-size: calc(14px * var(--text)); }

@@ -7,9 +7,9 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 ## Where I am
 
 - **Branch:** `main`
-- **Done:** setup, and items 1 to 4
+- **Done:** setup, and items 1 to 5
 - **Half finished:** nothing
-- **Next step:** start item 5 on the branch `item-5-cleanup`
+- **Next step:** start item 6 on the branch `item-6-lfp`
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
@@ -18,7 +18,7 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 - [x] 2. Compare two conditions
 - [x] 3. Analysis settings and chart styles
 - [x] 4. Commands and workspaces
-- [ ] 5. EEG cleanup
+- [x] 5. EEG cleanup
 - [ ] 6. Spikes with brain waves
 - [ ] 7. Simulation lab
 - [ ] 8. Build your own modules
@@ -60,6 +60,8 @@ Added as they are made, newest last.
 - 2026-12-31: Compare is one module that shows ten measures itself, rather than a switch on ten other views. The difference is always B minus A. Connections can only be compared between stretches of time, because a few seconds after each event is too little to work out a connection.
 - 2026-12-31: Settings belong to each module, under ⋯, Settings. Each offers a fixed list of values, so every one inside the tested range was measured or lies between two that were. Values outside it are allowed and show "Rough guide". The 0.05 cutoff itself can't be changed.
 - 2026-12-31: A workspace file leaves out every choice that names something in a recording (neuron, region, trial type, event). Imported workspaces always open as a new one, never over an old one.
+- 2026-12-31: Cleanup never starts by itself. It suggests in two steps, because the parts can only be worked out once bad electrodes are dealt with.
+- 2026-12-31: A messy simulated EEG was added as a third sample, so the usual sample and every number measured on it stay the same.
 
 ## Left out, and why
 

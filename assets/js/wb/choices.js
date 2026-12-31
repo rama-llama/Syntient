@@ -1,8 +1,8 @@
 // What each card looks at. A card keeps its own choices (card.set, saved with the layout), never in the shared state.
 // A neuron, region, electrode or rhythm the card hasn't chosen follows the side panel. Anything else starts at its usual value.
 
-import { cleanStyle } from './styles.js?v=17';
-import * as T from './tune.js?v=17';
+import { cleanStyle } from './styles.js?v=19';
+import * as T from './tune.js?v=19';
 
 // Where a module's data comes in (cables.js has the rules). keys: the choices that come with it, and what they're called where they come from.
 export const PORT = { spikes: { kind: 'spikes', keys: { unit: 'unit' } }, mate: { kind: 'spikes', name: 'Second neuron', tone: 'mate', keys: { mate: 'unit' } }, trials: { kind: 'trials', keys: {} }, fmri: { kind: 'fmri', keys: { region: 'region' } }, eeg: { kind: 'eeg', keys: { elec: 'elec', band: 'band', moment: 'moment' } }, model: { kind: 'model', keys: { opt: 'opt' } }, type: { kind: 'type', keys: { cond: 'pickedType' } }, time: { kind: 'time', keys: {} }, events: { kind: 'events', keys: { ev: 'ev' } },
@@ -10,7 +10,7 @@ export const PORT = { spikes: { kind: 'spikes', keys: { unit: 'unit' } }, mate: 
   a: { kind: 'either', any: ['type', 'events', 'time'], name: 'A', keys: {} }, b: { kind: 'either', any: ['type', 'events', 'time'], name: 'B', keys: {} }, versus: { kind: 'versus', keys: {} } };
 export const accepts = (port, kind) => (PORT[port].any || [PORT[port].kind]).includes(kind);
 // Modules that change the data instead of showing it. A cable from one says nothing about which region or electrode to use.
-export const FILTERS = { bold: { kind: 'fmri', keys: ['lo', 'hi', 'gsr'] }, waves: { kind: 'eeg', keys: ['eeg_lo', 'eeg_hi', 'reref'] } }, TOOLS = [...Object.keys(FILTERS), 'stretch'];
+export const FILTERS = { bold: { kind: 'fmri', keys: ['lo', 'hi', 'gsr'] }, waves: { kind: 'eeg', keys: ['eeg_lo', 'eeg_hi', 'reref'] } }, TOOLS = [...Object.keys(FILTERS), 'stretch', 'clean'];
 const sideKind = (view) => (view === 'stretch' ? 'time' : view === 'tuning' ? 'type' : 'event');
 export const isTool = (id) => typeof id === 'string' && TOOLS.includes(id.replace(/-\d+$/, ''));
 export const PORT_OF = Object.fromEntries(Object.entries(PORT).flatMap(([p, { keys }]) => Object.keys(keys).map((k) => [k, p])));
@@ -19,21 +19,23 @@ export const PORT_OF = Object.fromEntries(Object.entries(PORT).flatMap(([p, { ke
 // ev: a kind of event, by name. moment: seconds after an event
 export const FOLLOWS = ['unit', 'mate', 'region', 'elec', 'band', 'opt', 'ev', 'moment'];
 // These belong to the card alone
-export const USUAL = { span: 10, sort: 'depth', acg: 50, respShow: 'best', map: 'links', look: 'surface', elecs: true, scalp: 'now', clear: false, conn: 'whole', evShow: 'one', what: null, show: 'diff', cut: null, turn: null, cam: null };
+export const USUAL = { span: 10, sort: 'depth', acg: 50, respShow: 'best', map: 'links', look: 'surface', elecs: true, scalp: 'now', clear: false, conn: 'whole', evShow: 'one', what: null, show: 'diff', tab: 'elec', cut: null, turn: null, cam: null };
 // style: how the card looks (styles.js)
 // Turning a picture round, or moving through a scan, is remembered but isn't a step to undo
 export const QUIET = ['turn', 'cam', 'cut'];
 // These name something in one recording, so they mean nothing in another
-const TIED = ['unit', 'mate', 'region', 'elec', 'band', 'cut', 'cond', 'part', 'ev', 'a', 'b'];
+const TIED = ['unit', 'mate', 'region', 'elec', 'band', 'cut', 'cond', 'part', 'ev', 'a', 'b', 'mend'];
 
 const list = (n) => (v) => Array.isArray(v) && v.length === n && v.every((x) => Number.isFinite(x) && Math.abs(x) < 1e4);
 const one = (...all) => (v) => all.includes(v), index = (v) => Number.isInteger(v) && v >= 0, flag = (v) => typeof v === 'boolean', hz = (v) => Number.isFinite(v) && v >= 0 && v <= 1000;
 // One side of a comparison: ['type', name], ['event', name] or ['time', from, to]
 const side = (v) => Array.isArray(v) && (v[0] === 'time' ? v.length === 3 && v.slice(1).every((x) => Number.isFinite(x) && x >= 0 && x < 1e6) && v[1] < v[2] : ['type', 'event'].includes(v[0]) && v.length === 2 && typeof v[1] === 'string' && !!v[1] && v[1].length <= 80);
+// What an EEG cleanup does: take out power line noise, rebuild these electrodes, remove these parts
+function cleanMend(v) { if (!v || typeof v !== 'object' || !flag(v.line) || !Array.isArray(v.bad) || !Array.isArray(v.drop) || v.bad.length > 128 || v.drop.length > 256 || !v.bad.every((n) => typeof n === 'string' && /^[\w ./-]{1,24}$/.test(n)) || !v.drop.every(index)) return null; return { line: v.line, bad: [...new Set(v.bad)], drop: [...new Set(v.drop)] }; }
 const VALID = {
   unit: index, mate: index, region: index, elec: index, band: index, opt: (v) => !!v && ['lif', 'after', 'group'].every((k) => flag(v[k])),
   span: one(10, 60, 'all'), sort: one('depth', 'rate', 'area', 'prefers'), acg: one(50, 500), respShow: one('best', 'all'),
-  map: one('links', 'now', 'eeg', 'net', 'strength', 'hubs', 'act'), look: one('surface', 'glass'), elecs: flag, scalp: one('now', 'mean', 'fmri'), clear: flag, conn: one('whole', 'now'), evShow: one('one', 'all'), what: (v) => typeof v === 'string' && /^[a-z]{1,12}$/.test(v), show: one('a', 'b', 'both', 'diff'), a: side, b: side, ev: (v) => typeof v === 'string' && !!v && v.length <= 80, moment: (v) => Number.isFinite(v) && Math.abs(v) <= 10,
+  map: one('links', 'now', 'eeg', 'net', 'strength', 'hubs', 'act'), look: one('surface', 'glass'), elecs: flag, scalp: one('now', 'mean', 'fmri'), clear: flag, conn: one('whole', 'now'), evShow: one('one', 'all'), what: (v) => typeof v === 'string' && /^[a-z]{1,12}$/.test(v), show: one('a', 'b', 'both', 'diff'), a: side, b: side, tab: one('elec', 'parts', 'after'), mend: (v) => !!cleanMend(v), ev: (v) => typeof v === 'string' && !!v && v.length <= 80, moment: (v) => Number.isFinite(v) && Math.abs(v) <= 10,
   cut: (v) => !!v && index(v.region) && list(3)(v.at), turn: list(2), cam: list(3),
   style: (v) => !!cleanStyle(v), tune: (v) => !!T.cleanTune(v),
   lo: hz, hi: hz, gsr: flag, eeg_lo: hz, eeg_hi: hz, reref: flag, cond: (v) => typeof v === 'string' && !!v && v.length <= 80, part: (v) => Array.isArray(v) && v.length === 2 && v.every((x) => Number.isFinite(x) && x >= 0 && x < 1e6) && v[0] < v[1],
@@ -41,7 +43,7 @@ const VALID = {
 // Saved choices come from browser storage, so keep only the ones that make sense
 export function clean(raw) {
   const out = {}; if (!raw || typeof raw !== 'object') return out;
-  for (const k of Object.keys(VALID)) if (Object.hasOwn(raw, k) && VALID[k](raw[k])) out[k] = k === 'opt' ? { lif: raw.opt.lif, after: raw.opt.after, group: raw.opt.group } : k === 'cut' ? { region: raw.cut.region, at: [...raw.cut.at] } : ['part', 'a', 'b'].includes(k) ? [...raw[k]] : k === 'style' ? cleanStyle(raw.style) : k === 'tune' ? T.cleanTune(raw.tune) : raw[k];
+  for (const k of Object.keys(VALID)) if (Object.hasOwn(raw, k) && VALID[k](raw[k])) out[k] = k === 'opt' ? { lif: raw.opt.lif, after: raw.opt.after, group: raw.opt.group } : k === 'cut' ? { region: raw.cut.region, at: [...raw.cut.at] } : ['part', 'a', 'b'].includes(k) ? [...raw[k]] : k === 'style' ? cleanStyle(raw.style) : k === 'tune' ? T.cleanTune(raw.tune) : k === 'mend' ? cleanMend(raw.mend) : raw[k];
   return out;
 }
 export const untie = (set) => Object.fromEntries(Object.entries(set).filter(([k]) => !TIED.includes(k)));
@@ -63,12 +65,12 @@ export function choices(S, get, act, up = () => null, from = () => null, view = 
   fixed('tool', TOOLS.includes(view)); fixed('up', up); fixed('view', view);
   // What's plugged into A or B, or null when that side is chosen in the module itself
   fixed('side', (port) => { const u = up(port); if (!u) return null; const k = sideKind(u.view); return k === 'time' ? ['time', ...u.part] : k === 'type' ? ['type', u.pickedType] : ['event', u.ev]; });
-  fixed('cuts', (kind) => { const f = FILTERS[view], u = up(kind); return { ...u?.cuts?.(kind), ...(f?.kind === kind && { ...Object.fromEntries(f.keys.map((k) => [k, get()[k] ?? S.base?.[k]])), ...(kind === 'eeg' ? { cut: true } : { fcut: true }) }) }; });
+  fixed('cuts', (kind) => { const f = FILTERS[view], u = up(kind); return { ...u?.cuts?.(kind), ...(f?.kind === kind && { ...Object.fromEntries(f.keys.map((k) => [k, get()[k] ?? S.base?.[k]])), ...(kind === 'eeg' ? { cut: true } : { fcut: true }) }), ...(kind === 'eeg' && view === 'clean' && get().mend && { mend: get().mend }) }; });
   of('stretch', () => { const u = view === 'stretch' ? my : up('time'); return u ? u.whole ? null : u.part : null; });
   of('part', () => { const end = S.duration || 1, p = get().part; return p && p[0] < end ? [p[0], Math.min(p[1], end)] : [0, end]; });
   of('whole', () => { const [a, z] = my.part; return a <= 0.05 && z >= (S.duration || 1) - 0.05; });
   const changed = () => { const c = { ...my.cuts('fmri'), ...my.cuts('eeg') }, t = my.stretch; if (T.has(view)) Object.assign(c, T.sent(view, get().tune, 'settings')); return t || Object.keys(c).length ? { ...c, ...(t && { stretch: t }) } : null; };
-  const above = () => (view === 'changed' ? up('versus') : null);          // it shows the comparison it's plugged into, so it uses that one's results
+  const above = () => (view === 'changed' ? up('versus') : view === 'clean' ? { settings: S.base, recs: S.recs } : null);          // cleanup looks at the recording as it is.          // it shows the comparison it's plugged into, so it uses that one's results
   of('settings', () => above()?.settings ?? { ...S.base, ...changed() });
   of('recs', () => { const v = above(); if (v) return v.recs; const c = changed(); if (!c || !S.runs) return S.recs; const s = { ...S.base, ...c }; return Object.fromEntries(['fmri', 'eeg', 'neu', 'coupling', 'ev', 'erp', 'glm'].map((k) => [k, S.runs.get(k, s)])); });
   of('res', () => { const r = my.recs; return !r || r === S.recs ? S.res : { settings: my.settings, fmri: r.fmri?.data, eeg: r.eeg?.data, neu: r.neu?.data, coupling: r.coupling?.data, coupling_error: r.coupling?.error, ev: r.ev?.data, erp: r.erp?.data, glm: r.glm?.data }; });
@@ -86,7 +88,7 @@ export function choices(S, get, act, up = () => null, from = () => null, view = 
   return my;
 }
 // More from Python, kept with the results it belongs to, under a name that says what it's for, such as "neu|12"
-export const partOf = (name) => (name === 'net' ? 'fmri' : /^eeg(\||$)/.test(name) ? 'eeg' : name.startsWith('erp') ? 'erp' : name.startsWith('shape|') ? 'glm' : name.startsWith('cmp.') ? name.slice(4, name.indexOf('|')) : 'neu');
+export const partOf = (name) => (name === 'net' ? 'fmri' : /^(eeg|ica|mend)(\||$)/.test(name) ? 'eeg' : name.startsWith('erp') ? 'erp' : name.startsWith('shape|') ? 'glm' : name.startsWith('cmp.') ? name.slice(4, name.indexOf('|')) : 'neu');
 export const result = (my, name) => my.recs?.[partOf(name)]?.found.get(name) ?? null;
 // Which recording this is, so a card's own neuron is never quietly used on a different one. A number only: nothing about the file is stored.
 export function print(info) {

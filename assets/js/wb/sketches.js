@@ -33,6 +33,7 @@ export const SKETCH = {
   bold: '<path class="c2" d="M3 8c3-6 5 6 8 0s5 6 8 0"/><path class="c1" d="M19 20c5-8 12-8 18 0"/><path class="c2 thin" d="M13 24L25 4" stroke-dasharray="2 2"/>',
   waves: '<path class="c2" d="M3 7l2-3 2 6 2-7 2 6 2-5 2 4"/><path class="c1" d="M21 21c2-8 4-8 6 0s4 8 6 0 2-6 4-2"/><path class="c2 thin" d="M13 24L25 4" stroke-dasharray="2 2"/>',
   stretch: '<path class="c2 w4" opacity=".5" d="M3 14h34"/><path class="c1 w4" d="M13 14h12"/><path class="c1" d="M12 7v14M26 7v14"/>',
+  clean: '<path class="c2" d="M3 9l3-3 3 5 3-9 3 11 3-6 3 4 3-3 3 3 3-2 4 2"/><path class="c1" d="M3 21l3-1 3 2 3-2 3 2 3-2 3 2 3-2 3 2 3-2 4 2"/>',
   compare: '<path class="c2" d="M3 20c5 0 5-9 11-9s7 6 12 6 5-3 11-3"/><path class="c1" d="M3 20c5 0 5-15 11-15s7 9 12 9 5-2 11-2"/>' + base,
   changed: [5, 12, 19].map((y, i) => `<path class="c2 thin" d="M20 ${y}h16"/><path class="c${i < 2 ? 1 : 2} w3" d="M20 ${y}h${[13, -9, 4][i]}"/>`).join('') + '<path class="c2 thin" d="M20 2v22"/>',
   happened: '<path class="c1 w3" d="M5 5v6M17 5v6M30 5v6"/><path class="c2 w3" d="M10 16v6M22 16v6M26 16v6M35 16v6"/>' + base,
