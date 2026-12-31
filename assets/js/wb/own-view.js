@@ -1,13 +1,13 @@
 // Modules people write themselves, and the chart builder. Their code only ever runs in the sandbox (sandbox.js), and only after
 // someone on this computer has pressed Run on exactly that code. What comes back is data: it's drawn, and written as plain text.
-import { niceTicks } from '../plot.js?v=27';
-import { axes, esc, ink, line, num, text } from './panels.js?v=27';
-import { rgb } from './color.js?v=27';
-import { createSandbox } from './sandbox.js?v=27';
-import { BLANK, EXAMPLES, FORMS, MAKES, MOST, TAKES, cleanOwn, mark, nameOk, portOf } from './own.js?v=27';
-import { custom, numbersOf } from './numbers.js?v=27';
-import { train } from './neurons.js?v=27';
-import { result } from './choices.js?v=27';
+import { niceTicks } from '../plot.js?v=28';
+import { axes, esc, ink, line, num, text } from './panels.js?v=28';
+import { rgb } from './color.js?v=28';
+import { createSandbox } from './sandbox.js?v=28';
+import { BLANK, EXAMPLES, FORMS, MAKES, MOST, TAKES, cleanOwn, mark, nameOk, portOf } from './own.js?v=28';
+import { custom, numbersOf } from './numbers.js?v=28';
+import { train } from './neurons.js?v=28';
+import { result } from './choices.js?v=28';
 
 let S; export function connect(state) { S = state; }
 const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; }, plural = (k, one) => `${k.toLocaleString('en')} ${one}${k === 1 ? '' : 's'}`;
@@ -40,7 +40,7 @@ export function createOwn({ cards, told, wrap }) {
   // Has exactly this code been run here before? Worked out once for each version
   function known(own) { const k = key(own); if (!marks.has(k)) { marks.set(k, null); mark(own).then((h) => { marks.set(k, h); told(); }); } const h = marks.get(k); return h ? ok.has(h) : null; }
   async function next() {
-    if (busy || !queue.length) return; const { id, own, values, print } = queue.shift(), r = of(id); box ??= createSandbox({ url: new URL('../../../workbench/sandbox.html?v=27', import.meta.url).href, wrap });
+    if (busy || !queue.length) return; const { id, own, values, print } = queue.shift(), r = of(id); box ??= createSandbox({ url: new URL('../../../workbench/sandbox.html?v=28', import.meta.url).href, wrap });
     const job = box.start({ code: own.code, inputs: values, outs: own.outs, seconds: own.seconds || 10 }); busy = { id, job, print }; r.state = 'running'; told(id); const d = await job.done; busy = null; Object.assign(r, { print, ms: d.ms || 0, text: d.text || '', stale: false, out: d.out || null, error: d.error || null, state: d.stopped ? 'stopped' : d.error ? 'error' : 'done' }); told(id, true); next();
   }
   return {

@@ -1,9 +1,9 @@
 // The "Explain this view" panel, and "Show me", which points at the part of the picture a sentence is about.
-import { el } from './menus.js?v=27';
-import { openPanel, panelKind, section, seg } from './panel.js?v=27';
-import { LEVELS, explain, level } from './explain.js?v=27';
-import * as L from './lfp-view.js?v=27';
-import * as D from './learn-view.js?v=27';
+import { el } from './menus.js?v=28';
+import { openPanel, panelKind, section, seg } from './panel.js?v=28';
+import { LEVELS, explain, level } from './explain.js?v=28';
+import * as L from './lfp-view.js?v=28';
+import * as D from './learn-view.js?v=28';
 
 const STORE = 'neurobridge.level', read = () => { try { return level(localStorage.getItem(STORE)); } catch { return 'new'; } };
 let S; export function connect(state) { S = state; }
