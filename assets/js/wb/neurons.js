@@ -1,7 +1,7 @@
 // The neuron views. Same shape as panels.js: draw(g, w, h), with optional hover, click and drag.
 import { hex, rgb, theme } from './color.js?v=14';
 import { niceTicks } from '../plot.js?v=14';
-import { BAND, FONT, LINE, ink, marker, rateUnit, upright, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc } from './panels.js?v=14';
+import { BAND, FONT, columns, form, yticks, LINE, ink, marker, rateUnit, upright, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc } from './panels.js?v=14';
 import { result } from './choices.js?v=14';
 import { SpikeArt } from './spikes-gl.js?v=14';
 import { correlogram, jitterTest, findLinks } from './pairs.js?v=14';
@@ -17,7 +17,7 @@ export function train(u, my) {
 }
 const trialsOf = (my) => (my.on('trials') ? R(my).trials : null);   // only when they're plugged in
 const unitY = (g, t = rateUnit()) => text(g, t, 4, 7);
-const unsure = (my) => result(my, `neu|${my.unit}`);   // from sure.py, once it has arrived
+const unsure = (my) => result(my, `neu|${my.unit}${my.mark}`);   // from sure.py, once it has arrived
 // Shading for the 95% interval of each bar
 function limits(g, lo, hi, X, Y) { g.beginPath(); for (let i = 0; i < hi.length; i++) { g.lineTo(X(i), Y(hi[i])); g.lineTo(X(i + 1), Y(hi[i])); } for (let i = lo.length - 1; i >= 0; i--) { g.lineTo(X(i + 1), Y(lo[i])); g.lineTo(X(i), Y(lo[i])); } g.closePath(); g.fillStyle = ink.ink; g.globalAlpha = BAND; g.fill(); g.globalAlpha = 1; }
 const most = (a) => { let m = 0; for (const v of a) if (v > m) m = v; return m; };
@@ -81,17 +81,17 @@ export const spikes = {
 const smoothCache = {};
 export const rate = {
   curve(u) {
-    const key = `${R(this.my).v},${u}`; if (smoothCache[key]) return smoothCache[key]; for (const k of Object.keys(smoothCache)) if (!k.startsWith(R(this.my).v + ',')) delete smoothCache[k];
-    const D = N().duration, n = Math.min(1200, Math.max(60, Math.round(D / 0.25))), step = D / n, c = new Float64Array(n), q = train(u), out = new Float64Array(n), sd = Math.max(1, 0.5 / step), r = Math.ceil(3 * sd);
+    const key = `${R(this.my).v},${u},${this.my.tune('smooth')}`; if (smoothCache[key]) return smoothCache[key]; for (const k of Object.keys(smoothCache)) if (!k.startsWith(R(this.my).v + ',')) delete smoothCache[k];
+    const D = N().duration, n = Math.min(1200, Math.max(60, Math.round(D / 0.25))), step = D / n, c = new Float64Array(n), q = train(u), out = new Float64Array(n), sd = Math.max(1, this.my.tune('smooth') / step), r = Math.ceil(3 * sd);
     for (const t of q) c[Math.min(n - 1, Math.floor(t * N().tick / step))]++;
     for (let i = 0; i < n; i++) { let s = 0, k = 0; for (let j = -r; j <= r; j++) if (i + j >= 0 && i + j < n) { const e = Math.exp(-0.5 * (j / sd) ** 2); s += e * c[i + j]; k += e; } out[i] = s / k / step; }
     return (smoothCache[key] = { y: out, step });
   },
   draw(g, w, h) {
     unitY(g); const b = { ...timeBox(w, h, 38), t: 20 }, { y, step } = this.curve(this.my.unit), c = unsure(this.my)?.curve, top = Math.max(most(y), c ? most(c.hi) : 0, 1), X = (t) => b.l + t / S.duration * (b.r - b.l), { Y, lo, hi } = upright(b, top * 1.05, top);
-    axes(g, b, timeTicks(0, S.duration, Math.max(3, w / 70)), niceTicks(lo, hi, Math.max(2, h / 45)), clock, String, '', X, Y); trialStrip(g, this.my, { ...b, t: b.t + 4 }, X, 0, S.duration);
+    const bar = form('lines') === 'bars'; axes(g, b, timeTicks(0, S.duration, Math.max(3, w / 70)), yticks(lo, hi, Math.max(2, h / 45)), clock, String, '', X, Y); trialStrip(g, this.my, { ...b, t: b.t + 4 }, X, 0, S.duration);
     if (c) { g.beginPath(); c.hi.forEach((v, i) => g.lineTo(X((i + 0.5) * step), Y(v))); for (let i = c.lo.length - 1; i >= 0; i--) g.lineTo(X((i + 0.5) * step), Y(c.lo[i])); g.closePath(); g.fillStyle = ink.neu; g.globalAlpha = BAND; g.fill(); g.globalAlpha = 1; }
-    line(g, Array.from(y, (v, i) => [X((i + 0.5) * step), Y(v)]), ink.neu); cursor(g, X(S.t), b.t, b.b);
+    const at = Array.from(y, (v, i) => [X((i + 0.5) * step), Y(v)]); bar ? columns(g, at, b.b, ink.neu) : line(g, at, ink.neu); cursor(g, X(S.t), b.t, b.b);
   },
   hover(x, y, w) { const t = timeHit(x, w, 38); if (t === null) return null; const c = this.curve(this.my.unit), i = Math.min(c.y.length - 1, Math.floor(t / c.step)); return `${clock(t)}<br><b>${c.y[i].toFixed(1)}</b> spikes per second${unsure(this.my) ? `<br>95% interval ${unsure(this.my).curve.lo[i].toFixed(1)} to ${unsure(this.my).curve.hi[i].toFixed(1)}` : ''}`; },
   click(x, y, w) { const t = timeHit(x, w, 38); if (t !== null) this.my.act.time(t); }, scrub: true,
@@ -115,7 +115,7 @@ export const response = {
   best() { return Math.max(0, R(this.my).trials.labels.indexOf(this.my.pickedType)); },      // the type along the cable, or the one it prefers
   boxes(w, h) { const m = Math.round((h - 48) * 0.5); return [{ l: 44, r: w - 12, t: 8, b: 8 + m }, { l: 44, r: w - 12, t: 26 + m, b: h - 32 }]; },
   draw(g, w, h) {
-    const q = result(this.my, `resp|${this.my.unit}`); if (!q) return none(g, w, h, 'Working…');
+    const q = result(this.my, `resp|${this.my.unit}${this.my.mark}`); if (!q) return none(g, w, h, 'Working…');
     const T = R(this.my).trials, [a, b] = this.boxes(w, h), X = (t) => b.l + (t + q.pre) / (q.pre + q.post) * (b.r - b.l), k = T.labels.length, best = this.best(), one = this.my.respShow === 'best' && k > 1, nb = q.times.length;
     g.fillStyle = ink.grid; g.fillRect(X(0), a.t, X(Math.min(q.length, q.post)) - X(0), b.b - a.t);
     // each trial's spikes, grouped by condition
@@ -129,14 +129,14 @@ export const response = {
     text(g, String(rows.length), a.l - 6, a.t + 6, { align: 'right' }); text(g, 'trials', a.l - 6, a.t + 20, { align: 'right' }); text(g, rateUnit(), 4, b.t - 7);
     let top = 1; for (let c = 0; c < k; c++) for (let i = 0; i < nb; i++) top = Math.max(top, one && c === best && Number.isFinite(q.hi[c * nb + i]) ? q.hi[c * nb + i] : q.mean[c * nb + i]);
     const { Y, lo, hi } = upright(b, top * 1.05, top), pts = (m, c) => Array.from({ length: nb }, (_, i) => [X(q.times[i]), Y(m[c * nb + i])]);
-    axes(g, b, niceTicks(-q.pre, q.post, Math.max(3, w / 80)), niceTicks(lo, hi, 3), (t) => String(+t.toFixed(2)).replace('-', '−'), String, zero(T), X, Y);
+    axes(g, b, niceTicks(-q.pre, q.post, Math.max(3, w / 80)), yticks(lo, hi, 3), (t) => String(+t.toFixed(2)).replace('-', '−'), String, zero(T), X, Y);
     if (one) {
       const rest = Array.from({ length: nb }, (_, i) => { let m = 0; for (let c = 0; c < k; c++) if (c !== best) m += q.mean[c * nb + i]; return [X(q.times[i]), Y(m / (k - 1))]; }); line(g, rest, ink.axis, 1.5);
-      const col = ink.trial; if (Number.isFinite(q.lo[best * nb])) { g.beginPath(); pts(q.hi, best).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); pts(q.lo, best).reverse().forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.globalAlpha = 0.25; g.fillStyle = col; g.fill(); g.globalAlpha = 1; } line(g, pts(q.mean, best), col);
+      const col = ink.trial; if (form('lines') === 'bars') columns(g, pts(q.mean, best), b.b, col, pts(q.lo, best), pts(q.hi, best)); else { if (Number.isFinite(q.lo[best * nb])) { g.beginPath(); pts(q.hi, best).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); pts(q.lo, best).reverse().forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.globalAlpha = 0.25; g.fillStyle = col; g.fill(); g.globalAlpha = 1; } line(g, pts(q.mean, best), col); }
     } else for (let c = 0; c < k; c++) line(g, pts(q.mean, c), condColor(c, T), k > 1 ? 1.75 : LINE);
     marker(g, [[X(0), a.t], [X(0), b.b]]);
   },
-  hover(x, y, w, h) { const q = result(this.my, `resp|${this.my.unit}`), [, b] = this.boxes(w, h); if (!q || y < b.t - 6 || x < b.l || x > b.r) return null; const nb = q.times.length, i = Math.min(nb - 1, Math.floor((x - b.l) / (b.r - b.l) * nb)), c = this.best(), at = c * nb + i, T = R(this.my).trials; return `${ms(q.times[i] * 1e3)}${T.labels.length > 1 ? ', ' + esc(kind(c, T)) : ''}<br><b>${q.mean[at].toFixed(1)}</b> spikes per second${Number.isFinite(q.lo[at]) ? `<br>95% interval ${q.lo[at].toFixed(1)} to ${q.hi[at].toFixed(1)}` : ''}`; },
+  hover(x, y, w, h) { const q = result(this.my, `resp|${this.my.unit}${this.my.mark}`), [, b] = this.boxes(w, h); if (!q || y < b.t - 6 || x < b.l || x > b.r) return null; const nb = q.times.length, i = Math.min(nb - 1, Math.floor((x - b.l) / (b.r - b.l) * nb)), c = this.best(), at = c * nb + i, T = R(this.my).trials; return `${ms(q.times[i] * 1e3)}${T.labels.length > 1 ? ', ' + esc(kind(c, T)) : ''}<br><b>${q.mean[at].toFixed(1)}</b> spikes per second${Number.isFinite(q.lo[at]) ? `<br>95% interval ${q.lo[at].toFixed(1)} to ${q.hi[at].toFixed(1)}` : ''}`; },
 };
 
 // ------------------------------------------------------------- tuning curve
@@ -145,10 +145,10 @@ export const tuning = {
     const t = R(this.my).tuning, T = R(this.my).trials, k = T.labels.length, u = this.my.unit, b = { l: 40, r: w - 14, t: 18, b: h - 36 }, wrap = T.angle && !T.orientation && k > 2 && Math.abs(360 - (T.angle[k - 1] + T.angle[1] - T.angle[0]) - T.angle[0]) < 1;
     const idx = [...Array(k).keys(), ...(wrap ? [0] : [])], at = (m, c) => m[u * k + c], ends = idx.map((c) => Math.max(at(t.mean, c), at(t.hi, c) || 0)), top = Math.max(...ends, t.base[u] || 0, 0.5);
     const X = (i) => b.l + (i + 0.5) / idx.length * (b.r - b.l), { Y, lo, hi } = upright(b, top * 1.08, top), skip = Math.ceil(idx.length * 42 / (b.r - b.l));
-    axes(g, b, [...idx.keys()].filter((i) => i % skip === 0), niceTicks(lo, hi, Math.max(2, h / 50)), (i) => T.labels[idx[i]], String, T.title, X, Y);
+    axes(g, b, [...idx.keys()].filter((i) => i % skip === 0), yticks(lo, hi, Math.max(2, h / 50)), (i) => T.labels[idx[i]], String, T.title, X, Y);
     unitY(g); if (t.base[u] !== null) marker(g, [[b.l, Y(t.base[u])], [b.r, Y(t.base[u])]]);
-    const num_ = T.angle || T.labels.every((l) => l !== '' && !Number.isNaN(+l)); if (num_) line(g, idx.map((c, i) => [X(i), Y(at(t.mean, c))]), ink.trial);
-    idx.forEach((c, i) => { const x = X(i); if (Number.isFinite(at(t.lo, c))) line(g, [[x, Y(at(t.lo, c))], [x, Y(at(t.hi, c))]], ink.trial, 1.5); g.beginPath(); g.arc(x, Y(at(t.mean, c)), c === t.best[u] ? 5 : 3.5, 0, 7); g.fillStyle = ink.trial; g.fill(); g.strokeStyle = ink.plot; g.lineWidth = 1; g.stroke(); });
+    const num_ = T.angle || T.labels.every((l) => l !== '' && !Number.isNaN(+l)); const col = form('dots') === 'bars'; if (col) columns(g, idx.map((c, i) => [X(i), Y(at(t.mean, c))]), b.b, ink.trial, idx.map((c, i) => [X(i), Y(at(t.lo, c))]), idx.map((c, i) => [X(i), Y(at(t.hi, c))])); else if (num_) line(g, idx.map((c, i) => [X(i), Y(at(t.mean, c))]), ink.trial);
+    if (!col) idx.forEach((c, i) => { const x = X(i); if (Number.isFinite(at(t.lo, c))) line(g, [[x, Y(at(t.lo, c))], [x, Y(at(t.hi, c))]], ink.trial, 1.5); g.beginPath(); g.arc(x, Y(at(t.mean, c)), c === t.best[u] ? 5 : 3.5, 0, 7); g.fillStyle = ink.trial; g.fill(); g.strokeStyle = ink.plot; g.lineWidth = 1; g.stroke(); });
     const mine = T.labels.indexOf(this.my.cond); if (mine >= 0) { g.beginPath(); g.arc(X(mine), Y(at(t.mean, mine)), 9, 0, 7); g.strokeStyle = ink.ink; g.lineWidth = 2; g.stroke(); }   // the type chosen here, to send along a cable
     this.X = X; this.idx = idx; this.b = b;
   },
@@ -161,28 +161,29 @@ function bars(g, b, vals, X, Y, color) { const bw = Math.max(1, X(1) - X(0) - 0.
 export const gaps = {
   data(my) { const s = train(my.unit, my), n = 60, c = new Float64Array(n), lo = Math.log10(0.5), hi = 4; let k = 0; for (let i = 1; i < s.length; i++) { const x = (Math.log10((s[i] - s[i - 1]) * N().tick * 1e3 + 1e-9) - lo) / (hi - lo) * n; if (x < n) c[Math.max(0, Math.floor(x))]++; k++; } return { c: c.map((v) => v / k * 100), lo, hi, n }; },
   draw(g, w, h) {
-    const d = this.data(this.my), e = unsure(this.my)?.gaps, b = { l: 40, r: w - 12, t: 10, b: h - 34 }, top = Math.max(...d.c, e ? most(e.hi) : 0, 0.1), X = (i) => b.l + i / d.n * (b.r - b.l), { Y, hi } = upright(b, top * 1.05, top), at = (m) => X((Math.log10(m) - d.lo) / (d.hi - d.lo) * d.n);
-    g.fillStyle = ink.fast; g.fillRect(b.l, b.t, at(1.5) - b.l, b.b - b.t);
-    axes(g, b, [1, 10, 100, 1000, 10000], niceTicks(0, hi, 3), (m) => (m < 1000 ? `${m} ms` : `${m / 1000} s`), (v) => `${v}%`, 'gap to the next spike', (m) => Math.min(at(m), b.r - 8), Y); bars(g, b, d.c, X, Y); if (e) limits(g, e.lo, e.hi, X, Y);
+    const d = this.data(this.my), e = unsure(this.my)?.gaps, b = { l: 40, r: w - 12, t: 10, b: h - 34 }, top = Math.max(...d.c, e ? most(e.hi) : 0, 0.1), X = (i) => b.l + i / d.n * (b.r - b.l), { Y, lo, hi } = upright(b, top * 1.05, top), at = (m) => X((Math.log10(m) - d.lo) / (d.hi - d.lo) * d.n);
+    g.fillStyle = ink.fast; g.fillRect(b.l, b.t, at(this.my.tune('refractory')) - b.l, b.b - b.t);
+    axes(g, b, [1, 10, 100, 1000, 10000], yticks(lo, hi, 3), (m) => (m < 1000 ? `${m} ms` : `${m / 1000} s`), (v) => `${v}%`, 'gap to the next spike', (m) => Math.min(at(m), b.r - 8), Y); form('bars') === 'bars' ? bars(g, b, d.c, X, Y) : line(g, Array.from(d.c, (v, i) => [X(i + 0.5), Y(v)]), ink.neu); if (e) limits(g, e.lo, e.hi, X, Y);
   },
   hover(x, y, w) { const d = this.data(this.my), i = Math.floor((x - 40) / (w - 52) * d.n); if (i < 0 || i >= d.n) return null; const e = (k) => 10 ** (d.lo + k / d.n * (d.hi - d.lo)), f = (m) => (m < 1000 ? `${m.toPrecision(2)} ms` : `${(m / 1000).toPrecision(2)} s`); return `${f(e(i))} to ${f(e(i + 1))}<br><b>${d.c[i].toFixed(1)}%</b> of gaps${unsure(this.my) ? `<br>95% interval ${unsure(this.my).gaps.lo[i].toFixed(1)} to ${unsure(this.my).gaps.hi[i].toFixed(1)}%` : ''}`; },
 };
-const lagAxes = (g, b, half, X, Y, top) => axes(g, b, [-half, -half / 2, 0, half / 2, half], niceTicks(0, top, 3), (v) => (v < 0 ? '−' : '') + Math.abs(v), String, 'ms', X, Y);
+const lagAxes = (g, b, half, X, Y, top, low = 0) => axes(g, b, [-half, -half / 2, 0, half / 2, half], yticks(low, top, 3), (v) => (v < 0 ? '−' : '') + Math.abs(v), String, 'ms', X, Y);
 const autoc = new Map();
 export const rhythm = {
   data() { const half = this.my.acg, step = half > 100 ? 5 : 1, s = train(this.my.unit, this.my); return keep(autoc, `${R(this.my).v},${this.my.unit},${half}`, () => ({ c: Array.from(correlogram(s, s, Math.round(step / 1e3 / N().tick), half / step, true), (v) => v / s.length / (step / 1e3)), half, step })); },
-  draw(g, w, h) { unitY(g); const d = this.data(), e = unsure(this.my)?.delays[this.my.acg], n = d.c.length, b = { l: 40, r: w - 12, t: 18, b: h - 34 }, top = Math.max(...d.c, e ? most(e.hi) : 0, 1), U = (i) => b.l + i / n * (b.r - b.l), { Y, hi } = upright(b, top * 1.05, top); lagAxes(g, b, d.half, (v) => Math.max(b.l + 8, Math.min(b.r - 8, U(v / d.step + (n - 1) / 2 + 0.5))), Y, hi); bars(g, b, d.c, U, Y); if (e) limits(g, e.lo, e.hi, U, Y); marker(g, [[b.l, Y(R(this.my).rate[this.my.unit])], [b.r, Y(R(this.my).rate[this.my.unit])]], ink.ink); },
+  draw(g, w, h) { unitY(g); const d = this.data(), e = unsure(this.my)?.delays[this.my.acg], n = d.c.length, b = { l: 40, r: w - 12, t: 18, b: h - 34 }, top = Math.max(...d.c, e ? most(e.hi) : 0, 1), U = (i) => b.l + i / n * (b.r - b.l), { Y, lo, hi } = upright(b, top * 1.05, top); lagAxes(g, b, d.half, (v) => Math.max(b.l + 8, Math.min(b.r - 8, U(v / d.step + (n - 1) / 2 + 0.5))), Y, hi, lo); form('bars') === 'bars' ? bars(g, b, d.c, U, Y) : line(g, d.c.map((v, i) => [U(i + 0.5), Y(v)]), ink.neu); if (e) limits(g, e.lo, e.hi, U, Y); marker(g, [[b.l, Y(R(this.my).rate[this.my.unit])], [b.r, Y(R(this.my).rate[this.my.unit])]], ink.ink); },
   hover(x, y, w) { const d = this.data(), i = Math.floor((x - 40) / (w - 52) * d.c.length), v = (i - (d.c.length - 1) / 2) * d.step; return i < 0 || i >= d.c.length ? null : `${Math.abs(v)} ms ${v < 0 ? 'before' : 'after'} a spike<br><b>${d.c[i].toFixed(1)}</b> spikes per second${unsure(this.my) && v ? `<br>95% interval ${unsure(this.my).delays[this.my.acg].lo[i].toFixed(1)} to ${unsure(this.my).delays[this.my.acg].hi[i].toFixed(1)}` : ''}`; },
 };
 const pairc = new Map();
 // Bars are half a millisecond wide, or the nearest whole number of the file's own clock steps. Bars that hold different numbers
 // of steps would go up and down by themselves, and look like timing. ms: how wide a bar is. half: bars on each side.
-export function pairGrid({ tick, grid }) {
-  if (!grid) return { ms: 0.5, half: 50, step: Math.round(5e-4 / tick), window: Math.round(0.01 / tick), to: (s) => s };
+export function pairGrid({ tick, grid }, wide = 0.01) {
+  if (!grid) return { ms: 0.5, half: 50, step: Math.round(5e-4 / tick), window: Math.round(wide / tick), to: (s) => s };
   const u = grid / tick, step = Math.max(1, Math.round(5e-4 / grid)), ms = step * grid * 1e3;
-  return { ms, half: Math.round(25 / ms), step, window: Math.round(0.01 / grid), to: (s, first) => { const off = first - Math.floor(first / u) * u; return Int32Array.from(s, (t) => Math.round((t - off) / u)); } };
+  return { ms, half: Math.round(25 / ms), step, window: Math.max(2, Math.round(wide / grid)), to: (s, first) => { const off = first - Math.floor(first / u) * u; return Int32Array.from(s, (t) => Math.round((t - off) / u)); } };
 }
-export const pairTest = (a, b, my) => keep(pairc, `${R(my).v},${a},${b}`, () => { const q = pairGrid(N()), f = N().ticks[0], x = q.to(train(a, my), f), y = q.to(train(b, my), f); return { ...jitterTest(x, y, q.step, q.half, q.window, x.length > 30000 ? 200 : 1000, 1, Math.max(1, Math.round(5 / q.ms))), ms: q.ms, half: q.half }; });
+const windowOf = (my) => (my.view === 'pair' ? my.tune('window') : 10);
+export const pairTest = (a, b, my) => keep(pairc, `${R(my).v},${a},${b},${windowOf(my)}`, () => { const q = pairGrid(N(), windowOf(my) / 1e3), f = N().ticks[0], x = q.to(train(a, my), f), y = q.to(train(b, my), f); return { ...jitterTest(x, y, q.step, q.half, q.window, x.length > 30000 ? 200 : 1000, 1, Math.max(1, Math.round(5 / q.ms))), ms: q.ms, half: q.half }; });
 // Is this pair probably one neuron, listed twice? Then its share of matching spikes, or 0
 export const twin = (a, b) => (N().twins || []).find(([x, y]) => (x === a && y === b) || (x === b && y === a))?.[2] || 0;
 export const pair = {

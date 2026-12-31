@@ -42,7 +42,7 @@ export function sides(my) {
 // What to ask Python for, and the name its answer is kept under. Everything the answer rests on is in one or the other.
 export function ask(my) {
   const id = what(my), w = WHAT[id], { a, b } = sides(my); if (!a || !b) return null; const timed = a[0] === 'time' && b[0] === 'time';
-  const part = w.of === 'neu' ? 'neu' : id === 'active' || id === 'actbrain' ? 'glm' : w.of === 'fmri' ? 'fmri' : id === 'erp' || !timed ? 'erp' : 'eeg', args = { what: w.call, a, b, ...(w.call === 'response' && { unit: my.unit }), ...(w.call === 'erp' && timed && { ev: my.ev }) };
+  const part = w.of === 'neu' ? 'neu' : id === 'active' || id === 'actbrain' ? 'glm' : w.of === 'fmri' ? 'fmri' : id === 'erp' || !timed ? 'erp' : 'eeg', args = { what: w.call, a, b, ...(w.call === 'response' && { unit: my.unit }), ...(w.call === 'erp' && timed && { ev: my.ev }), ...Object.fromEntries(Object.entries(my.sends('arg')).filter(([k]) => (k === 'form' ? w.draw === 'lines' : id === 'response'))) };
   return { part, args, key: `cmp.${part}|${JSON.stringify(args)}` };
 }
 export const got = (my) => { const q = ask(my); return q ? result(my, q.key) : null; };

@@ -6,10 +6,10 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** `main`
+- **Branch:** `item-3-settings` (not merged. `main` has items 1 and 2, live)
 - **Done:** setup, and items 1 and 2
-- **Half finished:** nothing
-- **Next step:** start item 3 on the branch `item-3-settings`
+- **Half finished:** item 3. Written: engine settings, measured (`python/measure/settings.py`, `pairs.mjs`), the table of settings (`tune.js`), its panel (`tune-panel.js`), chart styles and log axes (`styles.js`, `panels.js`, `neurons.js`), and `tests/tune.test.mjs`. **Not yet opened in a browser, and the click-through suite hasn't been run on it.**
+- **Next step:** run `python3 tests/all.py` and fix what fails. Look at every setting and chart style in dark, light and phone width. Write `tests/e2e/tuning_part.py` (change, mark, one-click reset, undo, reload, "Rough guide" outside the tested range, exports and script agree). Update README and CLAUDE.md, raise `?v=14` to 15, merge, check the live page, then start item 4 on `item-4-commands`
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
@@ -58,6 +58,7 @@ Added as they are made, newest last.
 - 2026-12-31: Installing on this computer never uses other accounts. If a GitHub step fails, it isn't retried: the owner gets the command to run, and building goes on.
 - 2026-12-31: Fonts load in the background. Before, a stalled font server stopped the whole Workbench from starting.
 - 2026-12-31: Compare is one module that shows ten measures itself, rather than a switch on ten other views. The difference is always B minus A. Connections can only be compared between stretches of time, because a few seconds after each event is too little to work out a connection.
+- 2026-12-31: Settings belong to each module, under ⋯, Settings. Each offers a fixed list of values, so every one inside the tested range was measured or lies between two that were. Values outside it are allowed and show "Rough guide". The 0.05 cutoff itself can't be changed.
 
 ## Left out, and why
 
