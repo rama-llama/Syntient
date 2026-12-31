@@ -60,6 +60,14 @@ Each view is a module you can put anywhere:
 - **What changed most?** plugs into it and lists the clearest changes first. Click one to choose it in the other views. Changes that could be chance are faint.
 - Two single stretches of time can't separate a real difference from slow drift, so that is never called clear.
 
+**Simulation lab.** Choose **Data → Simulation lab** to build neurons and networks yourself. It starts empty, or from one of five starters: one neuron, steps and a tuning curve, a balanced network, a rhythm made by inhibition, and a synapse that learns.
+
+- Add **Neuron**, **Group of neurons**, **Input** and **Synapse** modules and join them with cables. To connect a group to itself, run a cable from it to a synapse and back. **Values** on each module lists every number, with its unit.
+- Neurons can be leaky integrate-and-fire, adaptive exponential, Izhikevich or Hodgkin-Huxley. Synapses can excite, inhibit, tire, build up, or learn from spike timing.
+- What the **Recorder** keeps works in the same views as a real recording, and always says it's simulated. Steps of several strengths count as trials.
+- Up to 1,000 neurons and 400,000 connections. 1,000 neurons for 10 seconds took 1.4 seconds in Chrome on the laptop it was built on. The recorder keeps up to 300 neurons.
+- It says when the time step is too big, and by how much. **Luck** sets the random numbers, so the same number gives the same run.
+
 **Workspace** keeps several named canvases for each kind of recording, each with its modules, cables, settings and panels.
 
 - **Export** saves one as a small file to share. It holds the layout and settings only: no recording data, file names, folders, or names of trials and events. Titles or notes that look like a file name or a web address are left out, and it tells you.
@@ -147,6 +155,9 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - Spikes with brain waves: Morlet wavelets, 26 rhythms from 2 to 100 Hz. How strongly spikes follow a rhythm is the pairwise phase consistency (Vinck et al., 2010), which doesn't grow when there are few spikes. The test slides the spikes along the recording 500 times, and one bar covers all rhythms, or all moments around the spike, at once. Intervals leave out one twentieth of the recording at a time. LFP is read at up to 16 channels and about 1,000 samples a second.
 
   Measured on made-up recordings (`python/measure/lfp.py`): with no link, following a rhythm raised a false alarm 3 to 7% of the time, and the wave around spikes 3 to 7%, in even, slow, drifting and rhythmic waves. A weak link was found every time with 320 spikes or more, and a third of the time with 80. Intervals held the truth 94 to 96% of the time, or 89% with 80 spikes. In the simulated sample, all 37 neurons built to follow nothing seemed to follow something within 100 µm of their own electrode, at frequencies as low as 2 Hz. Further away, 5 of 37 still did, but only 1 below 50 Hz, so nothing at 50 Hz or above is called clear.
+- Simulation lab: conductance-based networks, stepped forward with exponential Euler (plain Euler for Izhikevich). Published values are the usual ones: Brette & Gerstner (2005), Izhikevich (2007) and Hodgkin & Huxley (1952). Short-term change follows Tsodyks & Markram, and learning uses pairs of spikes. The time step is judged by running each neuron alone at that step and at one eighth of it: over 5% difference in how often it fires is too much.
+
+  The page runs `wasm/lab.c`. `python/neurobridge/lab.py` does the same sums slowly, and the tests check that both give exactly the same spikes. It was also checked against the leaky neuron's formula, SciPy's own solution of the two adapting neurons, the squid axon's known firing rate, and the steady state of a tiring synapse. The balanced network fires irregularly (variation near 1) with almost no link between neurons (0.02). The rhythm slows from 43 to 29 Hz when inhibition lasts twice as long, and disappears without inhibition.
 - Compare: every difference is B minus A with a 95% interval. Numbers for each neuron, region or electrode use Welch's t, adjusted for everything compared. Curves and maps shuffle the labels 400 times and judge touching points together. When one kind of trial comes in runs, each run counts once, or whole runs are shuffled, and with too few runs the page gives no verdict. Two correlations are compared on Fisher's z, counting independent samples in each stretch, with Zou's (2007) interval for the difference.
 
   Measured on made-up data with nothing different (`python/measure/compare.py`): false alarms were 1 to 6% for rates, one neuron's response, EEG after events and spectra, 0 to 6% for scalp maps, links and activation. In runs they were 1 to 6%, but a real EEG difference was found only 40 to 48% of the time there, because runs leave fewer ways to shuffle. Two single stretches of a neuron that slowly drifts gave a false difference up to 100% of the time, which is why they are never called clear.
@@ -172,6 +183,7 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - The scan should already be cleaned and aligned (for example with fMRIPrep). EEG recorded inside a scanner needs its scanner artifacts removed first.
 - Cleanup was only tested on made-up EEG. Notching out the power line also removes any brain signal within 1 Hz of it. Trigger pulses, sweating, electrode pops and scanner artifacts aren't looked for.
 - LFP was only tested on made-up recordings, where spikes leak into nearby electrodes in a simple way. The 100 µm rule comes from there. A real neuron may leak further. A link between spikes and waves can also come from trials that move both, or from far away.
+- A simulation shows what a model does, not what a brain does. The lab's neurons are points, without branches, and it doesn't make brain waves (LFP). Learning from spike timing depends on many choices that brains may make differently.
 - The nearest electrode isn't the source of a region's activity. There is no source localization yet.
 - The brain surface is a drawing. Region positions are real, the folds aren't.
 - The sample is simulated. This is a research tool and isn't for diagnosis.
@@ -213,6 +225,7 @@ assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), keys.js, 
                        sure.js (the "How sure?" line), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
 assets/css/theme.css   every color, font and corner, for eight themes in dark and light
 wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm
+wasm/lab.c             the simulation lab, compiled to assets/js/wb/lab.wasm (gives the same spikes as python/neurobridge/lab.py)
 wasm/model.c           the model neuron, compiled to assets/js/wb/model.wasm (checked against python/neurobridge/model.py)
 workbench/             the page
 ```
@@ -265,6 +278,7 @@ python3 tests/e2e/workbench_e2e.py     # clicks through the workbench (needs pla
 python3 python/tests/test_compare.py   # comparing two conditions
 python3 python/tests/test_clean.py     # EEG cleanup on recordings with a known answer
 python3 python/tests/test_lfp.py       # reading LFP, and spikes that do and don't follow it
+python3 python/tests/test_lab.py       # the simulation lab against formulas, SciPy and the fast version
 python3 tests/all.py                   # all of these at once, side by side
 ```
 

@@ -6,10 +6,10 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** `item-7-simulation` (`main` has items 1 to 6, live)
-- **Done:** setup, and items 1 to 6
+- **Branch:** `item-8-modules` (`main` has items 1 to 7, live)
+- **Done:** setup, and items 1 to 7
 - **Half finished:** nothing
-- **Next step:** item 7, the simulation lab. Read its section below, design it, and write the design here before the code
+- **Next step:** item 8, build your own modules. Read its section below. Security comes first: build the sandbox and the hostile tests before the editor
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
@@ -20,7 +20,7 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 - [x] 4. Commands and workspaces
 - [x] 5. EEG cleanup
 - [x] 6. Spikes with brain waves
-- [ ] 7. Simulation lab
+- [x] 7. Simulation lab
 - [ ] 8. Build your own modules
 - [ ] 9. Machine learning
 - [ ] 10. Send to other tools
@@ -64,10 +64,13 @@ Added as they are made, newest last.
 - 2026-12-31: A messy simulated EEG was added as a third sample, so the usual sample and every number measured on it stay the same.
 - 2026-12-31: The usual LFP channel is the nearest one over 100 micrometres from the neuron. Closer than that, no rhythm is ever called clear, because every neuron built to follow nothing seemed to follow something there.
 - 2026-12-31: LFP is kept at up to 16 channels, spread along the probe, and about 1,000 samples a second, to keep the page quick.
+- 2026-12-31: The simulation lab has its own canvas. Its recorder takes the place of a recording, so a simulation can't be compared side by side with a real one yet.
+- 2026-12-31: Networks stop at 1,000 neurons and 400,000 connections, and the recorder keeps 300 neurons. That was measured: 1.4 seconds for every answer, no frame over 33 ms.
 
 ## Left out, and why
 
 - BioSemi trigger codes (the Status channel of a plain `.bdf`) aren't read as events. The plan asks for BDF+ annotations only.
+- The simulation lab makes no LFP. A stand-in would be easy, but how spikes become brain waves is disputed, and it could mislead.
 
 ## Waiting for approval
 
