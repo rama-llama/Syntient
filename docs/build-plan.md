@@ -6,10 +6,10 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** `main`
-- **Done:** setup
-- **Half finished:** nothing
-- **Next step:** start item 1 on the branch `item-1-events`
+- **Branch:** `item-1-events`
+- **Done:** setup, including the WebAssembly linker
+- **Half finished:** item 1, nothing written yet
+- **Next step:** write `python/neurobridge/events.py` (reading event tables and EDF+/BDF+ annotations) with its tests
 
 ## Checklist
 
@@ -31,6 +31,7 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 These change or add to the message below. Where they differ, these win.
 
 - **Installing:** libraries and tools may be installed without asking again, from official sources only, after checking they are safe. **No recordings or datasets**, for any reason, without approval.
+- **This computer:** work only inside the owner's own account. No Homebrew (it belongs to another account), no `sudo`, no passwords, and nothing else on the disk is changed. New tools go in `~/.local`.
 - **Licenses:** anything installed, reused or copied must have a clear license that allows commercial use. Record it in `docs/third-party.md` with its source and what it asks for. Never copy code that has no clear license.
 - **False alarms:** up to 8% measured is accepted where the cutoff is 0.05. Above that, fix the method or show "Rough guide".
 - **Real recordings:** leave `recordings/` alone. The owner will test with them.
@@ -47,7 +48,7 @@ These change or add to the message below. Where they differ, these win.
 
 Added as they are made, newest last.
 
-- 2026-12-31: The WebAssembly linker comes from LLVM's own signed release, not Homebrew, because Homebrew on this computer belongs to another account.
+- 2026-12-31: The WebAssembly linker (`lld` 23.1.5) comes from LLVM's own release. Its checksum and build signature were checked, and only the linker was kept, in `~/.local/share/llvm-lld-23.1.5`. Rebuilding both C files with it passes every page test.
 
 ## Left out, and why
 
