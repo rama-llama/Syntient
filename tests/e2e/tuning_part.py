@@ -34,7 +34,7 @@ def tuning(p, URL):
 
     # 15b. Pictures of the answer: exports and the script use the same settings, and they come back after a reload
     row = {r[0]: r for r in csv.reader(export(g, "How sure we are").splitlines())}; assert "Changed settings: width of each step 100 ms (usually 20 ms)" in row["Response to trials"][1] and row["Two neurons"][3] == "Rough guide"
-    code = export(g, "Python script"); compile(code, "s.py", "exec"); assert 'tune={"smooth":10}' in code and 'tune={"least":5}' in code
+    code = export(g, "Python script"); compile(code, "s.py", "exec"); assert 'tune={"smooth": 10}' in code and 'tune={"least": 5}' in code
     with tempfile.TemporaryDirectory() as d: subprocess.run([sys.executable, "-c", code], cwd=d, env={"PYTHONPATH": str(ROOT / "python"), "PATH": "/usr/bin:/bin"}, check=True, capture_output=True)
     was = {c: text(g, c) for c in ("gaps", "rhythm", "rate", "pair")}; g.reload(); g.wait_for_selector("#v-pair"); settled(g); assert {c: text(g, c) for c in was} == was; expect(changed(g, "rhythm")).to_contain_text("5% (usually 3%)")
 

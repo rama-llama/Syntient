@@ -59,7 +59,7 @@ def comparing(p, URL):
     add(g, "waves"); was = text(g, "compare"); plug(g, "compare", "eeg", "waves"); g.fill("#v-waves input >> nth=1", "12"); g.keyboard.press("Tab"); g.wait_for_timeout(80); settled(g); assert text(g, "compare") != was; expect(fed(g, "compare")).to_have_text("Uses only EEG 1 to 12 Hz")
     rows = list(csv.reader(export(g, "Comparison: EEG after events").splitlines())); assert "A: “Blank”. B: “Sound”" in ",".join(rows[0]) and rows[1][0] == "what" and len(rows) == 33
     q = s.compare("erp", ev("Blank"), ev("Sound"), settings=dict(cut=True, eeg_lo=1, eeg_hi=12)); assert abs(float(rows[2][3]) - q["rank"]["diff"][0]) < 1e-3
-    code = export(g, "Python script"); compile(code, "script.py", "exec"); assert 's.compare(what="erp", a=["event","Blank"], b=["event","Sound"], settings=' in code
+    code = export(g, "Python script"); compile(code, "script.py", "exec"); assert 's.compare(what="erp", a=["event", "Blank"], b=["event", "Sound"], settings=' in code
     with tempfile.TemporaryDirectory() as d: out = subprocess.run([sys.executable, "-c", code], cwd=d, env={"PYTHONPATH": str(ROOT / "python"), "PATH": "/usr/bin:/bin"}, check=True, capture_output=True, text=True).stdout
     assert f"“Blank” against “Sound”, EEG 1 to 12 Hz p_all {q['p_all']}" in out, [l for l in out.splitlines() if "p_all" in l]
     was = text(g, "compare"), text(g, "changed"); g.reload(); g.wait_for_selector("#v-changed"); settled(g); assert (text(g, "compare"), text(g, "changed")) == was

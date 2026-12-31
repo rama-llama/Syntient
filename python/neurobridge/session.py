@@ -3,20 +3,21 @@ import json
 import re
 from types import SimpleNamespace
 import numpy as np
-from . import compare as versus, connect, events, evoked, glm, layout, model, neurons, readers, sample, signal, sure
+from . import clean, compare as versus, connect, events, evoked, glm, layout, messy, model, neurons, readers, sample, signal, sure
 
 BANDS = [("Delta", 1, 4), ("Theta", 4, 8), ("Alpha", 8, 13), ("Beta", 13, 30), ("Gamma", 30, 45)]
 DEFAULTS = dict(lo=0.01, hi=0.1, gsr=False, kind="correlation", density=0.1,
                 eeg_lo=1.0, eeg_hi=40.0, reref=True, offset=0.0, group=None, cut=False, stretch=None,
                 ev_group=None, ev_offset=0.0, ev_win=(-0.5, 1.0), ev_base=(-0.2, 0.0), ev_reject=100.0, motion=True, fcut=False,
-                look=2.0, psd_s=4.0, drift=128.0)
+                look=2.0, psd_s=4.0, drift=128.0, mend=None)
 # Which settings each part of the analysis rests on. A part is worked out once for each set of them, and kept.
 # cut: everything uses the filtered EEG, not only the recording view. fcut: the scan came through a filter, which only matters to the event model.
+# mend: what cleanup does to the EEG first: dict(line=True, bad=[electrode names], drop=[numbers of parts]). The recording itself never changes.
 # stretch: [from, to] in seconds, or None for all of it. ev_offset: how many seconds later than written the events really happened.
 _EV = ("ev_group", "ev_offset", "offset", "stretch")
-PARTS = dict(fmri=("lo", "hi", "gsr", "kind", "density", "stretch"), eeg=("eeg_lo", "eeg_hi", "reref", "cut", "offset", "stretch", "look", "psd_s"),
-             neu=("group", "stretch"), coupling=("lo", "hi", "gsr", "eeg_lo", "eeg_hi", "reref", "cut", "offset", "stretch"),
-             ev=_EV, erp=_EV + ("ev_win", "ev_base", "ev_reject", "reref", "cut", "eeg_lo", "eeg_hi"), glm=_EV + ("motion", "fcut", "lo", "hi", "gsr", "drift"))
+PARTS = dict(fmri=("lo", "hi", "gsr", "kind", "density", "stretch"), eeg=("eeg_lo", "eeg_hi", "reref", "cut", "offset", "stretch", "look", "psd_s", "mend"),
+             neu=("group", "stretch"), coupling=("lo", "hi", "gsr", "eeg_lo", "eeg_hi", "reref", "cut", "offset", "stretch", "mend"),
+             ev=_EV, erp=_EV + ("ev_win", "ev_base", "ev_reject", "reref", "cut", "eeg_lo", "eeg_hi", "mend"), glm=_EV + ("motion", "fcut", "lo", "hi", "gsr", "drift"))
 PAIRS = ("stretch", "ev_win", "ev_base")
 KEEP = 5         # how many of each part to hold on to
 LEFT = 0.5       # a rhythm counts as filtered out when less than this share of its range is left
@@ -57,10 +58,15 @@ class Session:
 
     # ---------------------------------------------------------------- loading
     def load_sample(self, kind="scan"):
-        """kind: "scan" for fMRI and EEG, "neurons" for a probe recording."""
+        """kind: "scan" for fMRI and EEG, "neurons" for a probe recording, "messy" for an EEG with every common problem in it."""
         self.__init__()
         if kind == "neurons":
             self.neu, self.simulated = neurons.make_sample(), True
+            return self.info()
+        if kind == "messy":
+            m = messy.make()
+            self._set_eeg(m["x"], m["fs"], m["names"], [])
+            self.events, self.simulated = dict(events=m["events"]), True
             return self.info()
         s = sample.make()
         self.fmri = dict(ts=s["bold"], tr=s["tr"], xyz=s["xyz"], names=s["names"], net=s["net"],
@@ -441,7 +447,7 @@ class Session:
         return dict(out=q.out, group=getattr(q, "group", None))
 
     def _part(self, what, p):
-        p = {**p, **{k: tuple(float(v) for v in p[k]) if p.get(k) else None for k in PAIRS}}
+        p = {**p, **{k: tuple(float(v) for v in p[k]) if p.get(k) else None for k in PAIRS}, "mend": self._mend(p.get("mend"))}
         key = (what,) + tuple(p[k] for k in PARTS[what])
         q = self._parts.pop(key, None) or SimpleNamespace(**getattr(self, "_" + what)(p))
         self._parts[key] = q                                     # the latest used go last, and the oldest are let go
@@ -507,8 +513,8 @@ class Session:
 
     def _eeg(self, p):
         e = self.eeg
-        fs = e["fs"]
-        x = e["x"] - e["x"].mean(0) if p["reref"] else e["x"]
+        fs, x = e["fs"], self._mended(p["mend"])
+        x = x - x.mean(0) if p["reref"] else x
         clean = signal.bandpass_fir(x, fs, p["eeg_lo"], p["eeg_hi"])
         if p["cut"]:
             x = clean
@@ -542,6 +548,92 @@ class Session:
         out = dict(f=f[keep], psd=psd[:, keep], sf=sf, spec=np.log10(np.maximum(spec, 1e-8)), times=np.arange(len(times)) * step, t0=t0,
                    step=step, bands=[dict(name=b[0], lo=b[1], hi=b[2], left=q) for b, q in zip(bands, left)], power=power)
         return dict(out=out, ref=x, clean=clean, spec=spec, sf=sf, power=power)
+
+    # --------------------------------------------------------------- cleanup
+    def _mend(self, m):
+        """A cleanup, written one way only, so the same one is worked out once. None when it changes nothing."""
+        if not m or not self.eeg:
+            return None
+        if isinstance(m, tuple):
+            return m
+        bad = tuple(n for n in self.eeg["names"] if n in set(m.get("bad") or []))
+        drop = tuple(sorted({int(k) for k in m.get("drop") or []}))
+        return (bool(m.get("line")), bad, drop) if m.get("line") or bad or drop else None
+
+    def _kept(self, key, make, most=4):
+        """Results that belong to this EEG recording and take a while."""
+        if self.eeg.get("kept") is None:
+            self.eeg["kept"] = {}
+        kept = self.eeg["kept"]
+        if key not in kept:
+            kept[key] = make()
+            for k in [k for k in kept if k[0] == key[0]][:-most]:
+                del kept[k]
+        return kept[key]
+
+    def _line(self):
+        return self._kept(("line",), lambda: clean.line_noise(self.eeg["x"], self.eeg["fs"]))
+
+    def _repaired(self, line, bad):
+        """The first two steps: power line noise out, then bad electrodes rebuilt."""
+        def make():
+            e, x = self.eeg, self.eeg["x"]
+            if line and self._line():
+                x = clean.remove_line(x, e["fs"], self._line()["hz"])
+            return clean.repair(x, e["unit"], np.array([e["names"].index(n) for n in bad], int))
+        return self._kept(("repaired", line, bad), make)
+
+    def _split(self, line, bad):
+        def make():
+            e, x = self.eeg, self._repaired(line, bad)
+            unmix, mix, again = clean.split(x, e["fs"])
+            found, p, f = clean.judge(unmix, mix, x, e["fs"], e["unit"], e["placed"])
+            return dict(unmix=unmix, mix=mix, again=again, found=found, p=p, f=f)
+        return self._kept(("split", line, bad), make)
+
+    def _mended(self, mend):
+        if not mend:
+            return self.eeg["x"]
+        line, bad, drop = mend
+
+        def make():
+            x = self._repaired(line, bad)
+            if not drop:
+                return x
+            q = self._split(line, bad)
+            return clean.without(x, q["unmix"], q["mix"], [k for k in drop if k < len(q["unmix"])])
+        return self._kept(("mended", mend), make)
+
+    def cleanup(self, line=False, bad=()):
+        """What looks wrong with the EEG, and the parts it can be split into. Nothing is changed. line, bad: what has been chosen so far."""
+        e = self.eeg
+        if len(e["names"]) < 6:
+            raise ValueError("Cleanup needs at least 6 electrodes, so it can compare each one with its neighbours.")
+        if e["x"].shape[1] < 30 * e["fs"]:
+            raise ValueError("Cleanup needs at least 30 seconds of EEG.")
+        line, bad, _ = self._mend(dict(line=line, bad=bad)) or (False, (), ())
+        looks = self._kept(("looks", line), lambda: clean.check_electrodes(self._repaired(line, ()), e["fs"], e["unit"], e["placed"]))
+        q = self._split(line, bad)
+        keep = (q["f"] >= 1) & (q["f"] <= min(70, .45 * e["fs"]))
+        big = np.abs(q["mix"]).max(0)
+        return dict(line=self._line(), electrodes=looks, parts=[dict(f, again=float(a), suggest=bool(f["kind"] and a > clean.SURE)) for f, a in zip(q["found"], q["again"])],
+                    maps=(q["mix"] / big).T, f=q["f"][keep], psd=q["p"][:, keep])
+
+    def cleanup_effect(self, mend, start=0.0, seconds=10.0):
+        """The same moment before and after, and how much of each rhythm went."""
+        e, m = self.eeg, self._mend(mend)
+        fs, show = e["fs"], lambda x, a, z: signal.bandpass_fir(x[:, max(a - int(3 * fs), 0):z + int(3 * fs)], fs, 1.0, min(70.0, .45 * fs))[:, a - max(a - int(3 * fs), 0):][:, :z - a]
+        n = int(min(seconds * fs, e["x"].shape[1]))
+        a = int(np.clip(start * fs, 0, e["x"].shape[1] - n))
+        bands = [b for b in BANDS if b[1] < fs / 2 - 1]
+        after = self._mended(m)
+
+        def effect():
+            f, p = signal.welch(e["x"], fs, 2.0)
+            _, q = signal.welch(after, fs, 2.0)
+            keep = (f >= 1) & (f <= min(70, .45 * fs))
+            return dict(lost=clean.lost(e["x"], after, fs, [(lo, hi) for _, lo, hi in bands]), bands=[b[0] for b in bands], f=f[keep], before_psd=p[:, keep], after_psd=q[:, keep])
+        return dict(self._kept(("effect", m), effect), start=a / fs, fs=fs, before=show(e["x"], a, a + n), after=show(after, a, a + n))
 
     def _coupling(self, p):
         """Does EEG power, delayed by the blood response, track fMRI?"""
@@ -626,7 +718,8 @@ class Session:
         if base and not (a - 1e-9 <= base[0] < base[1] <= 0.05):
             raise ValueError("The baseline has to be a stretch before the event, inside the time shown.")
         ev, e = self._part("ev", p), self.eeg
-        x = e["x"] - e["x"].mean(0) if p["reref"] else e["x"]
+        x = self._mended(p["mend"])
+        x = x - x.mean(0) if p["reref"] else x
         if p["cut"]:
             x = signal.bandpass_fir(x, e["fs"], p["eeg_lo"], p["eeg_hi"])
         by = p["offset"] if self.together else 0.0
@@ -808,7 +901,8 @@ class Session:
     def _versus_eeg(self, p, a, b, spans, what, form=0.01, **_):
         fs, by = self.eeg["fs"], p["offset"] if self.together else 0.0
         if spans:
-            x = self.eeg["x"] - self.eeg["x"].mean(0) if p["reref"] else self.eeg["x"]
+            x = self._mended(self._mend(p["mend"]))
+            x = x - x.mean(0) if p["reref"] else x
             if p["cut"]:
                 x = signal.bandpass_fir(x, fs, p["eeg_lo"], p["eeg_hi"])
             pw, f, c = versus.spectra_by_time(x, fs, [(s[0] + by, s[1] + by) for s in spans])

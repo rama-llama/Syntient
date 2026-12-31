@@ -1,13 +1,14 @@
 // How sure are we? One plain answer for every view. The statistics come from python/neurobridge/sure.py;
 // this file turns them into words.
 //   level: yes (the data settle it), no (they don't), none (looked, found nothing), raw (as recorded), set (a filter or a stretch of time: a choice, not a result), rough (no number possible), off (an input it needs has no cable)
-import { ci, clock, num, pval, samples, scalpValues } from './panels.js?v=17';
-import * as U from './neurons.js?v=17';
-import * as W from './model-views.js?v=17';
-import * as X from './event-views.js?v=17';
-import * as C from './compare-view.js?v=17';
-import { TUNE, beyond, say as sayValue, words as tuneWords } from './tune.js?v=17';
-import { result } from './choices.js?v=17';
+import { ci, clock, num, pval, samples, scalpValues } from './panels.js?v=19';
+import * as U from './neurons.js?v=19';
+import * as W from './model-views.js?v=19';
+import * as X from './event-views.js?v=19';
+import * as C from './compare-view.js?v=19';
+import * as Q from './clean-view.js?v=19';
+import { TUNE, beyond, say as sayValue, words as tuneWords } from './tune.js?v=19';
+import { result } from './choices.js?v=19';
 
 export const LEVEL = { yes: ['✓', 'Clear'], no: ['~', 'Not clear'], none: ['○', 'Nothing found'], raw: ['●', 'As recorded'], set: ['◆', 'Your choice'], rough: ['?', 'Rough guide'], wait: ['…', 'Working it out'], off: ['–', 'Not connected'] };
 // S is shared by every card. my is what one card has chosen: its neuron, region, electrode and settings.
@@ -28,6 +29,7 @@ export function needs(id, my) {
   if (r.fmri && NET.includes(id) && my.on('fmri')) out.push(['net', 'network_sure', sent('fmri')]);
   if (r.eeg && EEG.includes(id) && my.on('eeg')) out.push([`eeg${my.mark}`, 'eeg_sure', { ...sent('eeg'), ...my.sends('arg') }]);
   if (r.erp && ['erp', 'erpmap', 'evpower'].includes(id)) { const cond = X.which(my, r.erp); if (cond >= 0) out.push(id === 'evpower' ? [`erpw|${my.elec}|${my.ev}${my.mark}`, 'erp_power', { elec: my.elec, cond, ...sent('erp'), ...my.sends('arg') }] : [`erps|${my.ev}${my.mark}`, 'erp_sure', { cond, ...sent('erp'), ...my.sends('arg') }]); }
+  if (id === 'clean') { const m = Q.plan(my); out.push([Q.looksKey(my), 'cleanup', { line: m.line, bad: m.bad }], [Q.effectKey(my), 'cleanup_effect', { mend: m, start: Q.startOf(), seconds: 5 }]); }
   if (id === 'compare' || id === 'changed') { const c = C.from(my), q = c && C.ask(c); if (q) out.push([q.key, 'compare', { ...q.args, ...(c.recs[q.part] && { settings: Object.fromEntries(Object.entries(c.recs[q.part].settings).filter(([k, v]) => v !== null && k !== 'stretch')) }) }]); }
   if (r.glm && id === 'evshape' && my.region >= 0) out.push([`shape|${my.region}`, 'glm_shape', { region: my.region, ...sent('glm') }]);
   return out;
@@ -181,6 +183,10 @@ VERDICT.changed = (my) => { const c = C.from(my), v = c && VERDICT.compare(c); i
 // Filters and stretches of time are choices, not results. Their line says how much of the recording is left.
 VERDICT.bold = (my) => { const f = my.res.fmri, n = f.neff_mid; return answer('set', `Lets through ${f.waves} of ${f.all_waves} waves${n && n < 12 ? ', which is very little to work with' : ''}.`, `A scan is made of waves, from slow to fast, and a filter keeps only some of them. ${n ? `What’s left is worth about ${num(n, 0)} independent samples for a typical pair of regions. ` : ''}Fewer waves mean wider intervals and weaker links. ${MANY}`); };
 VERDICT.waves = (my) => { const b = my.res.eeg.bands, low = (q) => q.map((x) => x.name.toLowerCase()).join(', '), all = b.filter((q) => q.left >= 0.99), some = b.filter((q) => q.left < 0.99 && q.left >= 0.5); return answer('set', all.length || some.length ? `Keeps ${[all.length && low(all), some.length && `part of ${low(some)}`].filter(Boolean).join(', and ')}.` : 'Keeps none of the usual rhythms whole.', `Views fed by this filter use only what gets through, in what they draw and in what they check. ${MANY}`); };
+VERDICT.clean = (my) => {
+  const q = Q.looks(my), m = Q.plan(my), e = Q.effect(my), did = Q.words(my.own.mend), s = q && Q.suggested(q), left = q ? [s.line && !m.line && 'power line noise', s.bad.filter((b) => !m.bad.includes(b)).length && plural(s.bad.filter((b) => !m.bad.includes(b)).length, 'bad electrode'), q.parts.filter((p, i) => p.suggest && !m.drop.includes(i)).length && plural(q.parts.filter((p, i) => p.suggest && !m.drop.includes(i)).length, 'part')].filter(Boolean) : [], gone = e?.lost ? Q.usual(e, e.bands.indexOf('Alpha'), m.bad) : 0;
+  return answer('set', did ? `This is ${did}.${e?.lost && gone > 0.02 ? ` ${pct(gone)} of the power from 8 to 13 Hz went at a typical electrode.` : ''}${left.length ? ` Also suggested: ${left.join(', ')}.` : ''}` : q ? (left.length ? `Nothing is changed yet. It suggests dealing with ${left.join(', ')}.` : 'Nothing is changed, and nothing clearly needs to be.') : 'Nothing is changed yet.', `Modules it’s plugged into use the cleaned EEG. The recording itself never changes. On made-up recordings, where the brain signal underneath is known, the suggestions took out at least 80% of the blinks, eye movements, muscle and heartbeat in 97 to 100% of recordings, kept 98% or more of the brain rhythms, and suggested nothing in recordings with nothing wrong. Real recordings are messier, so look at “Before and after” yourself. Choose what to remove before you look at your results: cleaning until a result appears can create one.`);
+};
 VERDICT.stretch = (my) => { const [a, b] = my.part; return answer('set', my.whole ? 'The whole recording, so nothing changes yet.' : `${clock(b - a)} of ${clock(S.duration)}, ${pct((b - a) / S.duration)} of the recording.`, `Modules it’s plugged into are worked out again from this stretch alone. ${PICKED}`); };
 function outside(k, n, luck, what) {
   const most = luck * n + 2 * Math.sqrt(luck * (1 - luck) * n), yes = k > most;
@@ -190,7 +196,7 @@ function outside(k, n, luck, what) {
 // hold: why the card has nothing to show yet, if it hasn't: { level, text }
 export function verdict(id, my) {
   if (!S.res) return null; const h = my.hold, off = h?.level === 'off'; let v = !h ? VERDICT[id]?.(my) : h.level === 'wait' ? WAIT : answer(h.level, off ? `${h.text.split('.')[0]}, so nothing was worked out.` : h.text, off ? 'Drag a cable to that input, or choose what goes there under ⋯, Connections.' : 'Nothing was worked out, so there’s no answer to trust or doubt.');
-  if (v && !h && ['yes', 'no', 'none', 'rough'].includes(v.level)) { const cut = Object.keys({ ...my.cuts?.('fmri'), ...my.cuts?.('eeg') }).length, t = my.stretch; if (cut || t) v = { ...v, why: `${v.why} ${t ? `Only ${clock(t[0])} to ${clock(t[1])} was used. ${PICKED} ` : ''}${cut ? `The data came through a filter. ${MANY}` : ''}`.trim() }; }
+  if (v && !h && ['yes', 'no', 'none', 'rough'].includes(v.level)) { const cut = Object.keys({ ...my.cuts?.('fmri'), ...my.cuts?.('eeg') }).length, t = my.stretch; const mend = my.cuts?.('eeg')?.mend, fixed = mend?.bad?.length && mend.bad.includes(S.info.eeg?.names[my.elec]) && ['psd', 'spectro', 'erp', 'evpower', 'compare'].includes(id); if (mend) v = { ...v, why: `${v.why} It uses ${Q.words(mend)}.${fixed ? ` ${S.info.eeg.names[my.elec]} was rebuilt from its neighbours, so it’s a guess and not evidence of its own.` : ''}` }; if (cut - !!mend > 0 || t) v = { ...v, why: `${v.why} ${t ? `Only ${clock(t[0])} to ${clock(t[1])} was used. ${PICKED} ` : ''}${cut - !!mend > 0 ? `The data came through a filter. ${MANY}` : ''}`.trim() }; }
   // Settings someone changed: outside the range that was measured, no answer is better than a rough guide
   const list = !h && v && my.tuned && !['wait', 'raw'].includes(v.level) ? tuneWords(id, my.own.tune) : []; if (list.length) {
     const out = beyond(id, my.own.tune), said = Object.keys(my.tuned).map((k) => TUNE[id][k]).filter((t) => !out.some((o) => o.label === t.label)).map((t) => `${t.label}: ${t.measured[0].toLowerCase()}${t.measured.slice(1)}`);

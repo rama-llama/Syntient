@@ -11,10 +11,10 @@
   <!-- Fonts never hold up the page: it starts with a standard font and changes over when these arrive -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:ital,wght@0,400;0,600;1,400&display=swap" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:ital,wght@0,400;0,600;1,400&display=swap"></noscript>
-  <link rel="stylesheet" href="../assets/css/theme.css?v=17">
-  <link rel="stylesheet" href="../assets/css/site.css?v=17">
-  <link rel="stylesheet" href="../assets/css/workbench.css?v=17">
-  <script src="../assets/js/theme.js?v=17"></script>
+  <link rel="stylesheet" href="../assets/css/theme.css?v=19">
+  <link rel="stylesheet" href="../assets/css/site.css?v=19">
+  <link rel="stylesheet" href="../assets/css/workbench.css?v=19">
+  <script src="../assets/js/theme.js?v=19"></script>
 </head>
 <body class="wb plain">
   <a class="skip" href="#views">Skip to views</a>
@@ -32,6 +32,7 @@
         <button type="button" id="open-btn"><b>Open your files</b><span>neurons, fMRI, EEG or tables</span></button>
         <button type="button" id="s-neurons"><b>Simulated neurons</b><span>48 neurons on a probe</span></button>
         <button type="button" id="s-scan"><b>Simulated fMRI and EEG</b><span>recorded together</span></button>
+        <button type="button" id="s-messy"><b>Simulated messy EEG</b><span>with blinks and noise, to practice cleaning</span></button>
       </div></details>
       <details class="menu" id="arrange-menu" hidden><summary class="btn">Arrange</summary><div class="menu-body">
         <button type="button" id="tidy"><b>Tidy up</b><span>pack modules close together</span></button>
@@ -178,6 +179,6 @@
       <div class="od-foot"><span></span><button type="button" class="btn" id="od-cancel">Cancel</button><button type="button" class="btn primary" id="od-go">Open</button></div>
     </form>
   </dialog>
-  <script type="module" src="../assets/js/wb/app.js?v=17"></script>
+  <script type="module" src="../assets/js/wb/app.js?v=19"></script>
 </body>
 </html>
