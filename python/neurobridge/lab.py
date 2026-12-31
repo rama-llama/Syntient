@@ -91,8 +91,9 @@ def tidy(plan):
         if q["C"] <= 0:
             raise ValueError("Capacitance has to be above 0.")
         groups.append(dict(name=str(g.get("name", "Neurons")), model=g["model"], n=int(g["n"]), set=q, record=bool(g.get("record", True))))
-    drives = [dict(kind=d["kind"], to=int(d["to"]), set={**DRIVE[d["kind"]], **{k: float(v) for k, v in d.get("set", {}).items() if k in DRIVE[d["kind"]]}}) for d in plan.get("drives", [])]
-    synapses = [dict(pre=int(s["pre"]), post=int(s["post"]), set={**SYNAPSE, **{k: float(v) for k, v in s.get("set", {}).items() if k in SYNAPSE}}) for s in plan.get("synapses", [])]
+    # stream: which random numbers a part uses. Given by the page, so adding one part never changes the luck of another
+    drives = [dict(kind=d["kind"], to=int(d["to"]), name=str(d.get("name", "Input")), stream=int(d.get("stream", 1000 + i)), set={**DRIVE[d["kind"]], **{k: float(v) for k, v in d.get("set", {}).items() if k in DRIVE[d["kind"]]}}) for i, d in enumerate(plan.get("drives", []))]
+    synapses = [dict(pre=int(s["pre"]), post=int(s["post"]), stream=int(s.get("stream", 2000 + i)), set={**SYNAPSE, **{k: float(v) for k, v in s.get("set", {}).items() if k in SYNAPSE}}) for i, s in enumerate(plan.get("synapses", []))]
     return dict(seconds=seconds, dt=dt, seed=seed, groups=groups, drives=drives, synapses=synapses)
 
 
@@ -126,8 +127,8 @@ def simulate(plan, trace=False):
     P = tidy(plan)
     dt, steps, seed = P["dt"], int(P["seconds"] * 1000 / P["dt"] + 0.5), P["seed"]
     G = [_Group(g, dt, steps, trace) for g in P["groups"]]
-    D = [_Drive(d, dt, steps, seed, 1000 + k, G[d["to"]].n, P["seconds"]) for k, d in enumerate(P["drives"])]
-    S = [_Synapse(s, dt, seed, 2000 + k, G[s["pre"]].n, G[s["post"]].n, s["pre"] == s["post"]) for k, s in enumerate(P["synapses"])]
+    D = [_Drive(d, dt, steps, seed, d["stream"], G[d["to"]].n, P["seconds"]) for d in P["drives"]]
+    S = [_Synapse(s, dt, seed, s["stream"], G[s["pre"]].n, G[s["post"]].n, s["pre"] == s["post"]) for s in P["synapses"]]
     for t in range(steps):
         for g in G:
             g.start()
@@ -302,3 +303,46 @@ class _Synapse:
             to = self.has[:, j]
             self.W[to, j] = np.minimum(q["most"], self.W[to, j] + q["up"] * q["most"] * self.tp[to])
             self.td[j] = self.td[j] + 1.0
+
+
+# --------------------------------------------------------- as a recording
+KEEP = 300              # the most neurons a recorder keeps, so the views after it stay quick
+
+
+def recording(plan, found=None):
+    """A simulation as a neuron recording, for the same analysis as a real one.
+
+    found: for each group, [steps, neurons], if it has been run already (the page runs wasm/lab.c). Otherwise it's run here.
+    """
+    P = tidy(plan)
+    if found is None:
+        found = [(g["step"], g["neuron"]) for g in simulate(plan)["groups"]]
+    kept = [k for k, g in enumerate(P["groups"]) if g["record"]]
+    total, units, notes, silent = sum(P["groups"][k]["n"] for k in kept), [], [], 0
+    for k in kept:
+        g, step, who = P["groups"][k], np.asarray(found[k][0], float), np.asarray(found[k][1], int)
+        n = g["n"] if total <= KEEP else max(1, int(g["n"] * KEEP / total))
+        for i in np.unique(np.linspace(0, g["n"] - 1, n).astype(int)):
+            s = step[who == i] * P["dt"] / 1000.0
+            if len(s) < 20:
+                silent += 1
+                continue
+            units.append(dict(name=g["name"] if g["n"] == 1 else f"{g['name']} {i + 1}", spikes=s, area=g["name"], depth=None, quality="", wave=None, wave_sd=None, wave_fs=None))
+    if total > KEEP:
+        notes.append(f"{total} neurons were simulated. {KEEP} of them, spread evenly, were recorded.")
+    if silent:
+        notes.append(f"Left out {silent} neuron{'s' if silent > 1 else ''} with fewer than 20 spikes.")
+    names = [u["name"] for u in units]
+    if len(set(names)) < len(names):
+        for i, u in enumerate(units):
+            u["name"] = f"{u['name']} ({i + 1})"
+    trials, d = {}, next((d for d in P["drives"] if d["kind"] == "steps"), None)
+    if d:
+        when = steps_of(d, P["seconds"], P["seed"], d["stream"])
+        if len(when) >= 5:
+            t = np.array([w for w, _ in when]) / 1000.0
+            trials["input"] = dict(start_time=t, stop_time=t + d["set"]["on"] / 1000.0, strength_pA=np.array([level(d, k) for _, k in when]))
+    empty = not units
+    if empty:
+        units = [dict(name="Nothing recorded yet", spikes=np.zeros(0), area="", depth=None, quality="", wave=None, wave_sd=None, wave_fs=None)]
+    return dict(units=units, trials={} if empty else trials, notes=notes, duration=P["seconds"], step=None, twins=[], shift=0.0, empty=empty, silent=silent)
