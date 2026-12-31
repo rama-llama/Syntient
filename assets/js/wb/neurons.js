@@ -1,10 +1,10 @@
 // The neuron views. Same shape as panels.js: draw(g, w, h), with optional hover, click and drag.
-import { hex, rgb, theme } from './color.js?v=12';
-import { niceTicks } from '../plot.js?v=12';
-import { BAND, FONT, LINE, ink, marker, rateUnit, upright, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc } from './panels.js?v=12';
-import { result } from './choices.js?v=12';
-import { SpikeArt } from './spikes-gl.js?v=12';
-import { correlogram, jitterTest, findLinks } from './pairs.js?v=12';
+import { hex, rgb, theme } from './color.js?v=13';
+import { niceTicks } from '../plot.js?v=13';
+import { BAND, FONT, LINE, ink, marker, rateUnit, upright, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc } from './panels.js?v=13';
+import { result } from './choices.js?v=13';
+import { SpikeArt } from './spikes-gl.js?v=13';
+import { correlogram, jitterTest, findLinks } from './pairs.js?v=13';
 
 // S is the shared state: the recording, the results and the time. What a card has chosen is this.my (see choices.js).
 let S;

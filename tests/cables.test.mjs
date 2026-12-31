@@ -19,7 +19,7 @@ test('cables: a view has inputs only for what it uses with the settings it has',
 });
 test('cables: every view on the canvas has rules', () => {
   const app = fs.readFileSync(new URL('../assets/js/wb/app.js', import.meta.url), 'utf8'), views = [...app.matchAll(/^  \{ id: '(\w+)', kind: (\w+)/gm)]; assert.ok(views.length >= 28);
-  for (const [, v, kind] of views) { assert.ok(K.GIVES[v], `${v} has no outputs listed`); if (v === 'stretch') { assert.deepEqual(K.inputs(v, SCAN), []); continue; } const first = K.inputs(v, kind === 'NEU' || kind === 'MOD' ? NEU : SCAN)[0]; assert.equal(first.kind, { NEU: 'spikes', MOD: 'spikes', F: 'fmri', E: 'eeg', BOTH: 'fmri', TOOL: { bold: 'fmri', waves: 'eeg' }[v] }[kind], v); assert.ok(first.need); }
+  for (const [, v, kind] of views) { assert.ok(K.GIVES[v], `${v} has no outputs listed`); if (v === 'stretch') { assert.deepEqual(K.inputs(v, SCAN), []); continue; } const first = K.inputs(v, kind === 'NEU' || kind === 'MOD' ? NEU : SCAN)[0]; assert.equal(first.kind, { NEU: 'spikes', MOD: 'spikes', F: 'fmri', E: 'eeg', BOTH: 'fmri', TOOL: { bold: 'fmri', waves: 'eeg' }[v], EV: { happened: 'events', erp: 'eeg', erpmap: 'eeg', evpower: 'eeg', active: 'fmri', evshape: 'fmri' }[v] }[kind], v); if (kind === 'EV') assert.ok(K.inputs(v, SCAN).some((p) => p.id === 'events' && p.need), v); assert.ok(first.need); }
 });
 test('cables: what can’t connect says why, in plain words', () => {
   const items = [card('from-neu'), card('raster'), card('tuning', { spikes: 'raster' }), card('gaps', { spikes: 'tuning' }), card('pair', { spikes: 'raster' }), card('score')], w = world(items), no = (f, k, t, p) => K.refuse(w, { id: f, kind: k }, { id: t, port: p });

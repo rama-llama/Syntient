@@ -85,8 +85,30 @@ def to_ras(vol, affine):
     return v, a
 
 
+def _said(block):
+    """The annotations in one record: [(start, duration, text)], and when the record itself began (or None).
+
+    Each is "+start", maybe \\x15 and a duration, then texts between \\x14, ending in \\x00. The first one in a
+    record has an empty text and gives the record's own start.
+    """
+    out, began = [], None
+    for part in block.split(b"\0"):
+        bits = part.split(b"\x14")
+        if len(bits) < 2 or bits[0][:1] not in (b"+", b"-"):
+            continue
+        try:
+            a, _, d = bits[0].partition(b"\x15")
+            a, d = float(a), float(d) if d else 0.0
+        except ValueError:
+            continue
+        if began is None and not bits[1]:
+            began = a
+        out += [(a, max(d, 0.0), t.decode("utf-8", "replace").strip()) for t in bits[1:] if t.strip()]
+    return out, began
+
+
 def read_edf(raw):
-    """Returns x (channels x samples, file units), fs, names, units, and notes."""
+    """Returns x (channels x samples, file units), fs, names, units, notes, and events [(start, duration, text)]."""
     notes = []
     bdf = raw[0] == 0xFF
     txt = lambda a, b: raw[a:b].decode("latin-1").strip()
@@ -107,8 +129,9 @@ def read_edf(raw):
         if nrec > 0:
             notes.append("The recording is shorter than its header says, so only the complete part was read.")
         nrec = total
-    if txt(192, 197) in ("EDF+D", "BDF+D"):
-        notes.append("This recording has gaps in time. The gaps were closed, so timing after a gap is off.")
+    gaps = txt(192, 197) in ("EDF+D", "BDF+D")
+    if gaps:
+        notes.append("This recording has gaps in time. The gaps were closed, so times after a gap are earlier than on the original clock. Events were moved to match.")
     keep = [i for i in range(ns) if "annotation" not in col["label"][i].lower() and col["label"][i].lower() not in ("status", "trigger")]
     if not keep or nrec < 1:
         raise ValueError("No EEG channels were found in this recording.")
@@ -120,6 +143,7 @@ def read_edf(raw):
     keep = [i for i in keep if n[i] == rate]
     start = np.concatenate([[0], np.cumsum(n)])
     body = np.frombuffer(raw, np.uint8, nrec * n.sum() * width, head).reshape(nrec, -1, width)
+    events = _annotations(body, [slice(start[i], start[i + 1]) for i in range(ns) if "annotation" in col["label"][i].lower()], dur, gaps, notes)
     x = np.empty((len(keep), nrec * rate), np.float32)
     for j, i in enumerate(keep):
         b = body[:, start[i]:start[i] + rate]
@@ -131,7 +155,32 @@ def read_edf(raw):
         p0, p1, d0, d1 = (float(col[k][i]) for k in ("pmin", "pmax", "dmin", "dmax"))
         gain = (p1 - p0) / (d1 - d0) if d1 != d0 else 1.0
         x[j] = ((v - d0) * gain + p0).ravel()
-    return x, rate / dur, [col["label"][i] for i in keep], [col["unit"][i] for i in keep], notes
+    return x, rate / dur, [col["label"][i] for i in keep], [col["unit"][i] for i in keep], notes, events
+
+
+def _annotations(body, where, dur, gaps, notes):
+    """Every annotation, in seconds from the first sample. Records that follow a gap were moved up to close it."""
+    said, began = [], []
+    for k in range(len(body) if where else 0):
+        first = None
+        for w in where:
+            more, at = _said(body[k, w].tobytes())
+            said += more
+            first = at if first is None else first
+        began.append(k * dur if first is None else first)
+    if not said:
+        return []
+    began, lost, out = np.array(began), 0, []
+    for a, d, text in said:
+        k = int(np.searchsorted(began, a + 1e-6, side="right")) - 1
+        into = a - began[max(k, 0)]
+        if k < 0 or (gaps and into > dur + 1e-6):
+            lost += 1
+        else:
+            out.append((k * dur + into if gaps else a - began[0], d, text))
+    if lost:
+        notes.append(f"{lost} event{'s' if lost > 1 else ''} fell outside the recorded time and {'were' if lost > 1 else 'was'} left out.")
+    return sorted(out)
 
 
 def read_table(raw):

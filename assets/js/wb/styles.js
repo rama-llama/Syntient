@@ -15,6 +15,7 @@ export const LOOK = {
   signal: { colors: [['fmri', 'fMRI'], ['eeg', 'EEG']], line: 1, grid: 1, legend: 1 },
   spectro: { map: 'amt' }, scalp: { map: 'both', legend: 1 }, traces: { colors: [['eeg', 'Chosen electrode']] }, psd: { colors: [['eeg', 'Chosen electrode']], line: 1, grid: 1, legend: 1 },
   bold: {}, waves: {}, stretch: {},
+  happened: {}, erp: { colors: [['eeg', 'Chosen kind']], line: 1, grid: 1, xl: 1 }, erpmap: { map: 'div' }, evpower: { map: 'div' }, active: {}, evshape: { colors: [['fmri', 'Chosen kind']], line: 1, grid: 1, xl: 1 },
 };
 export const MAPS = { div: [['orange', 'Blue to orange', '--usual-both'], ['yellow', 'Blue to yellow', '--map-yellow'], ['violet', 'Violet to yellow', '--map-violet']], amt: [['violet', 'Violet', '--usual-one'], ['orange', 'Orange', '--ramp-orange'], ['gray', 'Gray', '--ramp-gray']] };
 export const mapKind = (id, my) => (LOOK[id].map === 'both' ? (my.scalp === 'mean' ? 'amt' : 'div') : LOOK[id].map);

@@ -1,31 +1,32 @@
 // What each card looks at. A card keeps its own choices (card.set, saved with the layout), never in the shared state.
 // A neuron, region, electrode or rhythm the card hasn't chosen follows the side panel. Anything else starts at its usual value.
 
-import { cleanStyle } from './styles.js?v=12';
+import { cleanStyle } from './styles.js?v=13';
 
 // Where a module's data comes in (cables.js has the rules). keys: the choices that come with it, and what they're called where they come from.
-export const PORT = { spikes: { kind: 'spikes', keys: { unit: 'unit' } }, mate: { kind: 'spikes', name: 'Second neuron', tone: 'mate', keys: { mate: 'unit' } }, trials: { kind: 'trials', keys: {} }, fmri: { kind: 'fmri', keys: { region: 'region' } }, eeg: { kind: 'eeg', keys: { elec: 'elec', band: 'band' } }, model: { kind: 'model', keys: { opt: 'opt' } }, type: { kind: 'type', keys: { cond: 'pickedType' } }, time: { kind: 'time', keys: {} } };
+export const PORT = { spikes: { kind: 'spikes', keys: { unit: 'unit' } }, mate: { kind: 'spikes', name: 'Second neuron', tone: 'mate', keys: { mate: 'unit' } }, trials: { kind: 'trials', keys: {} }, fmri: { kind: 'fmri', keys: { region: 'region' } }, eeg: { kind: 'eeg', keys: { elec: 'elec', band: 'band', moment: 'moment' } }, model: { kind: 'model', keys: { opt: 'opt' } }, type: { kind: 'type', keys: { cond: 'pickedType' } }, time: { kind: 'time', keys: {} }, events: { kind: 'events', keys: { ev: 'ev' } } };
 // Modules that change the data instead of showing it. A cable from one says nothing about which region or electrode to use.
 export const FILTERS = { bold: { kind: 'fmri', keys: ['lo', 'hi', 'gsr'] }, waves: { kind: 'eeg', keys: ['eeg_lo', 'eeg_hi', 'reref'] } }, TOOLS = [...Object.keys(FILTERS), 'stretch'];
 export const isTool = (id) => typeof id === 'string' && TOOLS.includes(id.replace(/-\d+$/, ''));
 export const PORT_OF = Object.fromEntries(Object.entries(PORT).flatMap(([p, { keys }]) => Object.keys(keys).map((k) => [k, p])));
 
 // These can follow the side panel
-export const FOLLOWS = ['unit', 'mate', 'region', 'elec', 'band', 'opt'];
+// ev: a kind of event, by name. moment: seconds after an event
+export const FOLLOWS = ['unit', 'mate', 'region', 'elec', 'band', 'opt', 'ev', 'moment'];
 // These belong to the card alone
-export const USUAL = { span: 10, sort: 'depth', acg: 50, respShow: 'best', map: 'links', look: 'surface', elecs: true, scalp: 'now', clear: false, conn: 'whole', cut: null, turn: null, cam: null };
+export const USUAL = { span: 10, sort: 'depth', acg: 50, respShow: 'best', map: 'links', look: 'surface', elecs: true, scalp: 'now', clear: false, conn: 'whole', evShow: 'one', cut: null, turn: null, cam: null };
 // style: how the card looks (styles.js)
 // Turning a picture round, or moving through a scan, is remembered but isn't a step to undo
 export const QUIET = ['turn', 'cam', 'cut'];
 // These name something in one recording, so they mean nothing in another
-const TIED = ['unit', 'mate', 'region', 'elec', 'band', 'cut', 'cond', 'part'];
+const TIED = ['unit', 'mate', 'region', 'elec', 'band', 'cut', 'cond', 'part', 'ev'];
 
 const list = (n) => (v) => Array.isArray(v) && v.length === n && v.every((x) => Number.isFinite(x) && Math.abs(x) < 1e4);
 const one = (...all) => (v) => all.includes(v), index = (v) => Number.isInteger(v) && v >= 0, flag = (v) => typeof v === 'boolean', hz = (v) => Number.isFinite(v) && v >= 0 && v <= 1000;
 const VALID = {
   unit: index, mate: index, region: index, elec: index, band: index, opt: (v) => !!v && ['lif', 'after', 'group'].every((k) => flag(v[k])),
   span: one(10, 60, 'all'), sort: one('depth', 'rate', 'area', 'prefers'), acg: one(50, 500), respShow: one('best', 'all'),
-  map: one('links', 'now', 'eeg', 'net', 'strength', 'hubs'), look: one('surface', 'glass'), elecs: flag, scalp: one('now', 'mean', 'fmri'), clear: flag, conn: one('whole', 'now'),
+  map: one('links', 'now', 'eeg', 'net', 'strength', 'hubs', 'act'), look: one('surface', 'glass'), elecs: flag, scalp: one('now', 'mean', 'fmri'), clear: flag, conn: one('whole', 'now'), evShow: one('one', 'all'), ev: (v) => typeof v === 'string' && !!v && v.length <= 80, moment: (v) => Number.isFinite(v) && Math.abs(v) <= 10,
   cut: (v) => !!v && index(v.region) && list(3)(v.at), turn: list(2), cam: list(3),
   style: (v) => !!cleanStyle(v),
   lo: hz, hi: hz, gsr: flag, eeg_lo: hz, eeg_hi: hz, reref: flag, cond: (v) => typeof v === 'string' && !!v && v.length <= 80, part: (v) => Array.isArray(v) && v.length === 2 && v.every((x) => Number.isFinite(x) && x >= 0 && x < 1e6) && v[0] < v[1],
@@ -52,20 +53,20 @@ export function choices(S, get, act, up = () => null, from = () => null, view = 
   fixed('on', (port) => { if (from()?.[port] === 'off') return false; const u = up(port), k = PORT[port].kind; return u ? (k === 'type' ? u.on('trials') && u.on('spikes') : u.on(k)) : true; });   // does anything reach this input?
   // The settings its results rest on: the side panel's, changed by any filter the data came through, for the stretch of time that's plugged in
   fixed('tool', TOOLS.includes(view)); fixed('up', up);
-  fixed('cuts', (kind) => { const f = FILTERS[view], u = up(kind); return { ...u?.cuts?.(kind), ...(f?.kind === kind && { ...Object.fromEntries(f.keys.map((k) => [k, get()[k] ?? S.base?.[k]])), ...(kind === 'eeg' && { cut: true }) }) }; });
+  fixed('cuts', (kind) => { const f = FILTERS[view], u = up(kind); return { ...u?.cuts?.(kind), ...(f?.kind === kind && { ...Object.fromEntries(f.keys.map((k) => [k, get()[k] ?? S.base?.[k]])), ...(kind === 'eeg' ? { cut: true } : { fcut: true }) }) }; });
   of('stretch', () => { const u = view === 'stretch' ? my : up('time'); return u ? u.whole ? null : u.part : null; });
   of('part', () => { const end = S.duration || 1, p = get().part; return p && p[0] < end ? [p[0], Math.min(p[1], end)] : [0, end]; });
   of('whole', () => { const [a, z] = my.part; return a <= 0.05 && z >= (S.duration || 1) - 0.05; });
   const changed = () => { const c = { ...my.cuts('fmri'), ...my.cuts('eeg') }, t = my.stretch; return t || Object.keys(c).length ? { ...c, ...(t && { stretch: t }) } : null; };
   of('settings', () => ({ ...S.base, ...changed() }));
-  of('recs', () => { const c = changed(); if (!c || !S.runs) return S.recs; const s = { ...S.base, ...c }; return Object.fromEntries(['fmri', 'eeg', 'neu', 'coupling'].map((k) => [k, S.runs.get(k, s)])); });
-  of('res', () => { const r = my.recs; return !r || r === S.recs ? S.res : { settings: my.settings, fmri: r.fmri?.data, eeg: r.eeg?.data, neu: r.neu?.data, coupling: r.coupling?.data, coupling_error: r.coupling?.error }; });
+  of('recs', () => { const c = changed(); if (!c || !S.runs) return S.recs; const s = { ...S.base, ...c }; return Object.fromEntries(['fmri', 'eeg', 'neu', 'coupling', 'ev', 'erp', 'glm'].map((k) => [k, S.runs.get(k, s)])); });
+  of('res', () => { const r = my.recs; return !r || r === S.recs ? S.res : { settings: my.settings, fmri: r.fmri?.data, eeg: r.eeg?.data, neu: r.neu?.data, coupling: r.coupling?.data, coupling_error: r.coupling?.error, ev: r.ev?.data, erp: r.erp?.data, glm: r.glm?.data }; });
   // The kind of trial to look at: chosen here or along a cable, or else the one the neuron prefers
   of('cond', () => { const u = up('type'); return u ? u.pickedType : get().cond ?? null; });
   of('pickedType', () => { const n = my.res?.neu, T = n?.trials; if (!T) return null; return T.labels.includes(my.cond) ? my.cond : T.labels[n.tuning?.best?.[my.unit] ?? 0]; });
   // EEG and fMRI can only be compared when both are open and plugged in
   const both = () => (S.res?.coupling && my.on('fmri') && my.on('eeg') ? my.res.coupling ?? null : null); of('both', both);
-  of('map', () => (get().map === 'eeg' && !both() ? USUAL.map : get().map ?? USUAL.map)); of('scalp', () => (get().scalp === 'fmri' && !both() ? USUAL.scalp : get().scalp ?? USUAL.scalp));
+  of('map', () => { const m = get().map; return (m === 'eeg' && !both()) || (m === 'act' && !(S.res?.glm && my.on('events'))) ? USUAL.map : m ?? USUAL.map; }); of('scalp', () => (get().scalp === 'fmri' && !both() ? USUAL.scalp : get().scalp ?? USUAL.scalp));
   of('elecs', () => my.on('eeg') && (get().elecs ?? USUAL.elecs));
   // Model settings moved by hand were set for the neuron and parts in the side panel, so they only apply there
   of('hand', () => (my.follows('unit') && my.follows('opt') ? S.hand : null));
@@ -74,7 +75,7 @@ export function choices(S, get, act, up = () => null, from = () => null, view = 
   return my;
 }
 // More from Python, kept with the results it belongs to, under a name that says what it's for, such as "neu|12"
-export const partOf = (name) => (name === 'net' ? 'fmri' : name === 'eeg' ? 'eeg' : 'neu');
+export const partOf = (name) => (name === 'net' ? 'fmri' : name === 'eeg' ? 'eeg' : name.startsWith('erp') ? 'erp' : name.startsWith('shape|') ? 'glm' : 'neu');
 export const result = (my, name) => my.recs?.[partOf(name)]?.found.get(name) ?? null;
 // Which recording this is, so a card's own neuron is never quietly used on a different one. A number only: nothing about the file is stored.
 export function print(info) {

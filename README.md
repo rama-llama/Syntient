@@ -40,6 +40,9 @@ Each view is a module you can put anywhere:
 | Two neurons, possible connections | Network ring, scan slices | |
 | Time between spikes, rhythm, spike shape, cell types | | |
 | Model neuron: scorecard, next to the recording, gaps, inside the model | | |
+| | **After events:** regions that respond, fMRI after events, activation on the 3D brain and slices | **After events:** EEG after events, EEG map after events, rhythms after events |
+
+**Events.** Open a table of event times next to an EEG or fMRI recording to see what happens after each kind of event. **Event times** shows them, and passes the kind you click along a cable. Under **Events** in the side panel you can correct a time offset, choose the baseline, and set how big a swing makes a trial bad. Every EEG view says how many trials were used and how many were dropped.
 
 **Theme** (on every page) switches between dark, light and matching the computer. In the Workbench it also has eight ready-made themes: Graphite, Amber, Crimson, Ultraviolet, Silver, Copper, Magenta and Yellow. They tint the frame and never the data. Your theme follows you to every page.
 
@@ -60,6 +63,8 @@ By default, colors mean the same everywhere: orange neurons, pink second neuron,
 **Files it opens**
 
 - Neurons: `.nwb` with sorted units. Or a `.csv` of spikes (`unit`, `time` in seconds, optional `area`), with an optional `.csv` of trials (`start`, `stop`, and any columns that describe them).
+- Events: a `.csv` or `.tsv` with an `onset` column in seconds (BIDS `events.tsv` files work as they are), or the notes inside EDF+ and BDF+ files.
+- Head movement: a table from fMRIPrep, FSL (`.par`) or SPM (`rp_….txt`).
 - fMRI and EEG: `.nii`, `.nii.gz` (cleaned 4D scan, region atlas), `.tsv` atlas labels, `.json` sidecar, `.edf`, `.bdf`, and `.csv` or `.tsv` tables.
 
 **How sure are we?** Every view ends with one of these, a short reason, and (when clicked) what it rests on:
@@ -107,6 +112,12 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - Intervals and p values: Fisher z. The number of independent samples is counted for each pair from how strong each slow wave is in the two signals (smoothed over neighbouring waves), so a scan dominated by its slowest waves counts for less. Short windows get their share of that number.
 - Networks: strongest positive links, then degree, clustering, betweenness and Louvain communities.
 - EEG: average reference, zero-phase FIR filter, Welch spectra, 2-second Hann windows for power over time.
+- EEG after events: average reference, each trial minus its own baseline, and trials with a swing over 100 µV dropped. Intervals come from how much trials differ. The test flips trials at random 500 times and judges touching electrodes and moments together (cluster permutation, Maris & Oostenveld, 2007).
+- Rhythms after events: Morlet wavelets, in decibels from before the event. Compared with the same number of moments picked at random from the recording, 300 times, because flipping trials gave up to 12% false alarms here.
+- Regions that respond: a general linear model with the standard blood response, cosine and straight-line drift terms, and head movement if there is a file. Noisy waves count for less. How noisy each one is comes from all regions together, and each region's own noise sets its interval. p values are adjusted for every region and kind of event.
+- fMRI after events: the same model with a free value at each delay, so overlapping responses are taken apart. Events at a perfectly regular pace can't be, and the page says so.
+
+  Measured on made-up data with even noise, slow noise and drift, with kinds of event mixed or in runs (`python/measure/events.py`). With nothing planted: EEG responses raised a false alarm 4 to 7% of the time, rhythms 3 to 6%, and 4 to 6% of scans showed any false region. fMRI intervals held the truth 95% of the time. With something planted: regions responding by one standard deviation of the noise were found 85 to 97% of the time from about 25 events, and a clear drop in a rhythm 89 to 100%. A small EEG bump (0.8 of the noise) was found only about a third of the time, so small responses need more trials.
 - EEG and fMRI: log band power, convolved with the standard blood response, correlated with each region. p values are adjusted for false discovery rate across every rhythm, electrode and region.
 
 **Limits**
@@ -115,6 +126,9 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - "How sure?" covers noise within this recording. It can't cover other people, other days, sorting mistakes or a badly placed atlas.
 - A possible connection is a pattern in timing, not proof of a synapse. Weak suppression is often missed.
 
+- The time an EEG change starts, and which electrodes it covers, aren't tested. Only that something changed.
+- Regions are tested, not single points in the scan, and only with the standard blood response. A region that responds differently looks weaker than it is.
+- Trigger codes in plain `.bdf` files (the Status channel) aren't read as events yet.
 - Trying many filters or stretches and keeping the best one makes luck look real. The page says so, but doesn't correct for it.
 - If an EEG file was already filtered before you opened it, the edges of that filter can look like a rhythm in Power spectrum.
 - Model views always use the whole recording, up to its first 10 minutes.
@@ -159,7 +173,7 @@ These public recordings were opened to test the Workbench. They aren't part of t
 ```
 python/neurobridge/    analysis engine (NumPy, plus h5py for .nwb)
 python/tests/          checks against SciPy, scikit-learn, NetworkX and known answers
-assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), cables.js (what can connect to what), wires.js (drawing and moving cables), runs.js (results kept for each set of settings), choices.js (what each module has chosen), neurons.js and panels.js (views),
+assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), cables.js (what can connect to what), wires.js (drawing and moving cables), runs.js (results kept for each set of settings), choices.js (what each module has chosen), neurons.js, panels.js and event-views.js (views),
                        sure.js (the "How sure?" line), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
 assets/css/theme.css   every color, font and corner, for eight themes in dark and light
 wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm
@@ -209,8 +223,10 @@ python3 -m http.server 8000
 python3 python/tests/test_engine.py    # needs numpy, scipy, scikit-learn, networkx
 python3 python/tests/test_neurons.py   # needs h5py and scipy too
 python3 python/tests/test_sure.py      # intervals and false alarms on known answers
+python3 python/tests/test_events.py    # events, average responses, the cluster test and the fMRI model
 node --test tests/*.test.mjs           # canvas layout, saved layouts, cables, each module's choices, pair statistics, the model neuron, "How sure?" and themes
 python3 tests/e2e/workbench_e2e.py     # clicks through the workbench (needs playwright and Chrome)
+python3 tests/all.py                   # all of these at once, side by side
 ```
 
 The lesson simulator (`assets/js/lif.js`) is checked against an independent NumPy implementation and against closed-form results.

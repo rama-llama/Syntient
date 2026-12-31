@@ -1,12 +1,14 @@
 // What Python has worked out, kept under the settings it rests on. Cards with the same settings share one answer, and changing
 // a setting only asks for the parts that rest on it. An answer always goes into the record that asked for it, so one that
 // arrives late, after a cable has moved, can't end up in the wrong card.
+const EV = ['ev_group', 'ev_offset', 'offset', 'stretch'];
 export const RESTS = {
   fmri: ['lo', 'hi', 'gsr', 'kind', 'density', 'stretch'], eeg: ['eeg_lo', 'eeg_hi', 'reref', 'cut', 'offset', 'stretch'],
   neu: ['group', 'stretch'], coupling: ['lo', 'hi', 'gsr', 'eeg_lo', 'eeg_hi', 'reref', 'cut', 'offset', 'stretch'],
+  ev: EV, erp: [...EV, 'ev_win', 'ev_base', 'ev_reject', 'reref', 'cut', 'eeg_lo', 'eeg_hi'], glm: [...EV, 'motion', 'fcut', 'lo', 'hi', 'gsr'],
 };
-// Without an EEG filter, the EEG range only changes the recording view, so the link to fMRI doesn't rest on it
-const used = (part, s) => Object.fromEntries(RESTS[part].filter((k) => !(part === 'coupling' && !s.cut && /^eeg_/.test(k))).map((k) => [k, s[k] ?? null]));
+// Without a filter, a range only changes the views it's for, so the link to fMRI and what events do don't rest on it
+const used = (part, s) => Object.fromEntries(RESTS[part].filter((k) => !(['coupling', 'erp'].includes(part) && !s.cut && /^eeg_/.test(k)) && !(part === 'glm' && !s.fcut && /^(lo|hi|gsr)$/.test(k))).map((k) => [k, s[k] ?? null]));
 export const keyOf = (part, s) => `${part}|${JSON.stringify(Object.values(used(part, s)))}`;
 
 // call(name, args): asks Python. most: how many answers of each kind to hold on to when no card uses them.

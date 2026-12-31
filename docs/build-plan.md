@@ -7,13 +7,14 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 ## Where I am
 
 - **Branch:** `main`
-- **Done:** setup
+- **Done:** setup, and item 1
 - **Half finished:** nothing
-- **Next step:** start item 1 on the branch `item-1-events`
+- **Next step:** start item 2 on the branch `item-2-compare`
+- **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
 
-- [ ] 1. Brain responses to events
+- [x] 1. Brain responses to events
 - [ ] 2. Compare two conditions
 - [ ] 3. Analysis settings and chart styles
 - [ ] 4. Commands and workspaces
@@ -31,6 +32,7 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 These change or add to the message below. Where they differ, these win.
 
 - **Installing:** libraries and tools may be installed without asking again, from official sources only, after checking they are safe. **No recordings or datasets**, for any reason, without approval.
+- **This computer:** work only inside the owner's own account. No Homebrew (it belongs to another account), no `sudo`, no passwords, and nothing else on the disk is changed. New tools go in `~/.local`.
 - **Licenses:** anything installed, reused or copied must have a clear license that allows commercial use. Record it in `docs/third-party.md` with its source and what it asks for. Never copy code that has no clear license.
 - **False alarms:** up to 8% measured is accepted where the cutoff is 0.05. Above that, fix the method or show "Rough guide".
 - **Real recordings:** leave `recordings/` alone. The owner will test with them.
@@ -47,11 +49,18 @@ These change or add to the message below. Where they differ, these win.
 
 Added as they are made, newest last.
 
-- 2026-12-31: The WebAssembly linker comes from LLVM's own signed release, not Homebrew, because Homebrew on this computer belongs to another account.
+- 2026-12-31: The WebAssembly linker (`lld` 23.1.5) comes from LLVM's own release. Its checksum and build signature were checked, and only the linker was kept, in `~/.local/share/llvm-lld-23.1.5`. Rebuilding both C files with it passes every page test.
+- 2026-12-31: Events are stored in the same shape as a neuron recording's trials, so both follow the same grouping rules. A BIDS events file opened with only neurons becomes their trials.
+- 2026-12-31: EEG responses are tested by flipping trials. Power changes are tested against random moments in the same recording, because flipping gave up to 12% false alarms there.
+- 2026-12-31: The fMRI model shares its noise weights across regions. Letting each region set its own gave up to 21% of scans a false region. Now it is 4 to 6%.
+- 2026-12-31: Tests across kinds of event are adjusted for how many kinds there are.
+- 2026-12-31: Events and head movement are dropped when their recording is replaced by another of the same kind.
+- 2026-12-31: Installing on this computer never uses other accounts. If a GitHub step fails, it isn't retried: the owner gets the command to run, and building goes on.
+- 2026-12-31: Fonts load in the background. Before, a stalled font server stopped the whole Workbench from starting.
 
 ## Left out, and why
 
-Nothing yet.
+- BioSemi trigger codes (the Status channel of a plain `.bdf`) aren't read as events. The plan asks for BDF+ annotations only.
 
 ## Waiting for approval
 

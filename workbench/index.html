@@ -8,11 +8,13 @@
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:ital,wght@0,400;0,600;1,400&display=swap">
-  <link rel="stylesheet" href="../assets/css/theme.css?v=12">
-  <link rel="stylesheet" href="../assets/css/site.css?v=12">
-  <link rel="stylesheet" href="../assets/css/workbench.css?v=12">
-  <script src="../assets/js/theme.js?v=12"></script>
+  <!-- Fonts never hold up the page: it starts with a standard font and changes over when these arrive -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:ital,wght@0,400;0,600;1,400&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:ital,wght@0,400;0,600;1,400&display=swap"></noscript>
+  <link rel="stylesheet" href="../assets/css/theme.css?v=13">
+  <link rel="stylesheet" href="../assets/css/site.css?v=13">
+  <link rel="stylesheet" href="../assets/css/workbench.css?v=13">
+  <script src="../assets/js/theme.js?v=13"></script>
 </head>
 <body class="wb plain">
   <a class="skip" href="#views">Skip to views</a>
@@ -77,6 +79,23 @@
         <h2 id="band-h">EEG rhythm</h2>
         <div class="seg wrap" id="band" role="group" aria-labelledby="band-h"></div>
       </section>
+      <section id="sel-ev" hidden>
+        <h2><label for="ev">Kind of event</label></h2><select id="ev"></select>
+        <p class="side-note" id="ev-note"></p>
+      </section>
+      <details class="set" id="set-ev" hidden>
+        <summary>Events</summary>
+        <label>Sort events by<select id="evgroup"></select></label>
+        <label>Events really happened later by (ms)<input type="number" id="evoff" value="0" step="5"></label>
+        <p class="side-note">Use this if the triggers were sent early. A minus sign moves them earlier.</p>
+        <div id="ev-eeg" hidden>
+          <div class="pair"><label>Show before (s)<input type="number" id="evfrom" value="0.5" min="0.1" max="5" step="0.1"></label><label>Show after (s)<input type="number" id="evto" value="1" min="0.2" max="10" step="0.1"></label></div>
+          <label>Compare with (baseline)<select id="evbase"><option value="0.2">The 0.2 s before</option><option value="0.1">The 0.1 s before</option><option value="all">All the time shown before</option><option value="none">Nothing (no baseline)</option></select></label>
+          <label>Drop trials that swing over (µV)<input type="number" id="evreject" value="100" min="0" max="5000" step="10"></label>
+          <p class="side-note">Blinks and movement cause big swings. 0 keeps every trial.</p>
+        </div>
+        <div id="ev-fmri" hidden><label class="tick"><input type="checkbox" id="motion" checked> Allow for head movement</label></div>
+      </details>
       <details class="set" id="set-fmri" hidden>
         <summary>fMRI settings</summary>
         <div class="pair"><label>From (Hz)<input type="number" id="lo" value="0.01" min="0" max="1" step="0.005"></label><label>To (Hz)<input type="number" id="hi" value="0.1" min="0.02" max="2" step="0.01"></label></div>
@@ -134,12 +153,14 @@
   <dialog id="open-dialog" aria-labelledby="od-h">
     <form method="dialog">
       <h2 id="od-h">Open your recordings</h2>
-      <label class="drop" id="drop"><b>Choose files or drop them here</b><span>You can add several at once.</span><input type="file" id="files" multiple accept=".nwb,.nii,.gz,.edf,.bdf,.csv,.tsv,.txt,.json"></label>
+      <label class="drop" id="drop"><b>Choose files or drop them here</b><span>You can add several at once.</span><input type="file" id="files" multiple accept=".nwb,.nii,.gz,.edf,.bdf,.csv,.tsv,.txt,.json,.par"></label>
       <ul id="file-list" class="file-list"></ul>
       <dl class="kinds">
         <dt>Neurons</dt><dd>An .nwb file with sorted spikes. Or a table with columns unit and time (seconds), plus a table of trials with start, stop and anything that describes them.</dd>
         <dt>fMRI</dt><dd>A cleaned 4D scan (.nii or .nii.gz). Add a region atlas (.nii) and its label table (.tsv) for named regions.</dd>
         <dt>EEG</dt><dd>.edf or .bdf with standard electrode names.</dd>
+        <dt>Events</dt><dd>A table with an onset column in seconds, such as a BIDS events.tsv. Notes inside EDF+ and BDF+ files are read too.</dd>
+        <dt>Head movement</dt><dd>A table from fMRIPrep, FSL (.par) or SPM (rp_….txt).</dd>
         <dt>Other tables</dt><dd>.csv or .tsv, one column per fMRI region or EEG channel.</dd>
       </dl>
       <div class="od-row" id="table-row" hidden>
@@ -153,6 +174,6 @@
       <div class="od-foot"><span></span><button type="button" class="btn" id="od-cancel">Cancel</button><button type="button" class="btn primary" id="od-go">Open</button></div>
     </form>
   </dialog>
-  <script type="module" src="../assets/js/wb/app.js?v=12"></script>
+  <script type="module" src="../assets/js/wb/app.js?v=13"></script>
 </body>
 </html>

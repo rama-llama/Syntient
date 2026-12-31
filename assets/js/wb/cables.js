@@ -3,23 +3,23 @@
 // A module's inputs are on its left and its outputs on its right. Without a cable of its own, an input takes everything
 // from the recording. A card keeps where else its data comes from in `from`: { spikes: 'raster' } means "the neuron chosen
 // in the Spike raster", and 'off' means nothing is plugged in. A card passes on the one neuron, region, electrode or model it's about.
-import { FILTERS, PORT, PORT_OF, isTool } from './choices.js?v=12';
+import { FILTERS, PORT, PORT_OF, isTool } from './choices.js?v=13';
 
 export { PORT, isTool };
 // kind: what the cable carries. tone: its color. one: how to say what a module passes on.
-export const KIND = { spikes: { name: 'Spikes', tone: 'neu', one: 'neuron' }, trials: { name: 'Trials', tone: 'trial-line' }, fmri: { name: 'fMRI signals', tone: 'fmri', one: 'region' }, eeg: { name: 'EEG signals', tone: 'eeg', one: 'electrode' }, model: { name: 'Model parts', tone: 'model', one: 'model' }, type: { name: 'Trial type', tone: 'trial-line', one: 'trial type' }, time: { name: 'Stretch of time', tone: 'text-2', one: 'stretch of time' } };
+export const KIND = { spikes: { name: 'Spikes', tone: 'neu', one: 'neuron' }, trials: { name: 'Trials', tone: 'trial-line' }, fmri: { name: 'fMRI signals', tone: 'fmri', one: 'region' }, eeg: { name: 'EEG signals', tone: 'eeg', one: 'electrode' }, model: { name: 'Model parts', tone: 'model', one: 'model' }, type: { name: 'Trial type', tone: 'trial-line', one: 'trial type' }, time: { name: 'Stretch of time', tone: 'text-2', one: 'stretch of time' }, events: { name: 'Events', tone: 'trial-line', one: 'kind of event' } };
 // These come from no recording. Without a cable, this is what a card uses instead
 export const FREE = { model: 'the side panel', type: 'the type the neuron prefers', time: 'the whole recording' };
 // Recordings are modules too. They only give.
-export const SOURCE = { 'from-neu': ['spikes', 'trials'], 'from-fmri': ['fmri'], 'from-eeg': ['eeg'] };
+export const SOURCE = { 'from-neu': ['spikes', 'trials'], 'from-fmri': ['fmri'], 'from-eeg': ['eeg'], 'from-events': ['events'] };
 export const isSource = (i) => Object.hasOwn(SOURCE, i.view ?? i);
 export const sourceOf = (kind) => Object.keys(SOURCE).find((s) => SOURCE[s].includes(kind)) || null;
 
 // What each view passes on, whatever its settings
 const NEU = ['raster', 'cells', 'response', 'tuning', 'rate', 'population', 'pair', 'links', 'gaps', 'rhythm', 'shape', 'types'], MODEL = ['score', 'twin', 'both', 'volts'], FMRI = ['matrix', 'strongest', 'signal', 'ring', 'carpet', 'slices'], EEG = ['spectro', 'scalp', 'traces', 'psd'];
-export const GIVES = { ...SOURCE, path: [], brain: ['fmri', 'eeg'], ...Object.fromEntries([...NEU.map((v) => [v, ['spikes']]), ...MODEL.map((v) => [v, ['spikes', 'model']]), ...FMRI.map((v) => [v, ['fmri']]), ...EEG.map((v) => [v, ['eeg']])]), strongest: ['fmri', 'eeg'], signal: ['fmri', 'eeg'], tuning: ['spikes', 'type'], bold: ['fmri'], waves: ['eeg'], stretch: ['time'] };
+export const GIVES = { ...SOURCE, path: [], brain: ['fmri', 'eeg'], ...Object.fromEntries([...NEU.map((v) => [v, ['spikes']]), ...MODEL.map((v) => [v, ['spikes', 'model']]), ...FMRI.map((v) => [v, ['fmri']]), ...EEG.map((v) => [v, ['eeg']])]), strongest: ['fmri', 'eeg'], signal: ['fmri', 'eeg'], tuning: ['spikes', 'type'], bold: ['fmri'], waves: ['eeg'], stretch: ['time'], happened: ['events'], erp: ['eeg', 'events'], erpmap: ['eeg', 'events'], evpower: ['eeg', 'events'], active: ['fmri', 'events'], evshape: ['fmri', 'events'] };
 // Views that can look at only a stretch of time. The rest draw the whole recording along a time axis, or use averages made before the file was saved.
-export const TIMED = ['cells', 'response', 'tuning', 'path', 'pair', 'links', 'gaps', 'rhythm', 'brain', 'matrix', 'strongest', 'ring', 'slices', 'scalp', 'psd'];
+export const TIMED = ['cells', 'response', 'tuning', 'path', 'pair', 'links', 'gaps', 'rhythm', 'brain', 'matrix', 'strongest', 'ring', 'slices', 'scalp', 'psd', 'erp', 'erpmap', 'evpower', 'active', 'evshape'];
 
 // What a view really uses with the settings it has now. A "?" means it can do without.
 // data: { trials, fmri, eeg, both }, what the open recording has (both: fMRI and EEG can be compared). set: the card's own choices.
@@ -29,9 +29,10 @@ const USES = {
   raster: () => ['spikes', 'trials?'], cells: () => ['spikes', 'trials?'], rate: () => ['spikes', 'trials?'], population: () => ['spikes', 'trials?'],
   links: (d, set) => ['spikes', set.sort === 'prefers' && 'trials?'], pair: () => ['spikes', 'mate'],
   score: () => ['spikes', 'trials?', 'model?'], both: () => ['spikes', 'trials?', 'model?'], volts: () => ['spikes', 'trials?', 'model?'],
-  brain: (d, set) => (d.fmri ? ['fmri', (set.elecs !== false || (d.both && set.map === 'eeg')) && 'eeg?'] : ['eeg']), slices: (d, set) => ['fmri', d.both && set.map === 'eeg' && 'eeg?'],
+  brain: (d, set) => (d.fmri ? ['fmri', (set.elecs !== false || (d.both && set.map === 'eeg')) && 'eeg?', set.map === 'act' && 'events?'] : ['eeg']), slices: (d, set) => ['fmri', d.both && set.map === 'eeg' && 'eeg?', set.map === 'act' && 'events?'],
   strongest: (d) => ['fmri', d.both && 'eeg?'], signal: (d) => ['fmri', d.both && 'eeg?'], scalp: (d, set) => ['eeg', d.both && set.scalp === 'fmri' && 'fmri?'],
   bold: () => ['fmri'], waves: () => ['eeg'], stretch: () => [],
+  happened: () => ['events'], erp: () => ['eeg', 'events'], erpmap: () => ['eeg', 'events'], evpower: () => ['eeg', 'events'], active: () => ['fmri', 'events'], evshape: () => ['fmri', 'events'],
 };
 export function inputs(view, data, set = {}) {
   if (isSource(view)) return [];
