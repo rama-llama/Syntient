@@ -1,8 +1,9 @@
 // Where cards sit on the canvas, in pixels at 100% zoom. Pure functions: every one returns a new list.
 // A card is { id, view, x, y, w, h, z, set } and may be locked, shut (only its title shows) or in a group.
-import { clean } from './choices.js?v=8';
+import { clean } from './choices.js?v=9';
+import { cleanFrom, isSource, untangle } from './cables.js?v=9';
 
-export const GRID = 20, GAP = 20, MIN_W = 240, MIN_H = 160, TITLE = 40, MOST = 60;
+export const GRID = 20, GAP = 20, MIN_W = 240, MIN_H = 160, TITLE = 40, MOST = 60, ASIDE = 300;   // ASIDE: a recording's width, and room for its cables
 const FAR = 20000, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), up = (v) => Math.ceil(v / GRID) * GRID;
 export const snap = (v) => Math.round(v / GRID) * GRID;
 export const tall = (i) => (i.shut ? TITLE : i.h);          // how much height a card really takes up
@@ -32,15 +33,21 @@ export function spot(items, w, h, area) {
   return { x: area.x, y: up(Math.max(area.y, ...all.map((b) => b.y + b.h + GAP))) };
 }
 
-// Pack everything close together. Locked cards don't move, and groups stay as they are inside.
+// Recordings go in a column on the left, before the cards that use them
+export function beside(items, list) {
+  const b = bounds(items.filter((i) => !list.includes(i))), x = b ? snap(b.x) - ASIDE : 0; let y = b ? snap(b.y) : 0; const at = new Map(); for (const i of list) { at.set(i.id, { x, y }); y = up(y + tall(i) + GAP); }
+  return items.map((i) => (at.has(i.id) ? { ...i, ...at.get(i.id) } : i));
+}
+// Pack everything close together, with recordings on the left. Locked cards don't move, and groups stay as they are inside.
 export function tidy(items, width) {
+  const free = (i) => isSource(i) && !i.locked && !i.group, first = items.filter(free), all = items; if (first.length) { items = items.filter((i) => !free(i)); width -= ASIDE; }
   const packs = new Map(); for (const i of reading(items.filter((k) => !k.locked))) { const k = i.group || i.id; packs.set(k, [...(packs.get(k) || []), i]); }
   const start = bounds(items) || { x: 0, y: 0 }, out = items.filter((i) => i.locked), x0 = snap(start.x), y0 = snap(start.y);
   for (const p of packs.values()) {
     const b = bounds(p), pad = p[0].group ? FRAME : { l: 0, t: 0, r: 0, b: 0 }, W = b.w + pad.l + pad.r, H = b.h + pad.t + pad.b, s = spot(out.concat(frames(out, p)), W, H, { x: x0, y: y0, w: Math.max(width, W) });
     out.push(...p.map((i) => ({ ...i, x: i.x - b.x + s.x + pad.l, y: i.y - b.y + s.y + pad.t })));
   }
-  return items.map((i) => out.find((o) => o.id === i.id));
+  return first.length ? beside(all.map((i) => out.find((o) => o.id === i.id) || i), first) : items.map((i) => out.find((o) => o.id === i.id));
 }
 // The frame drawn round a group: space at the top for its name
 export const FRAME = { l: 20, t: 60, r: 20, b: 20 };
@@ -73,13 +80,12 @@ export function restore(raw, known) {
   const items = [], names = raw.groups && typeof raw.groups === 'object' ? raw.groups : {}, groups = {};
   for (const [g, name] of Object.entries(names).slice(0, MOST)) if (/^g\d{1,6}$/.test(g) && typeof name === 'string') groups[g] = text(name);
   for (const i of raw.items) {
-    if (items.length >= MOST) break;
-    if (!i || !known.includes(i.view) || ![i.x, i.y, i.w, i.h].every(Number.isFinite)) continue;
-    const id = typeof i.id === 'string' && (i.id === i.view || (i.id.startsWith(`${i.view}-`) && /^\d{1,4}$/.test(i.id.slice(i.view.length + 1)))) && !items.some((o) => o.id === i.id) ? i.id : newId(items, i.view);
-    items.push({ id, view: i.view, x: clamp(Math.round(i.x), -FAR, FAR), y: clamp(Math.round(i.y), -FAR, FAR), w: clamp(Math.round(i.w), MIN_W, 4000), h: clamp(Math.round(i.h), MIN_H, 4000), z: Number.isFinite(i.z) ? clamp(Math.round(i.z), 0, 1e6) : 0, set: clean(i.set), ...(i.locked === true && { locked: true }), ...(i.shut === true && { shut: true }), ...(Object.hasOwn(groups, i.group) && { group: i.group }) });
+    if (!i || (!isSource(i) && items.filter((o) => !isSource(o)).length >= MOST) || !known.includes(i.view) || (isSource(i) && items.some((o) => o.view === i.view)) || ![i.x, i.y, i.w, i.h].every(Number.isFinite)) continue;
+    const from = isSource(i) ? null : cleanFrom(i.from), id = typeof i.id === 'string' && (i.id === i.view || (i.id.startsWith(`${i.view}-`) && /^\d{1,4}$/.test(i.id.slice(i.view.length + 1)))) && !items.some((o) => o.id === i.id) ? i.id : newId(items, i.view);
+    items.push({ id, view: i.view, x: clamp(Math.round(i.x), -FAR, FAR), y: clamp(Math.round(i.y), -FAR, FAR), w: clamp(Math.round(i.w), MIN_W, 4000), h: clamp(Math.round(i.h), MIN_H, 4000), z: Number.isFinite(i.z) ? clamp(Math.round(i.z), 0, 1e6) : 0, set: clean(i.set), ...(from && { from }), ...(i.locked === true && { locked: true }), ...(i.shut === true && { shut: true }), ...(Object.hasOwn(groups, i.group) && { group: i.group }) });
   }
   const v = raw.look, look = v && [v.x, v.y, v.z].every(Number.isFinite) ? { x: clamp(v.x, -FAR * 2, FAR * 2), y: clamp(v.y, -FAR * 2, FAR * 2), z: clamp(v.z, 0.2, 2) } : null;
-  return { ...groupsOf(items, groups), stack: Array.isArray(raw.stack) ? raw.stack.filter((s) => typeof s === 'string').slice(0, MOST) : [], look, print: Number.isFinite(raw.print) ? raw.print : null };
+  return { ...groupsOf(untangle(items), groups), stack: Array.isArray(raw.stack) ? raw.stack.filter((s) => typeof s === 'string').slice(0, MOST) : [], look, print: Number.isFinite(raw.print) ? raw.print : null };
 }
 // Before cards could be moved freely, a layout was a list of { id, x, y, w, h } in cells of a 12-column grid.
 // Edges are rounded to the dots, so cards that touched still have one even gap, and none overlap.

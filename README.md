@@ -19,6 +19,16 @@ Each view is a module you can put anywhere:
 - **Undo** with Ctrl+Z or ⌘Z. Other keys: `1` fits everything, `2` fits what's selected, `0` is full size, `C` collapses, `L` locks, `E` enlarges. With a module's grip focused, arrow keys move it and Shift with arrows resizes it.
 - **On a phone** modules stack in one column, with settings at the bottom of the screen.
 
+**Cables** show where each module's data comes from. An open recording is a module too, with an output for each kind of data it holds.
+
+- **Pass a choice on.** Drag from a module's right side to another module, for example from Spike raster to Tuning curve. The second now uses the neuron chosen in the first, and is worked out again whenever that changes. Regions, electrodes, the second neuron and the model's settings travel the same way.
+- **What a cable carries.** The recording's data, plus the choice made in the module it comes from. It doesn't carry a module's results, such as a tuning curve's numbers.
+- **Unplug** by pulling a cable's end off and dropping it on empty space. The module then says what's missing, or leaves that part out. A model with no trials plugged in is fitted without them.
+- **If two things can't connect**, the page says why before you let go: the wrong kind of data, a loop, or two outputs.
+- **By keyboard or touch**, press a port to choose from a list. On a phone, press the line under a module's title.
+- **Cables** at the bottom right shows all of them, only the selected module's, or none.
+- Connections are saved with the layout and listed in the exported Python script.
+
 | Neurons | fMRI | EEG |
 |---|---|---|
 | Spike raster, neuron list, firing rate, population activity | 3D brain, connection matrix, strongest links | Spectrogram, spectrum |
@@ -109,7 +119,7 @@ result = s.analyze(lo=0.01, hi=0.1)
 ```
 python/neurobridge/    analysis engine (NumPy, plus h5py for .nwb)
 python/tests/          checks against SciPy, scikit-learn, NetworkX and known answers
-assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), choices.js (what each module has chosen), neurons.js and panels.js (views),
+assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), cables.js (what can connect to what), wires.js (drawing and moving cables), choices.js (what each module has chosen), neurons.js and panels.js (views),
                        sure.js (the "How sure?" line), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
 assets/css/theme.css   every color, font and corner, for dark and light
 wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm
@@ -159,7 +169,7 @@ python3 -m http.server 8000
 python3 python/tests/test_engine.py    # needs numpy, scipy, scikit-learn, networkx
 python3 python/tests/test_neurons.py   # needs h5py and scipy too
 python3 python/tests/test_sure.py      # intervals and false alarms on known answers
-node --test tests/*.test.mjs           # canvas layout, saved layouts, each module's choices, pair statistics, the model neuron, "How sure?" and themes
+node --test tests/*.test.mjs           # canvas layout, saved layouts, cables, each module's choices, pair statistics, the model neuron, "How sure?" and themes
 python3 tests/e2e/workbench_e2e.py     # clicks through the workbench (needs playwright and Chrome)
 ```
 

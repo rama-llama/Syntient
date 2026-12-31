@@ -1,12 +1,12 @@
 // How sure are we? One plain answer for every view. The statistics come from python/neurobridge/sure.py;
 // this file turns them into words.
-//   level: yes (the data settle it), no (they don't), none (looked, found nothing), raw (as recorded), rough (no number possible)
-import { ci, num, pval, samples, scalpValues } from './panels.js?v=8';
-import * as U from './neurons.js?v=8';
-import * as W from './model-views.js?v=8';
-import { result } from './choices.js?v=8';
+//   level: yes (the data settle it), no (they don't), none (looked, found nothing), raw (as recorded), rough (no number possible), off (an input it needs has no cable)
+import { ci, num, pval, samples, scalpValues } from './panels.js?v=9';
+import * as U from './neurons.js?v=9';
+import * as W from './model-views.js?v=9';
+import { result } from './choices.js?v=9';
 
-export const LEVEL = { yes: ['✓', 'Clear'], no: ['~', 'Not clear'], none: ['○', 'Nothing found'], raw: ['●', 'As recorded'], rough: ['?', 'Rough guide'], wait: ['…', 'Working it out'] };
+export const LEVEL = { yes: ['✓', 'Clear'], no: ['~', 'Not clear'], none: ['○', 'Nothing found'], raw: ['●', 'As recorded'], rough: ['?', 'Rough guide'], wait: ['…', 'Working it out'], off: ['–', 'Not connected'] };
 // S is shared by every card. my is what one card has chosen: its neuron, region, electrode and settings.
 let S;
 export function connect(state) { S = state; }
@@ -92,7 +92,7 @@ const VERDICT = {
   brain(my) {
     if (!S.res.fmri) return VERDICT.scalp(my);
     if (my.map === 'now') return answer('raw', 'The filtered signal at this moment, as recorded.', 'One moment of one scan. Bright spots come and go by chance, and head movement or breathing can cause them too.');
-    if (my.map === 'eeg' && S.res.coupling) { const c = S.res.coupling, [, nc, n] = c.r.shape, o = (my.band * nc + my.elec) * n; let k = 0; for (let i = 0; i < n; i++) k += c.q[o + i] < 0.05; return answer(k ? 'yes' : 'none', `${k} of ${n} regions track ${lead(my)} ${rhythmName(my).toLowerCase()} more than chance explains.`, `The p values are adjusted for every rhythm, electrode and region. ${k ? 'Regions with pale colours are probably chance.' : WARN}`); }
+    if (my.map === 'eeg' && my.both) { const c = S.res.coupling, [, nc, n] = c.r.shape, o = (my.band * nc + my.elec) * n; let k = 0; for (let i = 0; i < n; i++) k += c.q[o + i] < 0.05; return answer(k ? 'yes' : 'none', `${k} of ${n} regions track ${lead(my)} ${rhythmName(my).toLowerCase()} more than chance explains.`, `The p values are adjusted for every rhythm, electrode and region. ${k ? 'Regions with pale colours are probably chance.' : WARN}`); }
     if (my.map === 'net') return net((q, f) => { if (!q.stay) return answer('rough', 'Network names come from your atlas, not from this scan.', 'They were set by other studies, so this scan can’t confirm or reject them. The Connections view shows whether regions in a network really move together here.'); const on = [...q.stay.keys()].filter((i) => f.nets[f.net[i]] !== 'Ungrouped'), k = on.filter((i) => q.stay[i] >= 0.8).length; return answer(k >= 0.8 * on.length ? 'yes' : 'no', `${k} of ${on.length} regions stay with their group when the scan is redone.`, `${again(q.reps)} A region stays when it keeps more than half its group, at least 80% of the time. The number of groups isn’t a fact about the brain: it depends on how many links are kept.`); });
     if (my.map === 'hubs') return net((q) => { const k = q.hub.filter((v) => v >= 0.8).length; return answer(k >= q.hubs / 2 ? 'yes' : 'no', `${k} of the top ${q.hubs} hubs would likely still be hubs in another scan like this one.`, `${again(q.reps)} Betweenness is a fragile measure: moving a few links can change which regions come out on top.`); });
     if (my.map === 'strength' && S.res.settings.gsr) return answer('rough', 'With the whole-brain average removed, this is forced close to zero.', 'Subtracting the average signal makes every region’s connections add up to about nothing, whatever the brain was doing. Turn off “Remove the whole-brain average” to read this map.');
@@ -106,7 +106,7 @@ const VERDICT = {
     });
   },
   strongest: (my) => (my.win ? inWindow(my) : net(linksHere(my))),
-  signal: (my) => (S.res.coupling && my.region >= 0 && my.elec >= 0 ? coupled(my) : answer('raw', 'The filtered signal, as recorded.', 'fMRI measures blood flow, not brain activity directly, and a single wiggle can be noise. Nothing in one trace can tell them apart.')),
+  signal: (my) => (my.both && my.region >= 0 && my.elec >= 0 ? coupled(my) : answer('raw', 'The filtered signal, as recorded.', 'fMRI measures blood flow, not brain activity directly, and a single wiggle can be noise. Nothing in one trace can tell them apart.')),
   ring: (my) => net((q, f) => {
     const n = f.net.length, again = `about ${pct(q.steady)} would be among the strongest again`, why = `${BACK} When many links are about equally strong, luck picks which ones make the cut, so real links can drop out.`; let k = 0, all = 0;
     for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) if (f.adjacency[i * n + j]) { all++; k += q.q ? q.q[i * n + j] < 0.05 : 0; }
@@ -121,7 +121,7 @@ const VERDICT = {
     const at = my.band * S.info.eeg.names.length + my.elec, p = q.change.p[at], x = q.change.size[at], yes = p < 0.05; return answer(yes ? 'yes' : 'none', yes ? `${rhythmName(my)} at ${lead(my)} really comes and goes: ${num(x, 1)} times the wobble a steady signal shows (p ${pval(p)}).` : `${rhythmName(my)} at ${lead(my)} changes no more than a steady signal would.`, `${why} Even a perfectly steady signal looks patchy here, and this check allows for that. ${yes ? 'Blinks and muscles can cause changes too.' : WARN}`);
   },
   scalp(my) {
-    if (my.scalp === 'fmri' && S.res.coupling && my.region >= 0) return coupled(my); if (my.scalp === 'now') return answer('rough', 'Each color rests on a single 2-second look, so it can be far off.', 'Switch to “Average” to see where the rhythm is strongest over the whole recording, with a proper check. Colours between electrodes are filled in, not measured.');
+    if (my.scalp === 'fmri' && my.both && my.region >= 0) return coupled(my); if (my.scalp === 'now') return answer('rough', 'Each color rests on a single 2-second look, so it can be far off.', 'Switch to “Average” to see where the rhythm is strongest over the whole recording, with a proper check. Colours between electrodes are filled in, not measured.');
     const q = got('eeg'); if (!q) return WAIT; const s = q.strongest; if (!s) return answer('rough', 'The recording is too short to check.', ''); const nc = S.info.eeg.names.length, o = my.band * nc, V = scalpValues(my).out, t = s.top[my.band]; let k = -1; for (let i = 0; i < nc; i++) k += s.tied[o + i];
     return answer(k ? 'no' : 'yes', k ? `Strongest at ${S.info.eeg.names[t]}, but ${plural(k, 'other electrode')} can’t be told apart from it.` : `Clearly strongest at ${S.info.eeg.names[t]}.`, `The electrodes were compared across 20 stretches of the recording, adjusting for the number of electrodes. ${lead(my)}: ${num(V[my.elec], 1)} µV, 95% interval ${num(s.lo[o + my.elec], 1)} to ${num(s.hi[o + my.elec], 1)}. The strongest electrode still isn’t proof of where in the brain the rhythm starts.`);
   },
@@ -136,7 +136,7 @@ function outside(k, n, luck, what) {
   return answer(yes ? 'yes' : 'none', `${k} of ${n} ${what} fall outside the band. Luck alone gives about ${Math.round(luck * n)}.`, `${yes ? 'So the model and the recording really differ.' : 'So nothing here separates the model from the recording. That isn’t proof the model is right.'} The band covers luck between runs, not doubt about the model’s settings. Neighbouring ${what} move together, so treat this count as approximate.`);
 }
 
-export function verdict(id, my) { if (!S.res) return null; const v = VERDICT[id]?.(my); return v && { ...v, mark: LEVEL[v.level][0], name: LEVEL[v.level][1] }; }
+export function verdict(id, my) { if (!S.res) return null; const v = my.lacks?.length ? answer('off', `Nothing is plugged into ${my.lacks.join(' or ')}, so nothing was worked out.`, 'Drag a cable to that input, or choose what goes there under ⋯, Connections.') : VERDICT[id]?.(my); return v && { ...v, mark: LEVEL[v.level][0], name: LEVEL[v.level][1] }; }
 export const covered = Object.keys(VERDICT);
 // rows: [{ q, my, name, on }], one for each card, with what it's looking at in `on`
 export function csv(rows) { const q = (s) => `"${String(s).replace(/"/g, '""')}"`; return 'view,looking_at,question,answer,detail,what_it_rests_on\n' + rows.map((x) => [x, verdict(x.q.id, x.my)]).filter(([, v]) => v && v.level !== 'wait').map(([x, v]) => [x.name, x.on, x.q.ask, v.name, v.say, v.why].map(q).join()).join('\n') + '\n'; }

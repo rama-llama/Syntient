@@ -1,0 +1,110 @@
+// What can be plugged into what, and where the cables run. Pure rules: nothing here touches the page.
+//
+// A module's inputs are on its left and its outputs on its right. Without a cable of its own, an input takes everything
+// from the recording. A card keeps where else its data comes from in `from`: { spikes: 'raster' } means "the neuron chosen
+// in the Spike raster", and 'off' means nothing is plugged in. A card passes on the one neuron, region, electrode or model it's about.
+import { PORT, PORT_OF } from './choices.js?v=9';
+
+export { PORT };
+// kind: what the cable carries. tone: its color. one: how to say what a module passes on.
+export const KIND = { spikes: { name: 'Spikes', tone: 'neu', one: 'neuron' }, trials: { name: 'Trials', tone: 'trial-line' }, fmri: { name: 'fMRI signals', tone: 'fmri', one: 'region' }, eeg: { name: 'EEG signals', tone: 'eeg', one: 'electrode' }, model: { name: 'Model parts', tone: 'model', one: 'model' } };
+// Recordings are modules too. They only give.
+export const SOURCE = { 'from-neu': ['spikes', 'trials'], 'from-fmri': ['fmri'], 'from-eeg': ['eeg'] };
+export const isSource = (i) => Object.hasOwn(SOURCE, i.view ?? i);
+export const sourceOf = (kind) => Object.keys(SOURCE).find((s) => SOURCE[s].includes(kind)) || null;
+
+// What each view passes on, whatever its settings
+const NEU = ['raster', 'cells', 'response', 'tuning', 'rate', 'population', 'pair', 'links', 'gaps', 'rhythm', 'shape', 'types'], MODEL = ['score', 'twin', 'both', 'volts'], FMRI = ['matrix', 'strongest', 'signal', 'ring', 'carpet', 'slices'], EEG = ['spectro', 'scalp', 'traces', 'psd'];
+export const GIVES = { ...SOURCE, path: [], brain: ['fmri', 'eeg'], ...Object.fromEntries([...NEU.map((v) => [v, ['spikes']]), ...MODEL.map((v) => [v, ['spikes', 'model']]), ...FMRI.map((v) => [v, ['fmri']]), ...EEG.map((v) => [v, ['eeg']])]), strongest: ['fmri', 'eeg'], signal: ['fmri', 'eeg'] };
+
+// What a view really uses with the settings it has now. A "?" means it can do without.
+// data: { trials, fmri, eeg, both }, what the open recording has (both: fMRI and EEG can be compared). set: the card's own choices.
+const USES = {
+  response: () => ['spikes', 'trials'], tuning: () => ['spikes', 'trials'], path: () => ['spikes', 'trials'], twin: () => ['spikes', 'trials', 'model?'],
+  raster: () => ['spikes', 'trials?'], cells: () => ['spikes', 'trials?'], rate: () => ['spikes', 'trials?'], population: () => ['spikes', 'trials?'],
+  links: (d, set) => ['spikes', set.sort === 'prefers' && 'trials?'], pair: () => ['spikes', 'mate'],
+  score: () => ['spikes', 'trials?', 'model?'], both: () => ['spikes', 'trials?', 'model?'], volts: () => ['spikes', 'trials?', 'model?'],
+  brain: (d, set) => (d.fmri ? ['fmri', (set.elecs !== false || (d.both && set.map === 'eeg')) && 'eeg?'] : ['eeg']), slices: (d, set) => ['fmri', d.both && set.map === 'eeg' && 'eeg?'],
+  strongest: (d) => ['fmri', d.both && 'eeg?'], signal: (d) => ['fmri', d.both && 'eeg?'], scalp: (d, set) => ['eeg', d.both && set.scalp === 'fmri' && 'fmri?'],
+};
+export function inputs(view, data, set = {}) {
+  if (isSource(view)) return [];
+  const list = USES[view]?.(data, set) || [FMRI.includes(view) ? 'fmri' : EEG.includes(view) ? 'eeg' : 'spikes'];
+  return list.filter(Boolean).map((t) => { const id = t.replace('?', ''), { kind, name, tone } = PORT[id]; return { id, kind, name: name || KIND[kind].name, tone: tone || KIND[kind].tone, need: !t.endsWith('?') }; }).filter((p) => p.need || data[p.kind] !== false);
+}
+export const outputs = (view, data) => GIVES[view].filter((k) => data[k] !== false && !(k === 'eeg' && ['strongest', 'signal'].includes(view) && !data.both));
+
+// ------------------------------------------------------------------ links
+export const link = (i, port) => i.from?.[port] ?? null;                             // null: the recording
+const find = (items, id) => items.find((i) => i.id === id);
+// The card a card takes something from, if it isn't the recording
+export const above = (items, i, port) => { const f = link(i, port); return f && f !== 'off' ? find(items, f) || null : null; };
+const portsOf = (kind) => Object.keys(PORT).filter((p) => PORT[p].kind === kind);
+// Does this kind of data already run from card `a` into card `b`, directly or through others?
+function reaches(items, a, b, kind, seen = new Set()) {
+  if (a === b) return true; if (seen.has(b)) return false; seen.add(b); const i = find(items, b);
+  return !!i && portsOf(kind).some((p) => { const f = link(i, p); return f && f !== 'off' && reaches(items, a, f, kind, seen); });
+}
+// These cards and every card that takes something from them
+export function below(items, ids) { const out = new Set(ids); for (let n = -1; n !== out.size;) { n = out.size; for (const i of items) if (Object.values(i.from || {}).some((f) => out.has(f))) out.add(i.id); } return [...out]; }
+
+// Plug an input into a card, the recording (null) or nothing ('off'). A card that takes its neuron from another has no neuron of its own.
+export function relink(i, port, to) {
+  const from = { ...i.from }, set = { ...i.set }; if (to) from[port] = to; else delete from[port];
+  if (to && to !== 'off') for (const k of Object.keys(PORT[port].keys)) delete set[k];
+  const { from: _, ...rest } = i; return { ...rest, set, ...(Object.keys(from).length && { from }) };
+}
+// Saved links aren't trusted, and cards come and go: drop any that lead nowhere, carry the wrong thing or make a loop
+export function untangle(items, others = []) {
+  const all = [...items, ...others]; let out = items.map((i) => {
+    if (!i.from) return i; let k = i; for (const [p, f] of Object.entries(i.from)) { const s = f === 'off' ? null : find(all, f); if (!Object.hasOwn(PORT, p) || isSource(i) || (f === 'off' ? p === 'model' : !s || isSource(s) || s.id === i.id || !GIVES[s.view]?.includes(PORT[p].kind))) k = relink(k, p, null); } return k;
+  });
+  for (const i of out) for (const [p, f] of Object.entries(i.from || {})) if (f !== 'off' && reaches([...out, ...others], i.id, f, PORT[p].kind)) out = out.map((o) => (o.id === i.id ? relink(o, p, null) : o));
+  return out;
+}
+export const cleanFrom = (raw) => { const out = {}; if (raw && typeof raw === 'object') for (const p of Object.keys(PORT)) if (Object.hasOwn(raw, p) && typeof raw[p] === 'string' && /^[a-z]+(-\d{1,4})?$/.test(raw[p])) out[p] = raw[p]; return Object.keys(out).length ? out : null; };
+// A copy of several cards keeps the cables between them
+export const recopy = (from, ids) => Object.fromEntries(Object.entries(from).map(([p, f]) => [p, ids.get(f) || f]));
+
+// ----------------------------------------------------- can these connect?
+const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`), low = (t) => (/^(fMRI|EEG)/.test(t) ? t : t.toLowerCase());
+// Why an output can't go into an input, in plain words, or '' when it can.
+// from: { id, kind }. to: { id, port }. world: { items, name(id), ins(id): its inputs }
+export function refuse({ items, name, ins }, from, to) {
+  const a = find(items, from.id), b = find(items, to.id), all = b ? ins(b.id) : [], p = all.find((q) => q.id === to.port), what = low(KIND[from.kind].name); if (!a || !b) return 'That module isn’t on the canvas any more.';
+  if (a.id === b.id) return 'A module can’t feed itself.';
+  if (isSource(b)) return 'Data starts at the recording, so nothing plugs into it.';
+  if (!p || p.kind !== from.kind) { const takes = list([...new Set(all.map((q) => low(KIND[q.kind].name)))]); return p && all.some((q) => q.kind === from.kind) ? `That input takes ${low(KIND[p.kind].name)}. This cable carries ${what}.` : `${name(b.id)} uses ${takes}. This cable carries ${what}.`; }
+  if (isSource(a)) return '';
+  if (reaches(items, b.id, a.id, from.kind)) return `That would go round in a circle: ${name(a.id)} already gets its ${KIND[from.kind].one} from ${name(b.id)}.`;
+  const other = { spikes: 'mate', mate: 'spikes' }[p.id]; if (other && all.some((q) => q.id === other) && link(b, other) === a.id) return `Both inputs would get the same neuron. ${name(b.id)} compares two different ones.`;
+  return '';
+}
+// Dropping a cable anywhere on a module uses the first input that fits, an empty one if there is one
+export function landing(world, from, id) {
+  const i = find(world.items, id), fit = i ? world.ins(id).filter((p) => !refuse(world, from, { id, port: p.id })) : [];
+  return fit.find((p) => link(i, p.id) === 'off') || fit.find((p) => (link(i, p.id) || sourceOf(p.kind)) !== from.id) || fit[0] || null;
+}
+
+// ------------------------------------------------------- where cables run
+const FIRST = 62, ROW = 93, STEP = 34, TITLE = 40;
+// How far down a module's edge its k-th port of n sits. On a collapsed module they share the title bar.
+export const portY = (i, k, n) => (i.shut ? Math.round(TITLE * (k + 1) / (n + 1)) : (isSource(i) ? ROW : FIRST) + STEP * k);
+// Hangs a little, like a real cable. When the next module is to the left, it swings out and back.
+export function curve(x1, y1, x2, y2) {
+  const gap = x2 - x1, dx = gap > 0 ? Math.max(12, gap * 0.5) : 90, sag = Math.min(34, 4 + Math.abs(gap) * 0.16), r = (v) => Math.round(v * 10) / 10;
+  return `M${r(x1)} ${r(y1)}C${r(x1 + dx)} ${r(y1 + sag)} ${r(x2 - dx)} ${r(y2 + sag)} ${r(x2)} ${r(y2)}`;
+}
+// Cables run behind modules. One that comes out right beside another module's output would look plugged into it, so that one
+// goes over the top of the module and down to its input instead. others: { x, y, w, outs: [y, ...] }. lane: which input, so two don't overlap.
+export function route(x1, y1, x2, y2, others = [], lane = 0) {
+  const gap = x2 - x1, dx = gap > 0 ? Math.max(12, gap * 0.5) : 90, sag = Math.min(34, 4 + Math.abs(gap) * 0.16), at = (t, a, b, c, d) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
+  for (const o of others) {
+    const edge = o.x + o.w; if (edge > x2 || x2 - edge > 90) continue; let t = 1; while (t > 0 && at(t, x1, x1 + dx, x2 - dx, x2) > edge) t -= 0.02;
+    const y = at(Math.max(0, t), y1, y1 + sag, y2 + sag, y2); if (t <= 0 || !o.outs.some((v) => Math.abs(v - y) < 18)) continue;
+    const r = (v) => Math.round(v * 10) / 10, g = x2 - 8 - lane * 5, top = o.y - 10, d = Math.max(12, (g - 8 - x1) * 0.5);
+    return `M${r(x1)} ${r(y1)}C${r(x1 + d)} ${r(y1)} ${r(g - 8 - d)} ${r(top)} ${r(g - 8)} ${r(top)}Q${r(g)} ${r(top)} ${r(g)} ${r(top + 8)}L${r(g)} ${r(y2 - 8)}Q${r(g)} ${r(y2)} ${r(x2)} ${r(y2)}`;
+  }
+  return curve(x1, y1, x2, y2);
+}
+export { PORT_OF };

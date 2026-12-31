@@ -1,6 +1,10 @@
 // What each card looks at. A card keeps its own choices (card.set, saved with the layout), never in the shared state.
 // A neuron, region, electrode or rhythm the card hasn't chosen follows the side panel. Anything else starts at its usual value.
 
+// Where a module's data comes in (cables.js has the rules). keys: the choices that come with it, and what they're called where they come from.
+export const PORT = { spikes: { kind: 'spikes', keys: { unit: 'unit' } }, mate: { kind: 'spikes', name: 'Second neuron', tone: 'mate', keys: { mate: 'unit' } }, trials: { kind: 'trials', keys: {} }, fmri: { kind: 'fmri', keys: { region: 'region' } }, eeg: { kind: 'eeg', keys: { elec: 'elec', band: 'band' } }, model: { kind: 'model', keys: { opt: 'opt' } } };
+export const PORT_OF = Object.fromEntries(Object.entries(PORT).flatMap(([p, { keys }]) => Object.keys(keys).map((k) => [k, p])));
+
 // These can follow the side panel
 export const FOLLOWS = ['unit', 'mate', 'region', 'elec', 'band', 'opt'];
 // These belong to the card alone
@@ -28,14 +32,21 @@ export const untie = (set) => Object.fromEntries(Object.entries(set).filter(([k]
 
 // Everything a card's drawing needs: shared things (the recording, results, the time) read straight through to S,
 // and choices come from the card first. `get` returns the card's saved choices, `act` does things on its behalf.
-export function choices(S, get, act) {
-  const my = Object.create(S), of = (k, read) => Object.defineProperty(my, k, { get: read, enumerable: true, configurable: true });
-  for (const k of FOLLOWS) of(k, () => get()[k] ?? S[k]);
+// `up(port)` is the choices of the card plugged into that input, or null, and `from()` is its links (see cables.js).
+export function choices(S, get, act, up = () => null, from = () => null) {
+  const my = Object.create(S), of = (k, read) => Object.defineProperty(my, k, { get: read, enumerable: true, configurable: true }), fixed = (k, value) => Object.defineProperty(my, k, { value });
+  const via = (k) => up(PORT_OF[k]), there = (k) => PORT[PORT_OF[k]].keys[k];
+  for (const k of FOLLOWS) of(k, () => { const u = via(k); return u ? u[there(k)] : get()[k] ?? S[k]; });
   for (const k of Object.keys(USUAL)) of(k, () => get()[k] ?? USUAL[k]);
-  // EEG and fMRI can only be compared when both are open
-  of('map', () => (get().map === 'eeg' && !S.res?.coupling ? USUAL.map : get().map ?? USUAL.map)); of('scalp', () => (get().scalp === 'fmri' && !S.res?.coupling ? USUAL.scalp : get().scalp ?? USUAL.scalp));
+  fixed('via', via);                                                                                      // the card this choice comes from
+  fixed('follows', (k) => { const u = via(k); return u ? u.follows(there(k)) : !(k in get()); });          // is it the side panel's in the end?
+  fixed('on', (port) => { if (from()?.[port] === 'off') return false; const u = up(port); return u ? u.on(PORT[port].kind) : true; });   // does anything reach this input?
+  // EEG and fMRI can only be compared when both are open and plugged in
+  const both = () => (S.res?.coupling && my.on('fmri') && my.on('eeg') ? S.res.coupling : null); of('both', both);
+  of('map', () => (get().map === 'eeg' && !both() ? USUAL.map : get().map ?? USUAL.map)); of('scalp', () => (get().scalp === 'fmri' && !both() ? USUAL.scalp : get().scalp ?? USUAL.scalp));
+  of('elecs', () => my.on('eeg') && (get().elecs ?? USUAL.elecs));
   // Model settings moved by hand were set for the neuron and parts in the side panel, so they only apply there
-  of('hand', () => ('unit' in get() || 'opt' in get() ? null : S.hand));
+  of('hand', () => (my.follows('unit') && my.follows('opt') ? S.hand : null));
   of('win', () => (my.conn === 'now' ? S.win : null));
   of('own', () => get()); of('act', () => act);
   return my;

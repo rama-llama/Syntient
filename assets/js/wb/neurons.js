@@ -1,16 +1,17 @@
 // The neuron views. Same shape as panels.js: draw(g, w, h), with optional hover, click and drag.
-import { hex, rgb, theme } from './color.js?v=8';
-import { niceTicks } from '../plot.js?v=8';
-import { BAND, FONT, LINE, ink, marker, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc } from './panels.js?v=8';
-import { result } from './choices.js?v=8';
-import { SpikeArt } from './spikes-gl.js?v=8';
-import { correlogram, jitterTest, findLinks } from './pairs.js?v=8';
+import { hex, rgb, theme } from './color.js?v=9';
+import { niceTicks } from '../plot.js?v=9';
+import { BAND, FONT, LINE, ink, marker, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc } from './panels.js?v=9';
+import { result } from './choices.js?v=9';
+import { SpikeArt } from './spikes-gl.js?v=9';
+import { correlogram, jitterTest, findLinks } from './pairs.js?v=9';
 
 // S is the shared state: the recording, the results and the time. What a card has chosen is this.my (see choices.js).
 let S;
 export function connect(state) { S = state; }
 const N = () => S.info.neu, R = () => S.res.neu;
 export const train = (u) => N().ticks.subarray(N().start[u], N().start[u + 1]);
+const trialsOf = (my) => (my.on('trials') ? R().trials : null);   // only when they're plugged in
 const unitY = (g, t = 'spikes/s') => text(g, t, 4, 7);
 const unsure = (my) => result(S, `neu|${my.unit}`);   // from sure.py, once it has arrived
 // Shading for the 95% interval of each bar
@@ -27,11 +28,12 @@ export function condColor(i) {
 
 // ---------------------------------------------------------------- row order
 export const SORTS = { depth: 'By depth', rate: 'By firing rate', area: 'By area', prefers: 'By preferred condition' };
-export function sorts() { const n = N(), out = ['rate']; if (n.depth.some((d) => d !== null)) out.unshift('depth'); if (new Set(n.area).size > 1) out.push('area'); if (R().tuning?.p) out.push('prefers'); return out; }
+export function sorts(my) { const n = N(), out = ['rate']; if (n.depth.some((d) => d !== null)) out.unshift('depth'); if (new Set(n.area).size > 1) out.push('area'); if (R().tuning?.p && my?.on?.('trials') !== false) out.push('prefers'); return out; }
 // A few answers are kept, so two cards that look at different things don't undo each other's work
 export function keep(map, key, make, most = 12) { if (map.has(key)) return map.get(key); const v = make(); map.set(key, v); if (map.size > most) map.delete(map.keys().next().value); return v; }
 const memo = new Map();
-const sorted = (my) => { const how = sorts().includes(my.sort) ? my.sort : sorts()[0]; return keep(memo, `${S.version},${how}`, () => sortBy(how)); };
+const orderBy = (my) => { const all = sorts(my); return all.includes(my.sort) ? my.sort : all[0]; };   // the chosen order, if this card can still use it
+const sorted = (my) => { const how = orderBy(my); return keep(memo, `${S.version},${how}`, () => sortBy(how)); };
 export const order = (my) => sorted(my).o;
 function sortBy(how) {
   const n = N(), r = R(), d = (i) => n.depth[i] ?? 1e9, o = [...n.names.keys()], sel = (i) => r.tuning.q[i] < 0.05;
@@ -41,7 +43,7 @@ function sortBy(how) {
 const rowOf = (my, u) => sorted(my).row[u];
 
 // Coloured strip showing when each trial ran
-function trialStrip(g, b, X, a, z) { const t = R().trials; if (!t) return; for (let i = 0; i < t.start.length; i++) { if (t.stop[i] < a || t.start[i] > z) continue; const x = Math.max(b.l, X(t.start[i])), q = Math.min(b.r, X(t.stop[i])); g.fillStyle = condColor(t.cond[i]); g.fillRect(x, b.t - 8, Math.max(q - x, 1), 5); } }
+function trialStrip(g, my, b, X, a, z) { const t = trialsOf(my); if (!t) return; for (let i = 0; i < t.start.length; i++) { if (t.stop[i] < a || t.start[i] > z) continue; const x = Math.max(b.l, X(t.start[i])), q = Math.min(b.r, X(t.stop[i])); g.fillStyle = condColor(t.cond[i]); g.fillRect(x, b.t - 8, Math.max(q - x, 1), 5); } }
 function none(g, w, h, s) { text(g, s, w / 2, h / 2, { align: 'center', max: w - 20 }); }
 
 // ------------------------------------------------------------------- raster
@@ -53,17 +55,17 @@ export const spikes = {
   draw(g, w, h) {
     const n = N(), b = this.box(w, h), [a, z] = this.range(), X = (t) => b.l + (t - a) / (z - a) * (b.r - b.l), o = order(this.my), d = this.px || 1;
     if (artFor !== n) { try { art?.free(); art = new SpikeArt(n.ticks, n.start); } catch (e) { console.warn(e); art = null; } artFor = n; }
-    const T = R().trials; if (T && z - a <= 120) { g.fillStyle = ink.grid; T.start.forEach((s, i) => { const l = Math.max(b.l, X(s)), r = Math.min(b.r, X(T.stop[i])); if (r > l) g.fillRect(l, b.t, r - l, b.b - b.t); }); }   // shaded while a trial runs
+    const T = trialsOf(this.my); if (T && z - a <= 120) { g.fillStyle = ink.grid; T.start.forEach((s, i) => { const l = Math.max(b.l, X(s)), r = Math.min(b.r, X(T.stop[i])); if (r > l) g.fillRect(l, b.t, r - l, b.b - b.t); }); }   // shaded while a trial runs
     const y = rowOf(this.my, this.my.unit), rh = (b.b - b.t) / o.length; g.fillStyle = ink.pick; g.fillRect(b.l, b.t + y * rh - (rh < 3 ? 1 : 0), b.r - b.l, Math.max(rh, 3));
     if (art) {
       const look = new Float32Array(o.length * 4), [base, me, mate] = [ink.quiet, ink.neu, ink.mate].map((q) => hex(q).map((x) => x / 255));
       o.forEach((u, k) => look.set([k, ...(u === this.my.unit ? me : S.showMate && u === this.my.mate ? mate : base)], u * 4));
       g.imageSmoothingEnabled = false; g.drawImage(art.draw(Math.round((b.r - b.l) * d), Math.round((b.b - b.t) * d), Math.round(a / n.tick), Math.round((z - a) / n.tick), look, this.my.unit), b.l, b.t, b.r - b.l, b.b - b.t);
     } else none(g, w, h, 'This view needs 3D graphics (WebGL), which is turned off in this browser.');
-    trialStrip(g, b, X, a, z); axes(g, b, timeTicks(a, z, Math.max(3, w / 80)).filter((t) => X(t) > 16 && X(t) < w - 16), [], clock, null, '', X, null); cursor(g, X(S.t), b.t, b.b);
+    trialStrip(g, this.my, b, X, a, z); axes(g, b, timeTicks(a, z, Math.max(3, w / 80)).filter((t) => X(t) > 16 && X(t) < w - 16), [], clock, null, '', X, null); cursor(g, X(S.t), b.t, b.b);
   },
   unit(y, h) { const b = this.box(9, h), o = order(this.my), i = Math.floor((y - b.t) / (b.b - b.t) * o.length); return o[i] ?? -1; },
-  hover(x, y, w, h) { const u = this.unit(y, h), b = this.box(w, h), [a, z] = this.range(); if (u < 0 || x < b.l || x > b.r) return null; const t = a + (x - b.l) / (b.r - b.l) * (z - a), T = R().trials, k = T ? T.start.findIndex((s, i) => t >= s && t <= T.stop[i]) : -1; return `<b>${esc(N().names[u])}</b>${N().area[u] ? ', ' + esc(N().area[u]) : ''}<br>${num(R().rate[u], 1)} spikes per second${k >= 0 && T.title ? `<br>${esc(T.title)}: ${esc(T.labels[T.cond[k]])}` : ''}`; },
+  hover(x, y, w, h) { const u = this.unit(y, h), b = this.box(w, h), [a, z] = this.range(); if (u < 0 || x < b.l || x > b.r) return null; const t = a + (x - b.l) / (b.r - b.l) * (z - a), T = trialsOf(this.my), k = T ? T.start.findIndex((s, i) => t >= s && t <= T.stop[i]) : -1; return `<b>${esc(N().names[u])}</b>${N().area[u] ? ', ' + esc(N().area[u]) : ''}<br>${num(R().rate[u], 1)} spikes per second${k >= 0 && T.title ? `<br>${esc(T.title)}: ${esc(T.labels[T.cond[k]])}` : ''}`; },
   click(x, y, w, h) { const u = this.unit(y, h); if (u >= 0) this.my.act.unit(u); },
   drag(dx, dy, w) { this.my.act.time(S.t - dx / w * this.span()); },
 };
@@ -80,7 +82,7 @@ export const rate = {
   },
   draw(g, w, h) {
     unitY(g); const b = { ...timeBox(w, h, 38), t: 20 }, { y, step } = this.curve(this.my.unit), c = unsure(this.my)?.curve, top = Math.max(most(y), c ? most(c.hi) : 0, 1) * 1.05, X = (t) => b.l + t / S.duration * (b.r - b.l), Y = (v) => b.b - v / top * (b.b - b.t);
-    axes(g, b, timeTicks(0, S.duration, Math.max(3, w / 70)), niceTicks(0, top, Math.max(2, h / 45)), clock, String, '', X, Y); trialStrip(g, { ...b, t: b.t + 4 }, X, 0, S.duration);
+    axes(g, b, timeTicks(0, S.duration, Math.max(3, w / 70)), niceTicks(0, top, Math.max(2, h / 45)), clock, String, '', X, Y); trialStrip(g, this.my, { ...b, t: b.t + 4 }, X, 0, S.duration);
     if (c) { g.beginPath(); c.hi.forEach((v, i) => g.lineTo(X((i + 0.5) * step), Y(v))); for (let i = c.lo.length - 1; i >= 0; i--) g.lineTo(X((i + 0.5) * step), Y(c.lo[i])); g.closePath(); g.fillStyle = ink.neu; g.globalAlpha = BAND; g.fill(); g.globalAlpha = 1; }
     line(g, Array.from(y, (v, i) => [X((i + 0.5) * step), Y(v)]), ink.neu); cursor(g, X(S.t), b.t, b.b);
   },
@@ -92,8 +94,8 @@ export const rate = {
 export const population = {
   draw(g, w, h) {
     const p = R().pop, [n, nt] = p.shape, o = order(this.my), b = timeBox(w, h, 14), X = (t) => b.l + t / S.duration * (b.r - b.l), e = X(N().duration) - X(0);
-    b.t += 6; const pic = raster(this.pic ??= {}, [S.version, this.my.sort, theme.id].join(), nt, n, (d) => { for (let i = 0; i < n; i++) for (let t = 0; t < nt; t++) { const c = rgb('div', p[o[i] * nt + t] / 3), k = (i * nt + t) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; } });
-    g.imageSmoothingEnabled = nt > e; g.drawImage(pic, b.l, b.t, e, b.b - b.t); trialStrip(g, b, X, 0, S.duration); axes(g, b, timeTicks(0, S.duration, Math.max(3, w / 70)), [], clock, null, '', X, null);
+    b.t += 6; const pic = raster(this.pic ??= {}, [S.version, orderBy(this.my), theme.id].join(), nt, n, (d) => { for (let i = 0; i < n; i++) for (let t = 0; t < nt; t++) { const c = rgb('div', p[o[i] * nt + t] / 3), k = (i * nt + t) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; } });
+    g.imageSmoothingEnabled = nt > e; g.drawImage(pic, b.l, b.t, e, b.b - b.t); trialStrip(g, this.my, b, X, 0, S.duration); axes(g, b, timeTicks(0, S.duration, Math.max(3, w / 70)), [], clock, null, '', X, null);
     const u = (b.b - b.t) / n, z = Math.max(u, 3); g.strokeStyle = ink.ink; g.lineWidth = 1.5; g.strokeRect(b.l, b.t + (rowOf(this.my, this.my.unit) + 0.5) * u - z / 2, e, z); cursor(g, X(S.t), b.t, b.b);
   },
   unit(y, h) { const i = Math.floor((y - 16) / (h - 50) * order(this.my).length); return order(this.my)[i] ?? -1; },

@@ -44,7 +44,7 @@ def tools(p):
         g.click("#gallery-close")
         g.keyboard.press("1")                    # fit everything on the screen, so every card can be clicked
 
-    ids = lambda g: g.eval_on_selector_all(".view", "a => a.map(e => e.id.slice(2)).sort()")
+    ids = lambda g: g.eval_on_selector_all(".view:not(.source)", "a => a.map(e => e.id.slice(2)).sort()")
     box = lambda g, i: g.locator(f"#v-{i}").bounding_box()
 
     settled = lambda q: q.wait_for_function("document.querySelectorAll('.sure').length && !document.querySelector('.sure[data-level=wait]')", timeout=30000)
@@ -197,7 +197,7 @@ def files(p, URL):
     add(g, "brain", "matrix", "strongest", "signal", "ring", "carpet", "spectro", "scalp", "traces", "psd")
     assert g.locator("[data-id=raster]").count() == 0
     g.wait_for_timeout(1500); g.click("#v-matrix .seg button >> nth=1"); g.wait_for_function("__wb.win"); g.click('[aria-label="Remove Brain"]'); g.click(".said button"); g.wait_for_timeout(500)
-    more(g, "ring", "Enlarge"); assert g.locator(".view:visible").count() == 1; g.keyboard.press("Escape"); assert g.locator(".view").count() == 10
+    more(g, "ring", "Enlarge"); assert g.locator(".view:not(.source):visible").count() == 1; g.keyboard.press("Escape"); assert g.locator(".view:not(.source)").count() == 10
     settled(g); assert g.locator(".sure:visible").count() == 10; g.click("#v-scalp .seg button >> nth=1"); expect(g.locator("#v-scalp .sure")).to_contain_text("trongest at")
     say("ok  fMRI and EEG views")
 
@@ -273,17 +273,83 @@ def free_canvas(p, URL):
     q = g.locator("#v-gaps h2").bounding_box(); x, y = q["x"] + 8, q["y"] + 5; g.mouse.move(x, y); g.mouse.down()
     g.evaluate("() => { window.gaps = []; let l = performance.now(); const f = (t) => { gaps.push(t - l); l = t; requestAnimationFrame(f); }; requestAnimationFrame(f); }")
     for k in range(80): g.mouse.move(x + k * 4, y + k % 20 * 4)
-    f = sorted(g.evaluate("gaps")); g.mouse.up(); assert g.locator(".view").count() == 20 and f[int(len(f) * 0.9)] < 34, f[-10:]
+    f = sorted(g.evaluate("gaps")); g.mouse.up(); assert g.locator(".view:not(.source)").count() == 20 and f[int(len(f) * 0.9)] < 34, f[-10:]
     say(f"ok  20 modules, one dragged: {f[len(f) // 2]:.0f} ms a frame, slowest {f[-1]:.0f} ms")
 
     # 8. Phone: one column, sheets, and moving up and down
     g = page(has_touch=True); g.set_viewport_size(dict(width=390, height=844)); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); g.click(".sets button >> nth=1"); settled(g)
     assert g.evaluate("document.documentElement.scrollWidth") <= 390 and g.locator(".float:visible").count() == 0 and g.locator("#side").is_hidden()
-    order = lambda: g.eval_on_selector_all(".view", "a => a.map(e => e.id.slice(2))"); was = order(); more(g, was[1], "Move up"); assert order()[:2] == [was[1], was[0]]
+    order = lambda: g.eval_on_selector_all(".view:not(.source)", "a => a.map(e => e.id.slice(2))"); was = order(); more(g, was[1], "Move up"); assert order()[:2] == [was[1], was[0]]
     g.click("#dock-undo"); assert order() == was; g.click("#dock-set"); g.select_option("#unit", "7"); g.click("#side-done"); expect(g.locator("#dock-name")).to_have_text("Unit 8"); expect(g.locator("#side")).to_be_hidden()
     small = g.eval_on_selector_all(".view .tools button, .dock button, #more-btn", "a => a.filter(e => e.offsetParent && (e.offsetWidth < 40 || e.offsetHeight < 40)).length"); assert small == 0, small
     g.click("#more-btn"); expect(g.locator("#export-menu")).to_be_visible(); g.keyboard.press("Escape"); expect(g.locator("#export-menu")).to_be_hidden()
     say("ok  works on a phone")
+    assert not problems, problems
+
+
+def cables(p, URL):
+    page, add, ids, box, settled, problems = tools(p)
+    port = lambda g, card, side, kind: g.locator(f"#v-{card} .port.{side}[data-port={kind}]")
+    wires = lambda g: {tuple(w) for w in g.eval_on_selector_all(".wires:not(.loose) .wire", "a => a.map(e => [e.dataset.from, e.dataset.to, e.dataset.port])")}
+    foot = lambda g, card: g.locator(f"#v-{card} .foot")
+
+    def middle(q):
+        b = q.bounding_box(); return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+
+    def pull(g, a, b, drop=True):            # from a port to a port, or to a point. Gives back what the page said on the way
+        (x, y), (u, v) = middle(a), b if isinstance(b, tuple) else middle(b); g.mouse.move(x, y); g.mouse.down(); g.mouse.move(x + 9, y + 6); g.mouse.move((x + u) / 2, (y + v) / 2); g.mouse.move(u, v, steps=2)
+        told = g.inner_text("#tip") if g.locator("#tip").is_visible() else ""
+        if drop: g.mouse.up()
+        return told
+
+    # 11. Cables show where data comes from, and moving one changes the analysis
+    g = page(); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); expect(g.locator("#v-from-neu")).to_contain_text("Simulated sample"); assert ids(g) == [] and not wires(g)
+    add(g, "raster", "tuning", "score"); settled(g); src = "from-neu"
+    assert wires(g) == {(src, c, k) for c in ("raster", "tuning", "score") for k in ("spikes", "trials")}
+    g.click("#v-raster .m"); g.select_option(".pop select", "11"); g.keyboard.press("Escape"); expect(foot(g, "tuning")).to_contain_text("Unit 3:")
+    assert "Unit 12" in pull(g, port(g, "raster", "out", "spikes"), port(g, "tuning", "in", "spikes")); expect(foot(g, "tuning")).to_contain_text("Unit 12:"); assert ("raster", "tuning", "spikes") in wires(g) and (src, "tuning", "spikes") not in wires(g)
+    g.click("#v-raster canvas", position=dict(x=200, y=60)); expect(foot(g, "tuning")).not_to_contain_text("Unit 12:"); same = g.inner_text("#v-raster .sub"); expect(g.locator("#v-tuning .sub")).to_have_text(same); assert g.input_value("#unit") == "2"       # the two move together, and the side panel stays
+    pull(g, port(g, "tuning", "out", "spikes"), middle(g.locator("#v-score .vb"))); assert ("tuning", "score", "spikes") in wires(g); settled(g); expect(g.locator("#v-score .sub")).to_have_text(same)                                                          # dropped anywhere on a module
+    say("ok  a cable carries the chosen neuron on")
+
+    # 11b. What can't connect says why, and nothing changes
+    was = wires(g)
+    for a, b, why in ((("tuning", "out", "spikes"), ("raster", "in", "spikes"), "round in a circle"), ((src, "out", "trials"), ("score", "in", "spikes"), "This cable carries trials"), (("raster", "out", "spikes"), ("raster", "in", "spikes"), "feed itself"), (("raster", "out", "spikes"), (src, "out", "spikes"), "both of these are outputs")):
+        assert why.lower() in pull(g, port(g, *a), port(g, *b)).lower(), why; expect(g.locator("#said")).to_contain_text(why, ignore_case=True); assert wires(g) == was
+    pull(g, port(g, "raster", "out", "spikes"), (700, 760), drop=False); g.keyboard.press("Escape"); g.mouse.up(); assert wires(g) == was and g.locator(".wiring").count() == 0
+    say("ok  plain reasons when a cable can’t connect")
+
+    # 11c. Unplugged: nothing is worked out, and it says so everywhere. Undo brings it back
+    q = box(g, "from-neu"); pull(g, port(g, "tuning", "in", "trials"), (q["x"] + 40, q["y"] + q["height"] + 60)); expect(g.locator("#v-tuning .unplugged")).to_contain_text("Nothing is plugged into Trials"); expect(g.locator("#v-tuning .sure")).to_contain_text("Not connected")
+    assert (src, "tuning", "trials") not in wires(g); rows = list(csv.reader(export(g, "How sure we are").splitlines())); assert ["Tuning curve", "Not connected"] in [[k[0], k[3]] for k in rows]; code = export(g, "Python script"); compile(code, "script.py", "exec"); assert "Not connected: nothing is plugged into Trials" in code and "#   Tuning curve -> Model scorecard: " + same in code
+    g.keyboard.press("ControlOrMeta+z"); expect(g.locator("#v-tuning .unplugged")).to_be_hidden(); assert wires(g) == was
+    # the model really isn't told about trials once they're unplugged
+    before = g.inner_text("#v-score table"); port(g, "score", "in", "trials").focus(); g.keyboard.press("Enter"); g.select_option(".pop select", "off"); g.keyboard.press("Escape"); g.wait_for_function("t => { const n = document.querySelector('#v-score table'); return n && n.innerText !== t; }", arg=before, timeout=30000); assert "Response" not in g.inner_text("#v-score table")
+    assert port(g, "score", "in", "trials").evaluate("n => n === document.activeElement"); g.keyboard.press("ControlOrMeta+z"); settled(g); expect(g.locator("#v-score table")).to_contain_text("Response")
+    say("ok  unplugging, by mouse and keyboard, changes the analysis")
+
+    # 11d. Kept after a reload, copied together, hidden on request, and put right when a module goes
+    g.reload(); g.wait_for_selector("#v-score"); settled(g); assert wires(g) == was
+    g.click("#v-raster h2"); g.click("#v-tuning h2", modifiers=["Shift"]); g.click(".chosen >> text=Duplicate"); g.wait_for_timeout(200); assert {("raster-2", "tuning-2", "spikes"), ("raster", "tuning", "spikes")} <= wires(g)
+    g.keyboard.press("ControlOrMeta+z"); g.click(".float >> text=Cables"); g.click(".pop button:has-text('Only the selected')"); g.keyboard.press("Escape"); seen = lambda: g.eval_on_selector_all(".wire", "a => a.filter(e => getComputedStyle(e).display !== 'none').length"); assert seen() == 0
+    g.click("#v-tuning h2"); assert seen() == 3; g.reload(); g.wait_for_selector("#v-score"); settled(g); assert seen() == 0; g.click(".float >> text=Cables"); g.click(".pop button:has-text('All of them')"); assert seen() == len(was)
+    g.click("#v-raster .x"); expect(g.locator("#said")).to_contain_text("2 modules get their data from the recording again"); expect(foot(g, "tuning")).to_contain_text("Unit 3:"); g.keyboard.press("ControlOrMeta+z"); expect(g.locator("#v-tuning .sub")).to_have_text(same)
+    g.click("#v-from-neu h2"); g.keyboard.press("Delete"); assert g.locator("#v-from-neu").count() == 1; expect(g.locator("#said")).to_contain_text("The recording stays")
+    more(g, "tuning", "Collapse"); assert port(g, "tuning", "in", "spikes").is_visible() and wires(g) == was; g.keyboard.press("ControlOrMeta+z")                                  # a collapsed module keeps its cables
+    path = lambda: g.locator(".wire[data-to=raster] .line").first.get_attribute("d"); d = path(); q = g.locator("#v-from-neu h2").bounding_box(); g.mouse.move(q["x"] + 5, q["y"] + 5); g.mouse.down(); g.mouse.move(q["x"] + 25, q["y"] + 85, steps=3); assert path() != d; g.mouse.up()
+    g.click("#v-tuning .m"); assert g.locator(".pop select").first.evaluate("n => n.selectedOptions[0].text").startswith("Same as Spike raster"); g.select_option(".pop select", "4"); g.keyboard.press("Escape"); expect(foot(g, "tuning")).to_contain_text("Unit 5:"); assert (src, "tuning", "spikes") in wires(g)       # its own choice takes the cable out
+    say("ok  cables are saved, copied, hidden and put right")
+
+    # 11e. fMRI and EEG: two recordings, and a region passed along
+    g = page(); g.goto(URL + "?sample=scan"); g.wait_for_selector(".sets"); add(g, "matrix", "signal"); settled(g); assert wires(g) == {("from-fmri", "matrix", "fmri"), ("from-fmri", "signal", "fmri"), ("from-eeg", "signal", "eeg")}
+    port(g, "signal", "in", "fmri").click(); g.select_option(".pop select", "matrix"); g.keyboard.press("Escape"); g.click("#v-matrix .m"); g.select_option(".pop select", "30"); g.keyboard.press("Escape"); region = g.evaluate("__wb.info.fmri.names[30]"); expect(foot(g, "signal")).to_contain_text(region)
+    port(g, "signal", "in", "eeg").click(); g.select_option(".pop select", "off"); g.keyboard.press("Escape"); expect(foot(g, "signal")).not_to_contain_text("expected"); expect(g.locator("#v-signal .sure")).to_contain_text("As recorded")
+    say("ok  fMRI and EEG cables")
+
+    # 11f. On a phone the same connections are words, and can be changed there
+    g = page(has_touch=True); g.set_viewport_size(dict(width=390, height=844)); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); g.click(".sets button >> nth=1"); settled(g); fed = g.locator("#v-tuning .fed")
+    assert g.locator(".port:visible, .wire:visible").count() == 0; expect(fed).to_have_text("Spikes and trials from Neuron recording"); fed.click(); g.select_option(".pop select", "response"); g.click(".pop .btn"); expect(fed).to_have_text("Unit 3 from Response to trials. Trials from Neuron recording")
+    say("ok  connections in words on a phone")
     assert not problems, problems
 
 
@@ -327,7 +393,7 @@ def looks(p, URL):
         for scheme in ("dark", "light"):
             g = page(color_scheme=scheme); g.set_viewport_size(dict(width=1512, height=900)); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets")
             add(g, "raster", "cells", "response", "tuning", "links"); g.wait_for_timeout(400)
-            g.evaluate("""() => { const h = JSON.parse(localStorage['neurobridge.canvas.v2']), at = { raster: [0, 0, 820, 320], cells: [840, 0, 380, 320], response: [0, 340, 400, 350], tuning: [420, 340, 400, 350], links: [840, 340, 380, 350] }; h.neurons.items.forEach((i) => { [i.x, i.y, i.w, i.h] = at[i.view]; }); h.neurons.look = { x: 16, y: 16, z: 1 }; window.addEventListener('pagehide', () => { localStorage['neurobridge.canvas.v2'] = JSON.stringify(h); }); }""")
+            g.evaluate("""() => { const h = JSON.parse(localStorage['neurobridge.canvas.v2']), at = { 'from-neu': [0, 0, 240, 210], raster: [300, 0, 620, 360], cells: [960, 0, 480, 360], response: [300, 400, 380, 400], tuning: [720, 400, 300, 400], links: [1060, 400, 380, 400] }; h.neurons.items.forEach((i) => { [i.x, i.y, i.w, i.h] = at[i.view]; }); h.neurons.look = { x: 16, y: 16, z: .85 }; window.addEventListener('pagehide', () => { localStorage['neurobridge.canvas.v2'] = JSON.stringify(h); }); }""")
             g.reload(); g.wait_for_selector("#v-links"); g.evaluate("__wb.t = 40"); g.fill("#time", "40"); settled(g); g.evaluate("document.activeElement.blur()"); g.wait_for_timeout(1500); g.screenshot(path=SHOTS / f"workbench-{scheme}.png")
     assert not problems, problems
 
@@ -343,8 +409,8 @@ def run(part, port):
 
 
 if __name__ == "__main__":       # the parts don't depend on each other, so they run side by side
-    with ProcessPoolExecutor(4) as pool:
-        jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate((free_canvas, model_and_trust, one_recording, looks, files))]
+    with ProcessPoolExecutor(5) as pool:
+        jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate((free_canvas, model_and_trust, one_recording, cables, looks, files))]
         for j in jobs:
             j.result()
     print("all passed")

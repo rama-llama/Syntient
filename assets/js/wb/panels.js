@@ -1,8 +1,8 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
 // They read the recording, results and time from the shared state S, and what their card has chosen from this.my (see choices.js).
-import { css, rgb, netCss, readTheme, theme } from './color.js?v=8';
-import { result } from './choices.js?v=8';
-import { niceTicks } from '../plot.js?v=8';
+import { css, rgb, netCss, readTheme, theme } from './color.js?v=9';
+import { result } from './choices.js?v=9';
+import { niceTicks } from '../plot.js?v=9';
 
 let S;
 export function connect(state) { S = state; }
@@ -91,7 +91,7 @@ export const signalView = {
     const f = S.res.fmri, n = f.ts.shape[1], b = timeBox(w, h, 34), X = (t) => b.l + t / duration() * (b.r - b.l), Y = (z) => b.t + (3.2 - z) / 6.4 * (b.b - b.t);
     axes(g, b, timeTicks(0, duration(), Math.max(3, w / 60)), [-2, 0, 2], clock, (y) => num(y, 0), '', X, Y);
     const row = (a, i, len) => Array.from({ length: len }, (_, t) => [X(t * f.tr), Y(Math.max(-3.2, Math.min(3.2, a[i * len + t])))]);
-    const c = S.res.coupling;
+    const c = this.my.both;
     if (c && this.my.elec >= 0) { const m = c.predicted.shape; line(g, row(c.predicted, this.my.band * m[1] + this.my.elec, m[2]), ink.eeg); }
     if (this.my.region >= 0) line(g, row(f.ts, this.my.region, n), ink.fmri);
     cursor(g, X(S.t), b.t, b.b);
@@ -140,7 +140,7 @@ export const psd = {
 // One number per electrode. Each electrode's usual level and spread is worked out once for each rhythm.
 const usual = new Map();
 export function scalpValues(my) {
-  const e = S.res.eeg, c = S.res.coupling, [, nc, nt] = e.power.shape, out = new Float32Array(nc);
+  const e = S.res.eeg, c = my.both, [, nc, nt] = e.power.shape, out = new Float32Array(nc);
   if (my.scalp === 'fmri' && c && my.region >= 0) { const n = c.r.shape[2]; for (let i = 0; i < nc; i++) out[i] = c.r[(my.band * nc + i) * n + my.region]; return { out, kind: 'div', max: .8 }; }
   const o = my.band * nc * nt;
   if (my.scalp === 'now') {
@@ -179,7 +179,7 @@ export const scalp = {
     if (this.my.elec >= 0) { const [x, y] = pts[this.my.elec], s = S.info.eeg.names[this.my.elec]; g.font = 'bold ' + FONT; const m = g.measureText(s).width, L = x + 12 + m > G.cx + G.r ? x - 14 - m : x + 9; g.fillStyle = ink.plot; g.beginPath(); g.roundRect(L - 3, y - 9, m + 6, 18, 3); g.fill(); text(g, s, L, y + 1, { color: ink.ink, font: 'bold ' + FONT }); }
   },
   at(x, y, w, h) { const G = this.geo(w, h); let b = -1, m = 484; S.info.eeg.names.forEach((_, i) => { const p = this.xy(i, G), d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < m) { m = d; b = i; } }); return b; },
-  hover(x, y, w, h) { const i = this.at(x, y, w, h); if (i < 0) return null; const V = this.values(); return `${esc(S.info.eeg.names[i])}<br><b>${this.my.scalp === 'fmri' && S.res.coupling ? 'r = ' + num(V.out[i]) : this.my.scalp === 'now' ? num(V.out[i], 1) + ' SD' : V.out[i].toFixed(1) + ' µV'}</b>`; },
+  hover(x, y, w, h) { const i = this.at(x, y, w, h); if (i < 0) return null; const V = this.values(); return `${esc(S.info.eeg.names[i])}<br><b>${this.my.scalp === 'fmri' && this.my.both ? 'r = ' + num(V.out[i]) : this.my.scalp === 'now' ? num(V.out[i], 1) + ' SD' : V.out[i].toFixed(1) + ' µV'}</b>`; },
   click(x, y, w, h) { const i = this.at(x, y, w, h); if (i >= 0) this.my.act.elec(i); },
 };
 

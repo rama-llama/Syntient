@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as K from '../assets/js/wb/cables.js';
+import * as L from '../assets/js/wb/layout.js';
+import { choices } from '../assets/js/wb/choices.js';
+
+const NEU = { trials: true, fmri: false, eeg: false, both: false }, SCAN = { trials: false, fmri: true, eeg: true, both: true };
+const card = (id, from, set = {}) => ({ id, view: id.replace(/-\d+$/, ''), x: 0, y: 0, w: 300, h: 200, z: 0, set, ...(from && { from }) });
+const world = (items, data = NEU) => ({ items, name: (id) => `<${id}>`, ins: (id) => { const i = items.find((k) => k.id === id); return K.inputs(i.view, data, i.set); } });
+const ids = (l) => l.map((p) => p.id + (p.need ? '' : '?')).join(' ');
+
+test('cables: a view has inputs only for what it uses with the settings it has', () => {
+  for (const [v, d, set, want] of [['raster', NEU, {}, 'spikes trials?'], ['raster', { ...NEU, trials: false }, {}, 'spikes'], ['gaps', NEU, {}, 'spikes'], ['pair', NEU, {}, 'spikes mate'], ['response', NEU, {}, 'spikes trials'], ['score', NEU, {}, 'spikes trials? model?'],
+    ['links', NEU, {}, 'spikes'], ['links', NEU, { sort: 'prefers' }, 'spikes trials?'], ['matrix', SCAN, {}, 'fmri'], ['signal', SCAN, {}, 'fmri eeg?'], ['signal', { ...SCAN, both: false }, {}, 'fmri'], ['scalp', SCAN, {}, 'eeg'], ['scalp', SCAN, { scalp: 'fmri' }, 'eeg fmri?'],
+    ['brain', SCAN, {}, 'fmri eeg?'], ['brain', SCAN, { elecs: false }, 'fmri'], ['brain', SCAN, { elecs: false, map: 'eeg' }, 'fmri eeg?'], ['brain', { ...SCAN, fmri: false, both: false }, {}, 'eeg'], ['from-neu', NEU, {}, '']]) assert.equal(ids(K.inputs(v, d, set)), want, v);
+  assert.deepEqual(K.outputs('from-neu', { ...NEU, trials: false }), ['spikes']); assert.deepEqual(K.outputs('path', NEU), []); assert.deepEqual(K.outputs('signal', { ...SCAN, both: false }), ['fmri']);
+});
+test('cables: every view on the canvas has rules', () => {
+  const app = fs.readFileSync(new URL('../assets/js/wb/app.js', import.meta.url), 'utf8'), views = [...app.matchAll(/^  \{ id: '(\w+)', kind: (\w+)/gm)]; assert.ok(views.length >= 28);
+  for (const [, v, kind] of views) { assert.ok(K.GIVES[v], `${v} has no outputs listed`); const first = K.inputs(v, kind === 'NEU' || kind === 'MOD' ? NEU : SCAN)[0]; assert.equal(first.kind, { NEU: 'spikes', MOD: 'spikes', F: 'fmri', E: 'eeg', BOTH: 'fmri' }[kind], v); assert.ok(first.need); }
+});
+test('cables: what can’t connect says why, in plain words', () => {
+  const items = [card('from-neu'), card('raster'), card('tuning', { spikes: 'raster' }), card('gaps', { spikes: 'tuning' }), card('pair', { spikes: 'raster' }), card('score')], w = world(items), no = (f, k, t, p) => K.refuse(w, { id: f, kind: k }, { id: t, port: p });
+  assert.equal(no('raster', 'spikes', 'score', 'spikes'), ''); assert.equal(no('from-neu', 'trials', 'raster', 'trials'), ''); assert.equal(no('gaps', 'spikes', 'pair', 'mate'), '');
+  assert.match(no('raster', 'spikes', 'raster', 'spikes'), /can’t feed itself/); assert.match(no('raster', 'spikes', 'from-neu', 'spikes'), /starts at the recording/); assert.match(no('gaps', 'spikes', 'raster', 'spikes'), /round in a circle: <gaps> already gets its neuron from <raster>/);
+  assert.match(no('raster', 'spikes', 'tuning', 'trials'), /That input takes trials. This cable carries spikes/); assert.match(no('from-neu', 'trials', 'gaps', 'spikes'), /<gaps> uses spikes. This cable carries trials/); assert.match(no('raster', 'spikes', 'pair', 'mate'), /same neuron/);
+  assert.match(no('gone', 'spikes', 'raster', 'spikes'), /isn’t on the canvas/); assert.equal(K.landing(w, { id: 'gaps', kind: 'spikes' }, 'pair').id, 'spikes'); assert.equal(K.landing(w, { id: 'raster', kind: 'spikes' }, 'pair').id, 'spikes'); assert.equal(K.landing(w, { id: 'gaps', kind: 'spikes' }, 'raster'), null);
+  const off = world([card('raster'), card('pair', { mate: 'off' })]); assert.equal(K.landing(off, { id: 'raster', kind: 'spikes' }, 'pair').id, 'mate');      // an empty input first
+});
+test('cables: plugging in replaces a card’s own neuron, and nothing else', () => {
+  const i = card('tuning', null, { unit: 4, span: 60 }), a = K.relink(i, 'spikes', 'raster'); assert.deepEqual([a.from, a.set], [{ spikes: 'raster' }, { span: 60 }]); assert.deepEqual(i.set, { unit: 4, span: 60 });
+  const off = K.relink(i, 'spikes', 'off'); assert.deepEqual([off.from, off.set.unit], [{ spikes: 'off' }, 4]); assert.ok(!('from' in K.relink(off, 'spikes', null)));
+  assert.deepEqual(K.below([card('a'), card('b', { spikes: 'a' }), card('c', { mate: 'b' }), card('d')], ['a']), ['a', 'b', 'c']); assert.deepEqual(K.recopy({ spikes: 'raster', trials: 'off' }, new Map([['raster', 'raster-2']])), { spikes: 'raster-2', trials: 'off' });
+});
+test('cables: saved links are checked, and loops can’t get in', () => {
+  const known = ['raster', 'tuning', 'gaps', 'psd', 'path', 'from-neu'], get = (list) => Object.fromEntries(L.restore({ items: list }, known).items.map((i) => [i.id, i.from]));
+  assert.deepEqual(get([card('from-neu', { spikes: 'raster' }), card('raster', { spikes: 'gone' }), card('tuning', { spikes: 'raster', trials: 'off', other: 'raster' }), card('gaps', { spikes: '<img>' }), card('gaps-2', { spikes: 'psd' }), card('gaps-3', { spikes: 'path' }), card('gaps-4', { spikes: 'from-neu' }), card('gaps-5', { spikes: 'gaps-5' }), card('psd')]), { 'from-neu': undefined, raster: undefined, tuning: { spikes: 'raster', trials: 'off' }, gaps: undefined, 'gaps-2': undefined, 'gaps-3': undefined, 'gaps-4': undefined, 'gaps-5': undefined, psd: undefined });
+  let seed = 7; const rnd = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  for (let k = 0; k < 200; k++) {
+    const n = 3 + rnd(6), all = Array.from({ length: n }, (_, i) => card(i ? `gaps-${i + 1}` : 'gaps', { spikes: `gaps-${2 + rnd(n)}`, mate: `gaps-${2 + rnd(n)}` })), out = L.restore({ items: all }, ['gaps']).items;
+    for (const s of out) { let seen = [s.id], next = [s]; for (let d = 0; d < 12 && next.length; d++) { next = next.flatMap((i) => ['spikes', 'mate'].map((p) => K.above(out, i, p)).filter(Boolean)); assert.ok(!next.some((i) => i.id === s.id), `${seen}`); } assert.equal(next.length, 0); }
+  }
+  assert.equal(L.restore({ items: [card('from-neu'), card('from-neu'), card('raster')] }, known).items.length, 2);      // one module for each recording
+});
+test('cables: a linked card really uses the other card’s choice, and an unplugged one gets nothing', () => {
+  const S = { unit: 2, mate: 5, region: 1, elec: 0, band: 2, opt: {}, hand: { tau: 9 }, res: { coupling: {} } }; let items = [card('raster', null, { unit: 7 }), card('tuning', { spikes: 'raster' }), card('pair', { mate: 'tuning' }), card('signal')]; const cards = {};
+  for (const { id } of items) { const me = () => items.find((i) => i.id === id); cards[id] = choices(S, () => me().set, id, (p) => cards[K.above(items, me(), p)?.id] || null, () => me().from); }
+  const { raster, tuning, pair, signal } = cards; assert.deepEqual([tuning.unit, pair.unit, pair.mate, tuning.hand, tuning.follows('unit'), pair.follows('unit')], [7, 2, 7, null, false, true]); assert.equal(tuning.via('unit').act, 'raster');
+  items = items.map((i) => (i.id === 'raster' ? { ...i, set: {} } : i)); assert.deepEqual([raster.unit, tuning.unit, tuning.follows('unit'), tuning.hand.tau], [2, 2, true, 9]);
+  items = items.map((i) => (i.id === 'raster' ? K.relink(i, 'spikes', 'off') : i.id === 'signal' ? K.relink(i, 'eeg', 'off') : i)); assert.deepEqual([raster.on('spikes'), tuning.on('spikes'), pair.on('mate'), pair.on('spikes'), raster.on('trials'), !!signal.both], [false, false, false, true, true, false]);
+});
+test('cables: one that would come out beside another output goes round it', () => {
+  const card = { x: 200, y: 0, w: 200, outs: [62] }, plain = K.curve(100, 62, 420, 62); assert.equal(K.route(100, 62, 420, 62), plain);
+  const p = K.route(100, 62, 420, 62, [card]); assert.notEqual(p, plain); assert.ok(p.startsWith('M100 62') && p.endsWith('420 62')); assert.ok(p.includes(' -10Q'), p);     // over the top, in the gap
+  for (const o of [{ ...card, outs: [] }, { ...card, outs: [200] }, { ...card, x: 0, w: 50 }, { ...card, x: 420 }]) assert.equal(K.route(100, 62, 420, 62, [o]), plain);
+});
+
+test('cables: curves start and end at the ports, and hang', () => {
+  const p = K.curve(100, 50, 300, 90).match(/-?[\d.]+/g).map(Number); assert.deepEqual([p[0], p[1], p[6], p[7]], [100, 50, 300, 90]); assert.ok(p[3] > 50 && p[5] > 90 && p[3] - 50 <= 34); assert.ok(K.curve(300, 0, 100, 0).startsWith('M300 0C390'));
+  assert.ok(K.portY({ view: 'pair', shut: true }, 1, 2) < 40); assert.equal(K.portY({ view: 'pair' }, 1, 2) - K.portY({ view: 'pair' }, 0, 2), 34);
+});
+test('cables: tidying puts recordings in a column on the left, clear of everything', () => {
+  const src = { ...card('from-neu'), w: 240 }, l = L.tidy([card('raster'), { ...card('gaps'), x: 50 }, { ...src, x: 700, y: 90 }, { ...card('psd'), x: 9 }], 1200), s = l.find((i) => i.id === 'from-neu'), rest = l.filter((i) => i !== s);
+  assert.equal(l.length, 4); assert.ok(rest.every((i) => i.x >= s.x + s.w + 40)); assert.equal(s.y, Math.min(...rest.map((i) => i.y)));
+});

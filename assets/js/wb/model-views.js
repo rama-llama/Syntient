@@ -1,8 +1,8 @@
 // A model neuron beside the recorded one: what a simple neuron explains, and what it misses.
-import { niceTicks } from '../plot.js?v=8';
-import { BAND, ink, marker, text, line, axes, cursor, clock, num, esc } from './panels.js?v=8';
-import { train } from './neurons.js?v=8';
-import * as M from './model.js?v=8';
+import { niceTicks } from '../plot.js?v=9';
+import { BAND, ink, marker, text, line, axes, cursor, clock, num, esc } from './panels.js?v=9';
+import { train } from './neurons.js?v=9';
+import * as M from './model.js?v=9';
 
 let S;
 export function connect(state) { S = state; }
@@ -11,8 +11,8 @@ export const REPEATS = 60, FEW = 100;
 export const model = { outs: new Map(), drives: new Map(), fits: new Map(), info: null, busy: '', running: null };
 const none = (g, w, h, s) => text(g, s, w / 2, h / 2, { align: 'center', max: w - 20 });
 const wait = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
-const group = () => (S.res.neu.trials ? S.res.settings.group : null);
-export const key = (my) => `${my.unit}|${group()}|${JSON.stringify(my.opt)}|${JSON.stringify(my.hand)}`;
+const group = (my) => (S.res.neu.trials && my.on('trials') ? S.res.settings.group : null);   // null: the model isn't told about trials
+export const key = (my) => `${my.unit}|${group(my)}|${JSON.stringify(my.opt)}|${JSON.stringify(my.hand)}`;
 export const result = (my) => (model.info === S.info && S.res?.neu ? model.outs.get(key(my)) : undefined);
 export const ready = (my) => !!result(my);
 export const settings = (my) => result(my)?.p ?? null;
@@ -33,7 +33,7 @@ export async function update(call, show, wanted) {
   } finally { going = false; model.busy = ''; model.running = null; show(true); }
 }
 async function run(call, my, still, say) {
-  const { unit, hand } = my, opt = { ...my.opt }, by = group(), id = `${unit}|${by}`, T = S.res.neu.trials, trials = T ? { start: T.start, cond: T.cond } : null, best = S.res.neu.tuning?.best?.[unit] ?? 0, s0 = train(unit);
+  const { unit, hand } = my, opt = { ...my.opt }, by = group(my), id = `${unit}|${by}`, T = by === null ? null : S.res.neu.trials, trials = T ? { start: T.start, cond: T.cond } : null, best = S.res.neu.tuning?.best?.[unit] ?? 0, s0 = train(unit);
   const pause = async () => { await wait(); if (!still()) throw model; };
   try {
     say(hand ? 'Running the model…' : 'Fitting the model to this neuron…');
@@ -44,7 +44,7 @@ async function run(call, my, still, say) {
     if (!p) { p = model.fits.get(f); if (!p) { p = await M.fit(real, rate, { ...M.START, ...opt }, pause); model.fits.set(f, p); } }
     say('Running the model…'); const input = M.prepare(rate, p), sims = []; await pause();
     for (let i = 0; i < REPEATS; i++) { sims.push(M.simulate(input, p, 100 + i)); if (i % 3 === 2) await pause(); }
-    return { id, p, d, real, input, sims, trials, best, unit, volts: p.lif ? M.trace(input, p, 100) : null, score: M.score(real, sims, d, trials) };
+    return { id, by, p, d, real, input, sims, trials, best, unit, volts: p.lif ? M.trace(input, p, 100) : null, score: M.score(real, sims, d, trials) };
   } catch (e) { if (e !== model) throw e; return null; }
 }
 const say = (o) => (o ? `Only ${o.few} spikes. The model needs at least ${FEW}.` : model.busy || 'Working…');

@@ -4,7 +4,7 @@ const icon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/
 export const ICON = Object.fromEntries(Object.entries({
   grip: 'M5.500 3.500h.01M5.500 8h.01M5.500 12.500h.01M10.500 3.500h.01M10.500 8h.01M10.500 12.500h.01', close: 'M4 4l8 8M12 4l-8 8', help: 'M6 6.200a2 2 0 1 1 2.900 1.800c-.6.300-.9.700-.9 1.400M8 12h.01',
   more: 'M3.500 8h.01M8 8h.01M12.500 8h.01', lock: 'M4.500 7.500h7v5.500h-7zM6 7.500V5.200a2 2 0 0 1 4 0v2.300', undo: 'M6 3 3 6l3 3M3 6h6.500a3.200 3.200 0 0 1 0 6.400H6', redo: 'M10 3l3 3-3 3M13 6H6.500a3.200 3.200 0 0 0 0 6.400H10',
-  minus: 'M3.500 8h9', plus: 'M8 3.500v9M3.500 8h9', open: 'M4 6l4 4 4-4',
+  minus: 'M3.500 8h9', plus: 'M8 3.500v9M3.500 8h9', open: 'M4 6l4 4 4-4', tick: 'M3.500 8.500l3 3 6-7',
   left: 'M2.500 2v12M5 4.500h8M5 9.500h5', middle: 'M8 2v12M3.500 4.500h9M5.500 9.500h5', right: 'M13.500 2v12M3 4.500h8M6 9.500h5', top: 'M2 2.500h12M4.500 5v8M9.500 5v5', centre: 'M2 8h12M4.500 3.500v9M9.500 5.500v5', bottom: 'M2 13.500h12M4.500 3v8M9.500 6v5',
   across: 'M2.500 3v10M13.500 3v10M6.500 5h3v6h-3z', down: 'M3 2.500h10M3 13.500h10M5 6.500h6v3H5z',
 }).map(([k, d]) => [k, icon(d)]));
@@ -14,7 +14,7 @@ let open = null;
 export const closeMenu = (back) => open?.(back);
 export const menuOpen = () => !!open;
 // at: the button it belongs to. items() gives the rows, and runs again after a choice so notes stay right:
-//   '-' a line, { note }, { t, k, do, off } a button with its key, { pick } a drop-down, { row } buttons side by side, { icons, cols }
+//   '-' a line, { note }, { t, k, do, off, on } a button with its key or a tick when it's on, { pick } a drop-down, { row } buttons side by side, { icons, cols }
 export function menu({ at, title, items, wide }) {
   const again = open?.at === at; closeMenu(); if (again) return;
   const sheet = phone(), box = el('div', { className: `pop${sheet ? ' sheet' : ''}` }), shade = el('div', { className: 'shade' }); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', title); if (wide) box.style.setProperty('--w', `${wide}px`);
@@ -25,7 +25,7 @@ export function menu({ at, title, items, wide }) {
     if (i.pick) { const p = i.pick, s = el('select', { onchange: () => { p.set(s.value); draw(); } }, ...p.options.map(([v, t]) => new Option(t, v))); s.value = p.value; return el('label', { className: 'field' }, el('b', { textContent: p.label }), s, ...(p.note ? [el('small', { textContent: p.note })] : [])); }
     if (i.row) return el('div', { className: 'two' }, ...i.row.map((k) => press(k, [k.t])));
     if (i.icons) { const g = el('div', { className: 'al' }, ...i.icons.map((k) => { const b = press(k, []); b.innerHTML = ICON[k.icon]; return b; })); g.style.gridTemplateColumns = `repeat(${i.cols}, 1fr)`; return g; }
-    const key = i.k && !sheet ? [el('kbd', { textContent: i.k })] : []; return press(i, [el('span', { textContent: i.t }), ...key]);
+    const key = i.k && !sheet ? [el('kbd', { textContent: i.k })] : i.on ? [el('span', { innerHTML: ICON.tick })] : [], b = press(i, [el('span', { textContent: i.t }), ...key]); if ('on' in i) b.setAttribute('aria-pressed', !!i.on); return b;
   };
   const controls = () => [...box.querySelectorAll('button:not(:disabled), select')];
   function draw() {

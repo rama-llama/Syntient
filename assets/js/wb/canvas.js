@@ -1,8 +1,11 @@
 // The canvas: an empty space people add cards to, then move, resize, group and zoom as they like.
 // A card is one view with its own id, place and choices, so the same view can be open twice. The rules for moving things are in layout.js.
-import * as L from './layout.js?v=8';
-import { QUIET, clean, untie } from './choices.js?v=8';
-import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=8';
+import * as L from './layout.js?v=9';
+import { QUIET, clean, untie } from './choices.js?v=9';
+import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=9';
+import { SOURCE, below, isSource, link, recopy, relink, untangle } from './cables.js?v=9';
+import { PORT, PORT_OF } from './choices.js?v=9';
+import { createWires } from './wires.js?v=9';
 
 const STORE = 'neurobridge.canvas.v2', OLD = 'neurobridge.canvas.v1', SNAP = 'neurobridge.snap', STEPS = [0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2], EDGE = 16;
 const mac = /Mac|iP/.test(navigator.platform), cmd = (k) => (mac ? `⌘${k}` : `Ctrl+${k}`), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -11,11 +14,15 @@ const localStorageGet = (k) => { try { return localStorage.getItem(k); } catch {
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage blocked: it still works, just isn't remembered */ } };
 
 // mine(card) gives a card its choices. make(card, body, head, sub) draws its view. changed(fresh) runs after cards or their choices change.
+// sources(): the open recordings, which are modules too: [{ id, title, file, rows, note, more }]. They can be moved but not removed, and don't count as views.
+// data(), carries(card, kind), hint(html, e): see wires.js.
 // sure(card): how sure we are of its answer: { level, mark, name, say, why }, or null. picks(card): the drop-downs at the top of its menu.
-export function createCanvas({ root, over, say, views, mine, make, changed, openGallery, sure, picks, picture }) {
+export function createCanvas({ root, over, say, views, mine, make, changed, openGallery, sure, picks, picture, sources, data, carries, hint }) {
   const cards = new Map(), plane = el('div', { className: 'plane' }), byView = (v) => views.find((q) => q.id === v); root.append(plane);
   let items = [], groups = {}, stack = [], look = { x: EDGE, y: EDGE, z: 1 }, rest = null, key = null, print = null, picked = new Set(), big = null, snapping = localStorageGet(SNAP) !== 'false', busy = false, away = [];   // away: saved cards this recording can't show
-  let past = [], future = [], merge = null;
+  let past = [], future = [], merge = null, wires = null;
+  // `cards` holds every module. `shown` leaves out the recordings, for everything that is about views.
+  const shown = new Map(), viewItems = () => items.filter((i) => !isSource(i)), notSource = (ids) => ids.filter((id) => cards.has(id) && !isSource(cards.get(id).item));
 
   // ---------------------------------------------------------- remembering
   let timer; const save = () => { clearTimeout(timer); if (key) write(STORE, JSON.stringify({ ...read(STORE), [key]: { items: [...items, ...away], groups, stack, look, print } })); }, soon = () => { clearTimeout(timer); timer = setTimeout(save, 300); };
@@ -23,18 +30,20 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
   const shot = () => JSON.stringify({ items, groups, stack });
   // Every step that can be undone ends here. Quick repeats of the same step, such as holding an arrow key, count as one.
   function commit(before, name) {
-    ({ items, groups } = L.groupsOf(items, groups)); if (shot() === before) return save(); const now = Date.now();
+    items = untangle(items, away); ({ items, groups } = L.groupsOf(items, groups)); if (shot() === before) return save(); const now = Date.now();
     if (!(name && merge?.name === name && now - merge.at < 1200)) { past.push(before); if (past.length > 100) past.shift(); }
-    merge = name ? { name, at: now } : null; future = []; lay(); inOrder(); save(); tools();
+    merge = name ? { name, at: now } : null; future = []; lay(); inOrder(); save(); tools(); wires.update();
   }
   function restore(from, to, word) {
     if (!from.length) return; closeMenu(); to.push(shot()); const old = new Map(items.map((i) => [i.id, i])), s = JSON.parse(from.pop()); merge = null; groups = s.groups; stack = s.stack;
     items = s.items.map((i) => { const o = old.get(i.id); if (!o || o.view !== i.view) return i; const set = { ...i.set }; for (const k of QUIET) { delete set[k]; if (o.set[k]) set[k] = o.set[k]; } return { ...i, set }; });
     const gone = [...cards.values()].filter((c) => !items.some((i) => i.id === c.id && i.view === c.q.id)); gone.forEach(drop);
-    const fresh = items.filter((i) => !cards.has(i.id)), other = items.filter((i) => cards.has(i.id) && JSON.stringify(i.set) !== JSON.stringify(old.get(i.id).set)); fresh.forEach(build);
-    picked = new Set([...picked].filter((id) => cards.has(id))); lay(); inOrder(); save(); tools(); other.forEach((i) => cards.get(i.id).v.full()); changed(fresh.map((i) => i.id)); say(word);
+    const fresh = items.filter((i) => !cards.has(i.id)), other = items.filter((i) => cards.has(i.id) && JSON.stringify([i.set, i.from]) !== JSON.stringify([old.get(i.id).set, old.get(i.id).from])).map((i) => i.id); fresh.forEach(build);
+    picked = new Set([...picked].filter((id) => cards.has(id))); lay(); inOrder(); save(); tools(); redraw(other); wires.update(); changed(fresh.map((i) => i.id)); say(word);
     const moved = items.filter((i) => { const o = old.get(i.id); return !o || o.x !== i.x || o.y !== i.y; }).map((i) => i.id); if (moved.length && !moved.some(inSight)) show(moved);
   }
+  // Draw these again, and every card that takes something from them
+  const redraw = (ids) => below(items, ids).forEach((id) => cards.get(id)?.v.full());
   const undo = () => restore(past, future, 'Undone'), redo = () => restore(future, past, 'Done again');
 
   // -------------------------------------------------------------- drawing
@@ -47,10 +56,10 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
     }
     for (const [g, f] of frames) if (!groups[g]) { f.remove(); frames.delete(g); }
     for (const g of Object.keys(groups)) { const b = L.frame(items, g); if (!b) continue; if (!frames.has(g)) frames.set(g, groupFrame(g)); const f = frames.get(g); for (const k of 'xywh') f.style.setProperty(`--${k}`, `${b[k]}px`); f.firstChild.textContent = groups[g]; }
-    root.classList.toggle('empty', !items.length); bar();
+    root.classList.toggle('empty', !viewItems().length); wires.draw(); bar();
   }
   // Tab and the phone's stack both follow the order cards are read in
-  const stacked = () => { const o = L.reading(items).map((i) => i.id), s = stack.filter((id) => o.includes(id)); return s.length ? [...s, ...o.filter((id) => !s.includes(id))] : o; };
+  const stacked = () => { const o = [...items.filter(isSource), ...L.reading(viewItems())].map((i) => i.id), s = stack.filter((id) => o.includes(id)); return s.length ? [...o.filter((id) => !s.includes(id) && isSource(cards.get(id)?.item || id)), ...s, ...o.filter((id) => !s.includes(id) && !isSource(cards.get(id)?.item || id))] : o; };
   function inOrder() {
     const want = (phone() ? stacked() : L.reading(items).map((i) => i.id)).map((id) => cards.get(id)?.sec).filter(Boolean), on = document.activeElement;
     want.forEach((s, k) => { const now = plane.querySelectorAll(':scope > .view')[k]; if (now === s) return; const lists = [...s.querySelectorAll('.links, .cells, .score')].map((n) => [n, n.scrollTop]); plane.insertBefore(s, now); lists.forEach(([n, t]) => { n.scrollTop = t; }); });
@@ -76,17 +85,28 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
 
   // ---------------------------------------------------------------- cards
   function build(i) {
-    const q = byView(i.view), n = +(i.id.slice(q.id.length + 1) || 1), name = n > 1 ? `${q.title} ${n}` : q.title, card = { id: i.id, q, name, item: i, get sharp() { return this._s ?? (this._s = sharp()); }, set sharp(v) { this._s = v; } }; card.my = mine(card);
+    if (isSource(i)) return buildSource(i); const q = byView(i.view), n = +(i.id.slice(q.id.length + 1) || 1), name = n > 1 ? `${q.title} ${n}` : q.title, card = { id: i.id, q, name, item: i, get sharp() { return this._s ?? (this._s = sharp()); }, set sharp(v) { this._s = v; } }; card.my = mine(card);
     const sub = el('span', { className: 'sub' }), mk = el('span', { className: 'mk' }), head = el('div', { className: 'vh' }), body = el('div', { className: 'vb' });
     const grip = el('button', { type: 'button', className: 'grip', innerHTML: ICON.grip, title: 'Drag to move. Arrow keys move, Shift and arrows resize.', ariaLabel: `Move or resize ${name}. Arrow keys move, Shift and arrow keys resize.` });
     head.append(grip, el('h2', { textContent: q.title }), el('span', { className: 'gap' }), sub, mk);
-    const how = el('p', { className: 'how', hidden: true, textContent: q.help }), corner = el('div', { className: 'corner', title: 'Drag to resize' }), trust = el('div', { className: 'sure' }), sec = card.sec = el('section', { className: 'view', id: `v-${i.id}` }, head, how, body, trust, corner);
-    sec.setAttribute('aria-label', name); sec.dataset.view = q.id; cards.set(i.id, card); card.v = make(card, body, head, sub); sureLine(card, trust, mk);
+    const how = el('p', { className: 'how', hidden: true, textContent: q.help }), fed = card.fed = el('button', { type: 'button', className: 'fed', title: 'Choose where this comes from', onclick: () => connections(card, fed) }), corner = el('div', { className: 'corner', title: 'Drag to resize' }), trust = el('div', { className: 'sure' }), sec = card.sec = el('section', { className: 'view', id: `v-${i.id}` }, head, fed, how, body, trust, corner);
+    sec.setAttribute('aria-label', name); sec.dataset.view = q.id; cards.set(i.id, card); shown.set(i.id, card); card.v = make(card, body, head, sub); sureLine(card, trust, mk);
     const help = el('button', { type: 'button', title: 'How to read this', ariaLabel: `How to read ${name}`, innerHTML: ICON.help, ariaExpanded: 'false', onclick: () => { how.hidden = !how.hidden; help.ariaExpanded = String(!how.hidden); if (card.item.shut) flag([i.id], 'shut', false); } });
     const more = el('button', { type: 'button', className: 'm', title: 'More', ariaLabel: `More for ${name}`, innerHTML: ICON.more, ariaExpanded: 'false', onclick: () => menu({ at: more, title: name, items: () => cardMenu(card) }) }); more.setAttribute('aria-haspopup', 'dialog');
     head.append(el('span', { className: 'lk', title: 'Locked in place', innerHTML: ICON.lock }), el('div', { className: 'tools' }, help, more, el('button', { type: 'button', className: 'x', title: 'Remove', ariaLabel: `Remove ${name}`, innerHTML: ICON.close, onclick: () => remove([i.id]) })));
-    plane.append(sec);
-    sec.addEventListener('pointerdown', () => front(i.id), true); sec.addEventListener('focusin', (e) => { if (!phone() && !big && !busy && e.target.matches(':focus-visible') && !e.target.matches('.grip') && !whole(i.id)) show([i.id]); });
+    plane.append(sec); handle(card, head, grip, corner);
+  }
+  // The recording itself: what's in the file, and an output for each kind of data
+  function buildSource(i) {
+    const q = sources().find((k) => k.id === i.view), name = q.title, card = { id: i.id, q, name, item: i, sharp: 1 }, body = el('div', { className: 'vb' }), head = el('div', { className: 'vh' }), corner = el('div', { className: 'corner', title: 'Drag to resize' }), sec = card.sec = el('section', { className: 'view source', id: `v-${i.id}` }, head, body, corner);
+    const grip = el('button', { type: 'button', className: 'grip', innerHTML: ICON.grip, title: 'Drag to move. Arrow keys move, Shift and arrows resize.', ariaLabel: `Move or resize ${name}. Arrow keys move, Shift and arrow keys resize.` });
+    const more = el('button', { type: 'button', className: 'm', title: 'More', ariaLabel: `More for ${name}`, innerHTML: ICON.more, ariaExpanded: 'false', onclick: () => menu({ at: more, title: name, items: () => sourceMenu(card) }) }); more.setAttribute('aria-haspopup', 'dialog');
+    head.append(grip, el('h2', { textContent: name }), el('span', { className: 'gap' }), el('span', { className: 'lk', title: 'Locked in place', innerHTML: ICON.lock }), el('div', { className: 'tools' }, more)); sec.setAttribute('aria-label', name); cards.set(i.id, card);
+    card.v = { full() { const s = sources().find((k) => k.id === i.view) || q; body.replaceChildren(el('p', { className: 'file', textContent: s.file, title: s.file }), ...s.rows.map((t) => el('p', { className: 'give', textContent: t })), s.more ? el('button', { type: 'button', className: 'told', textContent: s.note, onclick: s.more }) : el('p', { className: 'told', textContent: s.note })); } }; card.v.full(); plane.append(sec); handle(card, head, grip, corner);
+  }
+  // Moving and resizing, the same for every module
+  function handle(card, head, grip, corner) {
+    const { sec, name } = card, i = card.item; sec.addEventListener('pointerdown', () => front(i.id), true); sec.addEventListener('focusin', (e) => { if (!phone() && !big && !busy && e.target.matches(':focus-visible') && !e.target.matches('.grip') && !whole(i.id)) show([i.id]); });
     head.addEventListener('pointerdown', (e) => { if (!e.button && !phone() && !big && !e.target.closest('button:not(.grip), select, input, label')) dragCards(e, i.id); }); corner.addEventListener('pointerdown', (e) => { if (!e.button && !phone() && !big) dragSize(e, i.id); });
     grip.onkeydown = (e) => { if (nudge(e, picked.has(i.id) ? [...picked] : [i.id])) { const k = card.item; say(`${name}: ${k.x} across, ${k.y} down, ${k.w} wide, ${k.h} tall`); show([i.id]); } };
   }
@@ -100,33 +120,39 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
     const v = card.v, mark = el('i', { ariaHidden: 'true' }), name = el('b'), what = el('span', { className: 'what' }), why = el('p', { hidden: true }), btn = el('button', { type: 'button', ariaExpanded: 'false', onclick: () => { why.hidden = !why.hidden; btn.ariaExpanded = String(!why.hidden); } }, el('span', { className: 'line' }, el('span', { className: 'visually-hidden', textContent: 'How sure? ' }), mark, name, ' ', what));
     box.append(btn, why); const full = v.full;
     v.sure = () => { const r = sure(card); box.hidden = !r; mk.replaceChildren(); if (!r) return; box.dataset.level = r.level; mark.textContent = r.mark; name.textContent = r.name; what.textContent = r.say; why.textContent = r.why; btn.title = `How sure are we? ${r.say} Click for the reason.`; mk.append(el('i', { ariaHidden: 'true', textContent: r.mark }), ' ', el('b', { textContent: r.name })); mk.title = r.say; };
-    v.full = () => { full(); v.sure(); };
+    v.full = () => { full(); v.sure(); soonWires(); };
   }
+  let queued = false; const soonWires = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; wires.update(); }); };
+  const connections = (c, at) => menu({ at, title: `${c.name}: connections`, items: () => wires.sources(c) });
+  const sourceMenu = (c) => { const i = c.item; return [{ t: i.shut ? 'Open it up' : 'Collapse to its title', k: 'C', do: () => flag([c.id], 'shut') }, ...(phone() ? [] : [{ t: i.locked ? 'Unlock' : 'Lock in place', k: 'L', do: () => flag([c.id], 'locked') }, { t: 'Bring to front', do: () => front(c.id) }]), '-', { note: 'This is the recording you opened. It stays while the file is open. Use “Data” to open another.' }]; };
   function front(id) { const top = Math.max(0, ...items.map((i) => i.z)), i = items.find((k) => k.id === id); if (!i || (i.z === top && items.filter((k) => k.z === top).length === 1)) return; items = items.map((k) => (k.id === id ? { ...k, z: top + 1 } : k)); lay(); soon(); }
   function cardMenu(c) {
     const id = c.id, i = c.item, s = phone(), list = picks(c), order = stacked(), k = order.indexOf(id), swap = (d) => { const before = shot(); [order[k], order[k + d]] = [order[k + d], order[k]]; stack = order; commit(before); c.sec.scrollIntoView({ block: 'nearest' }); };
     return [...list.map((pick) => ({ pick })), ...(list.length && !s ? ['-'] : []), ...(s ? [{ row: [{ t: 'Move up', off: !k, do: () => swap(-1) }, { t: 'Move down', off: k === order.length - 1, do: () => swap(1) }] }, '-'] : []),
-      { t: 'Duplicate', k: cmd('D'), do: () => copy([id]) }, { t: i.shut ? 'Open it up' : 'Collapse to its title', k: 'C', do: () => flag([id], 'shut') }, ...(s ? [] : [{ t: i.locked ? 'Unlock' : 'Lock in place', k: 'L', do: () => flag([id], 'locked') }]),
+      { t: 'Connections', do: () => connections(c, c.sec.querySelector(s ? '.fed' : '.m')) }, { t: 'Duplicate', k: cmd('D'), do: () => copy([id]) }, { t: i.shut ? 'Open it up' : 'Collapse to its title', k: 'C', do: () => flag([id], 'shut') }, ...(s ? [] : [{ t: i.locked ? 'Unlock' : 'Lock in place', k: 'L', do: () => flag([id], 'locked') }]),
       { t: big === id ? 'Back to its size' : 'Enlarge', k: 'E', do: () => enlarge(id) }, ...(c.v.png ? [{ t: 'Save picture', off: !!i.shut && big !== id, do: () => picture(c) }] : []), '-', ...(s ? [] : [{ t: 'Bring to front', do: () => front(id) }]), { t: 'Remove', k: mac ? 'Delete' : 'Del', do: () => remove([id]) }];
   }
 
   // -------------------------------------------------------- what people do
   function add(list, spotAt) {
-    const wanted = [].concat(list).filter(byView).slice(0, Math.max(0, L.MOST - items.length)); if (!wanted.length) return void (items.length >= L.MOST && say(`That’s ${L.MOST} modules, the most the canvas holds.`)); const before = shot(), none = !items.length, fresh = [];
+    const wanted = [].concat(list).filter(byView).slice(0, Math.max(0, L.MOST - viewItems().length)); if (!wanted.length) return void (viewItems().length >= L.MOST && say(`That’s ${L.MOST} modules, the most the canvas holds.`)); const before = shot(), none = !viewItems().length, fresh = [];
     if (none && !phone()) { look = { x: EDGE, y: EDGE, z: 1 }; rest = null; pan(); } const from = rest || look, z = from.z, space = { x: Math.ceil((EDGE - from.x) / z / L.GRID) * L.GRID, y: Math.ceil((EDGE - from.y) / z / L.GRID) * L.GRID, w: room() / z };
-    for (const v of wanted) { const q = byView(v), s = L.size(q.w, q.h, room()), id = L.newId(items, v), p = spotAt || L.spot([...items, ...Object.keys(groups).map((g) => L.frame(items, g))], s.w, s.h, space), i = { id, view: v, ...p, ...s, z: Math.max(0, ...items.map((k) => k.z)) + 1, set: {} }; spotAt = null; items = [...items, i]; build(i); fresh.push(id); }
+    const src = L.bounds(items.filter(isSource)), clear = src && L.snap(src.x + src.w + L.ASIDE - L.MIN_W); if (src && clear > space.x && src.x < space.x + L.ASIDE) { space.w = Math.max(space.w - (clear - space.x), Math.min(1000, room())); space.x = clear; }   // keep the recording's column free, and rows 12 columns wide
+    const all = L.bounds(items); if (all && all.y > space.y && all.y < space.y + root.clientHeight / z) space.y = L.snap(all.y);   // and don't start above what's already there
+    for (const v of wanted) { const q = byView(v), s = L.size(q.w, q.h, room() - (phone() || !src ? 0 : L.ASIDE)), id = L.newId(items, v), p = spotAt || L.spot([...items, ...Object.keys(groups).map((g) => L.frame(items, g))], s.w, s.h, space), i = { id, view: v, ...p, ...s, z: Math.max(0, ...items.map((k) => k.z)) + 1, set: {} }; spotAt = null; items = [...items, i]; build(i); fresh.push(id); }
     commit(before); changed(fresh); say(fresh.length === 1 ? `${cards.get(fresh[0]).name} added` : `${fresh.length} views added`);
     requestAnimationFrame(() => { if (phone()) return void cards.get(fresh[0])?.sec.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); if (none && fresh.length > 1) { if (!fresh.every((id) => whole(id))) fit(null, false); } else { rest ||= look; last = fresh; show(fresh); } });
   }
   let last = [];
   // The list of views narrows the canvas while it's open. When it closes, go back to where the person was, unless they've moved since.
   function settle() { if (rest) { look = rest; rest = null; pan(); show(last.filter((id) => cards.has(id))); } }
-  function drop(c) { if (big === c.id) enlarge(c.id); c.v.gone?.(); c.sec.remove(); cards.delete(c.id); picked.delete(c.id); }
-  function remove(ids) { const all = ids.filter((id) => cards.has(id)); if (!all.length) return; const before = shot(), t = all.length === 1 ? `${cards.get(all[0]).name} removed` : `${all.length} modules removed`; all.forEach((id) => drop(cards.get(id))); items = items.filter((i) => cards.has(i.id)); commit(before); changed([]); say(t, 'Undo', undo); }
+  function drop(c) { if (big === c.id) enlarge(c.id); c.v.gone?.(); c.sec.remove(); cards.delete(c.id); shown.delete(c.id); picked.delete(c.id); }
+  function remove(ids) { const all = notSource(ids); if (!all.length) return ids.length ? say('The recording stays while its file is open.') : undefined; const before = shot(), lost = below(items, all).filter((id) => !all.includes(id)), t = all.length === 1 ? `${cards.get(all[0]).name} removed` : `${all.length} modules removed`; all.forEach((id) => drop(cards.get(id))); items = items.filter((i) => cards.has(i.id)); commit(before); redraw(lost); changed([]); say(lost.length ? `${t}. ${lost.length === 1 ? `${cards.get(lost[0]).name} gets` : `${lost.length} modules get`} their data from the recording again.`.replace(/(gets) their/, '$1 its') : t, 'Undo', undo); }
   function copy(ids) {
-    const before = shot(), from = ids.filter((id) => cards.has(id)).slice(0, L.MOST - items.length), fresh = []; if (!from.length) return; let z = Math.max(0, ...items.map((k) => k.z));
+    const before = shot(), from = notSource(ids).slice(0, L.MOST - viewItems().length), fresh = [], names = new Map(); if (!from.length) return; let z = Math.max(0, ...items.map((k) => k.z));
     const b = area(from), side = { x: -look.x / look.z, y: -look.y / look.z, w: root.clientWidth / look.z, h: root.clientHeight / look.z }, beside = { ...b, x: b.x + b.w + L.GAP }, free = (r) => r.x + r.w <= side.x + side.w && !items.some((i) => r.x < i.x + i.w && i.x < r.x + r.w && r.y < i.y + L.tall(i) && i.y < r.y + r.h), dx = free(beside) ? b.w + L.GAP : 2 * L.GRID, dy = free(beside) ? 0 : 2 * L.GRID;
-    for (const id of from) { const { locked, group, ...i } = cards.get(id).item, n = { ...i, id: L.newId(items, i.view), x: i.x + dx, y: i.y + dy, z: ++z, set: clean(i.set) }; items = [...items, n]; build(n); fresh.push(n.id); if (stack.length) { stack = stacked().filter((k) => k !== n.id); stack.splice(stack.indexOf(id) + 1, 0, n.id); } }
+    for (const id of from) { const { locked, group, ...i } = cards.get(id).item, n = { ...i, id: L.newId(items, i.view), x: i.x + dx, y: i.y + dy, z: ++z, set: clean(i.set) }; names.set(id, n.id); items = [...items, n]; fresh.push(n.id); if (stack.length) { stack = stacked().filter((k) => k !== n.id); stack.splice(stack.indexOf(id) + 1, 0, n.id); } }
+    items = items.map((i) => (fresh.includes(i.id) && i.from ? { ...i, from: recopy(i.from, names) } : i)); items.filter((i) => fresh.includes(i.id)).forEach(build);
     picked = new Set(from.length > 1 || !phone() ? fresh : []); commit(before); changed(fresh); say(fresh.length === 1 ? `${cards.get(fresh[0]).name} is a copy. Give it its own choice under ⋯.` : `${fresh.length} copies made`, 'Undo', undo); show(fresh); cards.get(fresh[0]).sec.querySelector('.m').focus({ preventScroll: true });
   }
   function flag(ids, what, on) { const all = items.filter((i) => ids.includes(i.id)), to = on ?? !all.every((i) => i[what]), before = shot(); items = items.map((i) => { if (!ids.includes(i.id)) return i; const { [what]: _, ...k } = i; return to ? { ...k, [what]: true } : k; }); commit(before); all.forEach((i) => cards.get(i.id).v.full()); }
@@ -144,10 +170,17 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
   const lineUp = (how) => { const before = shot(); items = how === 'same' ? L.same(items, [...picked]) : how === 'across' ? L.spread(items, [...picked], 'x') : how === 'down' ? L.spread(items, [...picked], 'y') : L.align(items, [...picked], how); commit(before); };
   // One card's own choice. An empty value goes back to following the side panel. quiet: remembered, but not a step to undo.
   function choose(id, patch, quiet) {
-    const before = shot(), put = (i) => { const set = { ...i.set, ...patch }; for (const k of Object.keys(set)) if (set[k] === undefined || set[k] === null) delete set[k]; return { ...i, set }; }; items = items.map((i) => (i.id === id ? put(i) : i)); const c = cards.get(id); c.item = items.find((i) => i.id === id);
-    if (quiet) return soon(); commit(before, `${id}:${Object.keys(patch)}`); c.v.full(); changed([]);
+    const before = shot(), my = cards.get(id).my, cut = new Set(Object.keys(patch).map((k) => PORT_OF[k]).filter((p) => link(cards.get(id).item, p) && link(cards.get(id).item, p) !== 'off'));
+    for (const p of cut) for (const k of Object.keys(PORT[p].keys)) if (!(k in patch)) patch = { ...patch, [k]: my[k] };   // a choice of its own takes the cable out, and leaves the rest as it looked
+    const put = (i) => { for (const p of cut) i = relink(i, p, null); const set = { ...i.set, ...patch }; for (const k of Object.keys(set)) if (set[k] === undefined || set[k] === null) delete set[k]; return { ...i, set }; }; items = items.map((i) => (i.id === id ? put(i) : i)); const c = cards.get(id); c.item = items.find((i) => i.id === id);
+    if (quiet) return soon(); commit(before, `${id}:${Object.keys(patch)}`); redraw([id]); changed([]);
   }
-  function enlarge(id) { big = big === id ? null : id; document.body.classList.toggle('one', !!big); cards.forEach((c, k) => { c.sec.classList.toggle('big', k === big); c.sharp = sharp(); }); closeMenu(); if (big) cards.get(big).sec.querySelector('.m').focus({ preventScroll: true }); }
+  // Reconnects inputs: each is [card, input, where from], with null for the recording and 'off' for nothing. The views and "How sure?" are worked out again.
+  function plug(list) {
+    const before = shot(), ids = list.map(([id]) => id); for (const [id, port, to] of list) items = items.map((i) => (i.id === id ? relink(i, port, to) : i)); if (shot() === before) return; commit(before); redraw(ids); changed([]);
+    const [id, port, to] = list[0], c = cards.get(id), w = to === 'off' ? `Unplugged. ${c.my.lacks?.length ? `${c.name} has nothing to show until it’s connected.` : `${c.name} leaves that part out.`}` : wires.effect({ from: wires.origin(id, { id: port, kind: PORT[port].kind }) || id, to: id, port }); say(`${port === 'model' && !to ? `${c.name} follows the side panel’s model again` : w}${list[1] ? `. That input of ${cards.get(list[1][0]).name} is empty now.` : ''}`, 'Undo', undo);
+  }
+  function enlarge(id) { if (id !== big && !shown.has(id)) return; big = big === id ? null : id; document.body.classList.toggle('one', !!big); cards.forEach((c, k) => { c.sec.classList.toggle('big', k === big); c.sharp = sharp(); }); closeMenu(); if (big) cards.get(big).sec.querySelector('.m').focus({ preventScroll: true }); }
 
   // ----------------------------------------------------- mouse and touch
   // Follows one pointer until it's let go. Escape puts things back.
@@ -183,7 +216,7 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
   });
   addEventListener('pointermove', (e) => { if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, at(e)); if (!pinch || touches.size !== 2) return; const [a, b] = [...touches.values()], z = clamp(pinch.look.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, STEPS[0], 2), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; pinch.mid ||= m; const p = pinch.mid, k = z / pinch.look.z; look = { z, x: m[0] - (p[0] - pinch.look.x) * k, y: m[1] - (p[1] - pinch.look.y) * k }; pan(true); });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; });
-  root.addEventListener('dblclick', (e) => { if (phone() || !key || !items.length || e.target.closest('.view, .grp button, .grp input')) return; const [x, y] = at(e); openGallery({ x: L.snap((x - look.x) / look.z), y: L.snap((y - look.y) / look.z) }); });
+  root.addEventListener('dblclick', (e) => { if (phone() || !key || !viewItems().length || e.target.closest('.view, .grp button, .grp input')) return; const [x, y] = at(e); openGallery({ x: L.snap((x - look.x) / look.z), y: L.snap((y - look.y) / look.z) }); });
   root.addEventListener('wheel', (e) => {
     if (e.defaultPrevented || phone() || big || !key) return; const k = e.deltaMode ? 16 : 1;
     if (e.ctrlKey || e.metaKey) { e.preventDefault(); return zoom(look.z * Math.exp(-clamp(e.deltaY * k, -30, 30) * 0.01), at(e)); }
@@ -206,10 +239,10 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
   // ---------------------------------------------------- buttons on the canvas
   const button = (html, label, fn, cls = '') => { const b = el('button', { type: 'button', innerHTML: html, title: label, className: cls, onclick: fn }); b.setAttribute('aria-label', label); return b; };
   const back = button(ICON.undo, `Undo (${cmd('Z')})`, undo), again = button(ICON.redo, `Redo (${mac ? '⇧⌘Z' : 'Ctrl+Y'})`, redo), percent = button('100%', 'Zoom', () => menu({ at: percent, title: 'Zoom', wide: 220, items: () => [{ t: 'Fit everything', k: '1', do: () => fit() }, { t: 'Fit what’s selected', k: '2', off: !picked.size, do: () => fit([...picked]) }, '-', { t: '50%', do: () => zoom(0.5) }, { t: '100%', k: '0', do: () => zoom(1) }, { t: '200%', do: () => zoom(2) }] }), 'pc');
-  const snaps = button('Snap', 'Snap to the dots', () => { snapping = !snapping; write(SNAP, JSON.stringify(snapping)); tools(); }), left = el('div', { className: 'float left' }, back, again), right = el('div', { className: 'float right' }, button(ICON.minus, 'Zoom out', () => step(-1)), percent, button(ICON.plus, 'Zoom in', () => step(1)), button('Fit', 'Fit everything on the screen', () => fit()), snaps);
+  const snaps = button('Snap', 'Snap to the dots', () => { snapping = !snapping; write(SNAP, JSON.stringify(snapping)); tools(); }), hides = button('Cables', 'Show or hide cables', () => wires.choose(hides)), left = el('div', { className: 'float left' }, back, again), right = el('div', { className: 'float right' }, button(ICON.minus, 'Zoom out', () => step(-1)), percent, button(ICON.plus, 'Zoom in', () => step(1)), button('Fit', 'Fit everything on the screen', () => fit()), snaps, hides);
   const sameGroup = (ids) => { const g = new Set(ids.map((id) => cards.get(id)?.item.group)); return ids.length && g.size === 1 ? [...g][0] : null; }, chosen = el('div', { className: 'float chosen', hidden: true }); chosen.setAttribute('role', 'toolbar'); chosen.setAttribute('aria-label', 'Selected modules');
   left.setAttribute('role', 'group'); left.setAttribute('aria-label', 'Undo and redo'); right.setAttribute('role', 'group'); right.setAttribute('aria-label', 'Zoom'); over.append(left, right, chosen);
-  function tools() { back.disabled = !past.length; again.disabled = !future.length; snaps.setAttribute('aria-pressed', snapping); left.hidden = right.hidden = !key || (!items.length && !past.length); right.hidden ||= !items.length; document.dispatchEvent(new CustomEvent('canvas:undo', { detail: past.length })); }
+  function tools() { back.disabled = !past.length; again.disabled = !future.length; snaps.setAttribute('aria-pressed', snapping); left.hidden = right.hidden = !key || (!viewItems().length && !past.length); right.hidden ||= !viewItems().length; document.dispatchEvent(new CustomEvent('canvas:undo', { detail: past.length })); }
   // The bar that appears once two or more cards are selected
   let wrote = '';
   function bar() {
@@ -222,19 +255,21 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
     const q = onScreen(g ? L.frame(items, g) : area(ids)), w = chosen.offsetWidth, h = chosen.offsetHeight, y = q.t - h - 12; chosen.style.left = `${clamp((q.l + q.r) / 2 - w / 2, 8, Math.max(8, root.clientWidth - w - 8))}px`; chosen.style.top = `${y > 8 ? y : clamp(q.b + 12, 8, root.clientHeight - h - 70)}px`;
   }
   matchMedia('(max-width: 860px)').addEventListener('change', () => { picked = new Set(); closeMenu(); lay(); inOrder(); pan(); }); addEventListener('resize', () => bar());
+  wires = createWires({ plane, root, cards, get: () => items, data, carries, plug, follow, spot: (m) => { const [x, y] = at(m); return [(x - look.x) / look.z, (y - look.y) / look.z]; }, say, hint, picked: () => picked });
   pan(); tools();
 
   return {
-    cards, add, remove, undo, settle, choose, get items() { return items; }, get big() { return big; }, enlarge,
-    of: (...ids) => [...cards.values()].filter((c) => ids.includes(c.q.id)), has: (...ids) => [...cards.values()].some((c) => ids.includes(c.q.id)),
-    clear() { away = []; remove([...cards.keys()]); },
+    cards: shown, wires, plug, source: (id) => cards.get(id), add, remove, undo, settle, choose, get items() { return viewItems(); }, get big() { return big; }, enlarge,
+    of: (...ids) => [...shown.values()].filter((c) => ids.includes(c.q.id)), has: (...ids) => [...shown.values()].some((c) => ids.includes(c.q.id)),
+    clear() { away = []; remove([...shown.keys()]); },
     tidy() { const before = shot(); stack = []; items = L.tidy(items, room() / look.z); commit(before); if (!phone() && !items.every((i) => whole(i.id))) { const b = area(); look = { ...look, x: EDGE - b.x * look.z, y: EDGE - b.y * look.z }; pan(true); } },
     // New data: bring back what this person last had open for this kind of recording. A card's own neuron only means something in the recording it was chosen in.
     load(kind, which) {
-      [...cards.values()].forEach(drop); past = []; future = []; picked = new Set(); rest = null; key = kind; const known = views.map((v) => v.id), now = read(STORE)[kind], old = read(OLD)[kind]; let lost = 0;
+      [...cards.values()].forEach(drop); past = []; future = []; picked = new Set(); rest = null; key = kind; const known = [...views.map((v) => v.id), ...Object.keys(SOURCE)], here = sources().map((q) => q.id), now = read(STORE)[kind], old = read(OLD)[kind]; let lost = 0;
       const s = now ? L.restore(now, known) : { items: L.fromGrid(old, known, (room() + 14) / 12, Math.max(84, (innerHeight - 226) / 6) + 14), groups: {}, stack: [], look: null };
       if (s.print !== which) s.items = s.items.map((i) => { const set = untie(i.set); if (Object.keys(set).length < Object.keys(i.set).length) lost++; return { ...i, set }; });
-      ({ groups, stack } = s); const can = (i) => byView(i.view).ok(); items = s.items.filter(can); away = s.items.filter((i) => !can(i)); print = which; look = s.look || { x: EDGE, y: EDGE, z: 1 }; items.forEach(build); lay(); inOrder(); pan(); tools(); changed(items.map((i) => i.id)); if (items.length && !phone() && !items.some((i) => inSight(i.id))) fit(null, false); if (now || old) save(); return lost;
+      ({ groups, stack } = s); const can = (i) => (isSource(i) ? here.includes(i.view) : byView(i.view).ok()); items = s.items.filter(can); away = s.items.filter((i) => !can(i)); print = which;
+      const miss = here.filter((v) => !items.some((i) => i.view === v)).map((v) => ({ id: v, view: v, x: 0, y: 0, w: L.MIN_W, h: 60 + 60 + 34 * sources().find((q) => q.id === v).rows.length + 20, z: 0, set: {} })); if (miss.length) items = L.beside([...items, ...miss], miss); look = s.look || { x: EDGE, y: EDGE, z: 1 }; items.forEach(build); lay(); inOrder(); pan(); tools(); wires.update(); changed(viewItems().map((i) => i.id)); if (items.length && !phone() && (miss.length && viewItems().length ? !items.every((i) => whole(i.id)) : !items.some((i) => inSight(i.id)))) fit(null, false); if (now || old) save(); return lost;
     },
   };
 }

@@ -1,6 +1,6 @@
 // Home page: a live LIF neuron. Slowed 10× so each spike is visible.
 import { DEFAULTS, membraneStep, analyticRate, simulate, makeInput } from './lif.js';
-import { Plot } from './plot.js?v=8';
+import { Plot } from './plot.js?v=9';
 import { lessonProgress } from './progress.js';
 
 const p = { ...DEFAULTS };
