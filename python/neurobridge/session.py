@@ -3,15 +3,20 @@ import json
 import re
 from types import SimpleNamespace
 import numpy as np
-from . import connect, layout, model, neurons, readers, sample, signal, sure
+from . import connect, events, evoked, glm, layout, model, neurons, readers, sample, signal, sure
 
 BANDS = [("Delta", 1, 4), ("Theta", 4, 8), ("Alpha", 8, 13), ("Beta", 13, 30), ("Gamma", 30, 45)]
 DEFAULTS = dict(lo=0.01, hi=0.1, gsr=False, kind="correlation", density=0.1,
-                eeg_lo=1.0, eeg_hi=40.0, reref=True, offset=0.0, group=None, cut=False, stretch=None)
+                eeg_lo=1.0, eeg_hi=40.0, reref=True, offset=0.0, group=None, cut=False, stretch=None,
+                ev_group=None, ev_offset=0.0, ev_win=(-0.5, 1.0), ev_base=(-0.2, 0.0), ev_reject=100.0, motion=True, fcut=False)
 # Which settings each part of the analysis rests on. A part is worked out once for each set of them, and kept.
-# cut: everything uses the filtered EEG, not only the recording view. stretch: [from, to] in seconds, or None for all of it.
+# cut: everything uses the filtered EEG, not only the recording view. fcut: the scan came through a filter, which only matters to the event model.
+# stretch: [from, to] in seconds, or None for all of it. ev_offset: how many seconds later than written the events really happened.
+_EV = ("ev_group", "ev_offset", "offset", "stretch")
 PARTS = dict(fmri=("lo", "hi", "gsr", "kind", "density", "stretch"), eeg=("eeg_lo", "eeg_hi", "reref", "cut", "offset", "stretch"),
-             neu=("group", "stretch"), coupling=("lo", "hi", "gsr", "eeg_lo", "eeg_hi", "reref", "cut", "offset", "stretch"))
+             neu=("group", "stretch"), coupling=("lo", "hi", "gsr", "eeg_lo", "eeg_hi", "reref", "cut", "offset", "stretch"),
+             ev=_EV, erp=_EV + ("ev_win", "ev_base", "ev_reject", "reref", "cut", "eeg_lo", "eeg_hi"), glm=_EV + ("motion", "fcut", "lo", "hi", "gsr"))
+PAIRS = ("stretch", "ev_win", "ev_base")
 KEEP = 5         # how many of each part to hold on to
 LEFT = 0.5       # a rhythm counts as filtered out when less than this share of its range is left
 TICK = 1e-5     # spike times are sent as whole numbers of this many seconds
@@ -27,6 +32,8 @@ class Session:
         self.results = {}
         self._parts = {}
         self._waiting = None      # a trial table that arrived before its spikes
+        self.events, self.from_eeg = {}, set()       # tables of events, and which of them came inside an EEG file and so run on its clock
+        self.motion = None
 
     # ---------------------------------------------------------------- loading
     def load_sample(self, kind="scan"):
@@ -39,6 +46,7 @@ class Session:
         self.fmri = dict(ts=s["bold"], tr=s["tr"], xyz=s["xyz"], names=s["names"], net=s["net"],
                          nets=list(sample.NETS), placed=True, source="simulated", volume=None)
         self._set_eeg(s["eeg"], s["fs"], s["channels"], [])
+        self.events = dict(events=s["events"])
         self.simulated = self.together = True
         return self.info()
 
@@ -48,7 +56,7 @@ class Session:
             self.__init__()
         self.notes, self._waiting = [], None
         self._parts.clear()
-        rebuilt = False
+        rebuilt, self._found = False, {}
         for name, raw in files:
             low = name.lower()
             if low.endswith(".nwb"):    # may be a path, so big files needn't fit in memory
@@ -67,10 +75,19 @@ class Session:
                 if v:
                     self.sidecar_tr, rebuilt = float(v), True
             elif low.endswith((".edf", ".bdf")):
-                x, rate, names, units, notes = readers.read_edf(raw)
+                x, rate, names, units, notes, said = readers.read_edf(raw)
                 self.notes += notes
+                self.events = {k: v for k, v in self.events.items() if k not in self.from_eeg}
+                self.from_eeg = set()
+                if said:
+                    self.events["annotations"] = events.from_annotations(said)
+                    self.from_eeg = {"annotations"}
                 scale = np.array([{"mv": 1e3, "v": 1e6, "nv": 1e-3}.get(u.lower(), 1) for u in units], np.float32)
                 self._set_eeg(x * scale[:, None], rate, names, units)
+            elif low.endswith(".par") or (low.endswith(".txt") and events.read_plain_motion(raw)):
+                self.motion = events.read_plain_motion(raw)
+                if not self.motion:
+                    raise ValueError(f"{name}: a head movement file should have six columns of numbers.")
             elif low.endswith((".csv", ".tsv", ".txt")):
                 rebuilt |= self._table(name, raw, tr, fs, table)
             else:
@@ -81,9 +98,27 @@ class Session:
             elif self.atlas is not None and self.fmri is None:
                 raise ValueError("That scan has only one image, so it was treated as a region atlas. Add the 4D fMRI scan too.")
         self.together = bool(together and self.fmri and self.eeg)
+        self._place_events()
         if self._waiting:
             raise ValueError("The trial table needs a recording to go with it. Add the spikes (unit and time columns) or an .nwb file too.")
         return self.info()
+
+    def _place_events(self):
+        """Event tables go with a scan or EEG. With only neurons open, they are trials."""
+        found, self._found = self._found, {}
+        if found and not (self.fmri or self.eeg):
+            if not self.neu:
+                raise ValueError("The event table needs a recording to go with it. Add the EEG or fMRI file too.")
+            self.neu = neurons.finish(self.neu["units"], {**self.neu["trials"], **found}, [])
+        elif found:
+            self.events.update(found)
+        if self._waiting and not self.neu and (self.fmri or self.eeg):
+            self.events.update(self._waiting)
+            self._waiting = None
+        n = self.fmri["ts"].shape[1] if self.fmri else 0
+        if self.motion and n and self.motion["x"].shape[1] != n:
+            self.notes.append(f"The head movement file has {self.motion['x'].shape[1]} rows and the scan has {n} images, so it wasn't used.")
+            self.motion = None
 
     def _set_neurons(self, rec):
         waiting, self._waiting = self._waiting, None
@@ -103,6 +138,15 @@ class Session:
             return True
         if "unit" in low and "time" in low:
             self._set_neurons(neurons.read_spike_table(head, rows))
+            return False
+        moves = events.motion_columns(head)
+        if moves:
+            self.motion = events.read_motion(head, rows, moves)
+            return False
+        if events.is_events(head):
+            t, notes = events.read_event_table(head, rows)
+            self._found[re.sub(r"\.\w+$", "", name)] = t
+            self.notes += notes
             return False
         if {"start", "start_time", "onset"} & set(low) and {"stop", "stop_time", "end", "offset"} & set(low):
             t = {re.sub(r"\.\w+$", "", name): neurons.read_trial_table(head, rows)}
@@ -306,7 +350,10 @@ class Session:
 
     # --------------------------------------------------------------- describe
     def info(self):
-        out = dict(simulated=self.simulated, together=self.together, notes=list(self.notes), fmri=None, eeg=None, neu=None)
+        out = dict(simulated=self.simulated, together=self.together, notes=list(self.notes), fmri=None, eeg=None, neu=None, events=None)
+        if self.events and (self.fmri or self.eeg):
+            out["events"] = dict(groups=events.groupings(self.events), count=sum(len(t["start_time"]) for t in self.events.values()),
+                                 tables=list(self.events), inside=sorted(self.from_eeg), motion=self.motion["names"] if self.motion else None)
         if self.fmri:
             f = self.fmri
             out["fmri"] = dict(names=f["names"], xyz=f["xyz"], tr=f["tr"], volumes=f["ts"].shape[1], placed=f["placed"],
@@ -346,6 +393,14 @@ class Session:
         if self.neu:
             n = self._part("neu", p)
             out["neu"], p["group"] = n.out, n.group
+        if self.events and (self.fmri or self.eeg):
+            for k in ["ev"] + ["erp"] * bool(self.eeg) + ["glm"] * bool(self.fmri):
+                try:
+                    q = self._part(k, p)
+                    out[k] = q.out
+                    p["ev_group"] = q.group if k == "ev" else p["ev_group"]
+                except ValueError as e:
+                    out[k + "_error"] = str(e)
         if self.together:
             try:
                 out["coupling"] = self._part("coupling", p).out
@@ -354,14 +409,14 @@ class Session:
         return out
 
     def part(self, what, **settings):
-        """One part of the analysis: fmri, eeg, neu or coupling. The page asks for only the parts a change affects."""
+        """One part of the analysis: fmri, eeg, neu, coupling, or for events ev, erp or glm. The page asks for only the parts a change affects."""
         if what not in PARTS:
             raise ValueError("Unknown part.")
         q = self._part(what, {**DEFAULTS, **settings})
         return dict(out=q.out, group=getattr(q, "group", None))
 
     def _part(self, what, p):
-        p = {**p, "stretch": tuple(float(v) for v in p["stretch"]) if p.get("stretch") else None}
+        p = {**p, **{k: tuple(float(v) for v in p[k]) if p.get(k) else None for k in PAIRS}}
         key = (what,) + tuple(p[k] for k in PARTS[what])
         q = self._parts.pop(key, None) or SimpleNamespace(**getattr(self, "_" + what)(p))
         self._parts[key] = q                                     # the latest used go last, and the oldest are let go
@@ -526,7 +581,88 @@ class Session:
                 out["trials"] = {**out["trials"], "start": out["trials"]["start"] + t0, "stop": out["trials"]["stop"] + t0}      # on the recording's own clock again
         return dict(out=out, rec=rec, group=group)
 
+    # ---------------------------------------------------------------- events
+    def _ev(self, p):
+        """Events of the chosen grouping, on the page's clock (the scan's, when EEG was recorded in the scanner)."""
+        tables = {k: events.shifted({k: t}, -p["offset"])[k] if self.together and k in self.from_eeg else t for k, t in self.events.items()}
+        ev = events.pick(tables, p["ev_group"], p["ev_offset"], p["stretch"])
+        k = len(ev["labels"])
+        out = dict(start=ev["start"], stop=ev["stop"], cond=ev["cond"], labels=ev["labels"], title=ev["title"], rare=ev["rare"], count=np.bincount(ev["cond"], minlength=k),
+                   runs=k > 1 and neurons.in_runs(ev["cond"], np.bincount(ev["cond"], minlength=k).astype(float)))
+        return dict(out=out, group=ev["group"], ev=ev)
+
+    def _erp(self, p):
+        """Average EEG response to each kind of event."""
+        if not self.eeg:
+            raise ValueError("This needs an EEG recording.")
+        (a, z), base = p["ev_win"] or DEFAULTS["ev_win"], p["ev_base"]
+        if not (-5 <= a < 0 < z <= 10):
+            raise ValueError("The time around each event has to start before it and end after it, and last 10 seconds at most.")
+        if base and not (a - 1e-9 <= base[0] < base[1] <= 0.05):
+            raise ValueError("The baseline has to be a stretch before the event, inside the time shown.")
+        ev, e = self._part("ev", p), self.eeg
+        x = e["x"] - e["x"].mean(0) if p["reref"] else e["x"]
+        if p["cut"]:
+            x = signal.bandpass_fir(x, e["fs"], p["eeg_lo"], p["eeg_hi"])
+        by = p["offset"] if self.together else 0.0
+        q = evoked.trials(x, e["fs"], dict(ev.ev, start=ev.ev["start"] + by), (a, z), base, p["ev_reject"])
+        mean, half = evoked.average(q, ev.ev["labels"])
+        out = dict(times=q["t"], mean=mean, half=half, kept=q["kept"], dropped=q["dropped"], outside=q["outside"], blame=q["blame"], labels=ev.ev["labels"])
+        return dict(out=out, group=ev.group, trials=q, x=x, at=(ev.ev["start"] + by)[q["which"]], win=(a, z), base=base, looks={})
+
+    def _glm(self, p):
+        """How strongly each region responds to each kind of event."""
+        if not self.fmri:
+            raise ValueError("This needs an fMRI scan.")
+        f = self.fmri
+        first, last = self._images(p["stretch"], 40)
+        # Events before a stretch still echo in its first images, so all of them go into the model
+        ev = self._part("ev", p)
+        every = self._everything(p, ev)
+        how = dict(move=self.motion["x"] if self.motion and p["motion"] else None, first=first, last=last, **(dict(lo=p["lo"], hi=p["hi"], gsr=p["gsr"]) if p["fcut"] else {}))
+        r = glm.regions(f["ts"], f["tr"], every, **how)
+        return dict(out=dict(r, labels=every["labels"], count=ev.out["count"], motion=how["move"] is not None), group=ev.group, ev=every, how=how)
+
+    def _everything(self, p, ev):
+        """The kinds of event in this stretch, with every time they happened in the whole recording."""
+        if not p["stretch"]:
+            return ev.ev
+        whole = self._part("ev", {**p, "ev_group": ev.group, "stretch": None}).ev
+        keep = np.isin(np.array(whole["labels"], dtype=object)[whole["cond"]].astype(str), ev.ev["labels"])
+        at = {s: i for i, s in enumerate(ev.ev["labels"])}
+        return dict(ev.ev, start=whole["start"][keep], stop=whole["stop"][keep], cond=np.array([at[whole["labels"][c]] for c in whole["cond"][keep]], int))
+
     # ------------------------------------------------------------- on request
+    def erp_sure(self, cond, settings=None):
+        """Where and when does the response to one kind of event really differ from the moment before it?"""
+        q = self._part("erp", self._used(settings))
+        e = q.trials["e"][q.trials["cond"] == cond]
+        if len(e) < evoked.LEAST:
+            return dict(few=True, trials=len(e))
+        e, t = evoked.coarser(e, q.trials["t"], self.eeg["fs"])
+        after = t > 0
+        tries = int((q.trials["kept"] >= evoked.LEAST).sum())
+        r = evoked.differs_from_zero(e[..., after], evoked.neighbours(self.eeg["unit"], self.eeg["placed"]), tries=tries)
+        return dict(r, times=t[after], trials=len(e), tries=tries, base=q.base is not None)
+
+    def erp_power(self, elec, cond, settings=None):
+        """How each rhythm at one electrode changes after one kind of event."""
+        q, fs = self._part("erp", self._used(settings)), self.eeg["fs"]
+        at = q.at[q.trials["cond"] == cond]
+        f = evoked.speeds(fs, q.win)
+        if elec not in q.looks:
+            q.looks[elec] = evoked.power(q.x[elec], fs, f)
+        base = (q.win[0], min(q.base[1], 0.0) if q.base else 0.0)
+        if len(at) < evoked.LEAST:
+            return dict(few=True, trials=len(at))
+        tries = int((q.trials["kept"] >= evoked.LEAST).sum())
+        r, e, t = evoked.differs_from_any_moment(q.looks[elec], at, q.win, base, tries=tries)
+        return dict(r, change=e.mean(0), f=f, all_times=t, times=t[t > 1e-9], trials=len(e), tries=tries, base=base)
+
+    def glm_shape(self, region, settings=None):
+        q = self._part("glm", self._used(settings))
+        return glm.shape(self.fmri["ts"], self.fmri["tr"], q.ev, region, **q.how)
+
     def _rec(self, group, stretch):
         return self._part("neu", {**DEFAULTS, "group": group, "stretch": stretch}).rec if stretch else self.neu
 
@@ -602,6 +738,25 @@ class Session:
                 for e, en in enumerate(self.eeg["names"]):
                     for i, rn in enumerate(self.fmri["names"]):
                         w.writerow([band["name"], en, rn, fmt(c["r"][b, e, i]), fmt(c["q"][b, e, i])])
+        elif what == "events":
+            q = r["ev"]
+            w.writerow(["onset", "duration", "trial_type"])
+            for a, z, c in zip(q["start"], q["stop"], q["cond"]):
+                w.writerow([fmt(a), fmt(z - a), q["labels"][c]])
+        elif what == "evoked":
+            q = r["erp"]
+            w.writerow("event trials electrode time_s mean_uV low_95 high_95".split())
+            for i, label in enumerate(q["labels"]):
+                for e, name in enumerate(self.eeg["names"]):
+                    for t, m, h in zip(q["times"], q["mean"][i, e], q["half"][i, e]):
+                        if np.isfinite(m):
+                            w.writerow([label, int(q["kept"][i]), name, f"{t:.4f}", fmt(m), fmt(m - h), fmt(m + h)])
+        elif what == "activation":
+            q = r["glm"]
+            w.writerow(["event", "region", "effect_" + ("percent" if q["unit"] == "%" else "sd"), "low_95", "high_95", "t", "p", "q_fdr"])
+            for i, label in enumerate(q["labels"]):
+                for j, name in enumerate(self.fmri["names"]):
+                    w.writerow([label, name] + [fmt(q[k][i, j]) for k in ("effect", "lo", "hi", "t", "p", "q")])
         elif what == "neurons":
             q, t = r["neu"], r["neu"]["tuning"]
             best = t is not None and t["p"] is not None

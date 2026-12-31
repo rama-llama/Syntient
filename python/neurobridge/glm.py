@@ -47,21 +47,26 @@ def tents(start, images, tr, lags):
     return x
 
 
-def waves(images, tr, drift=DRIFT):
-    """Cosine waves kept after dropping the average and the slow ones. [images, waves]"""
-    k0 = max(1, int(np.floor(2 * images * tr / drift)) + 1) if drift else 1
-    k = np.arange(k0, images)
-    return np.sqrt(2 / images) * np.cos(np.pi * np.outer(np.arange(images) + 0.5, k) / images)
+def waves(images, tr, lo=0.0, hi=np.inf):
+    """Cosine waves kept after dropping the average and the slow ones: [images, waves], and each one's place in the whole set.
+    lo, hi: a filter's range in Hz, if the scan came through one."""
+    k = np.arange(1, images)
+    f = k / (2 * images * tr)
+    k = k[(f > 1 / DRIFT) & (f >= lo - 1e-12) & (f <= hi + 1e-12)]
+    if len(k) < 15:
+        raise ValueError("Too little of the scan is left to look for responses. Widen the filter, or use a longer stretch.")
+    return np.sqrt(2 / images) * np.cos(np.pi * np.outer(np.arange(images) + 0.5, k) / images), k
 
 
-def fit(y, x, b, all_y=None, wide=WIDE):
-    """y: [regions, images], x: [columns, images], b: waves. all_y: every region, when y is only some of them.
+def fit(y, x, kept, all_y=None, wide=WIDE):
+    """y: [regions, images], x: [columns, images], kept: from waves(). all_y: every region, when y is only some of them.
 
     Returns effects, their standard errors, and how many independent waves stand behind each error (degrees of freedom),
     all [regions, columns]. The weights are shared by all regions. If each region set its own from its own noise, effects
     would look surer than they are. Fitting also takes away some noise where the events have their own energy, so that
     share is put back.
     """
+    b, k = kept
     y, x = y @ b, x @ b
     every = y if all_y is None else all_y @ b
     n, p = y.shape[1], x.shape[0]
@@ -69,7 +74,6 @@ def fit(y, x, b, all_y=None, wide=WIDE):
         raise ValueError("There are too few images for this many kinds of event.")
     if np.linalg.matrix_rank(x) < p:
         raise ValueError("Two kinds of event always happen together, so their effects can’t be separated.")
-    k = np.arange(n) + len(b) - n                                         # each wave's place in the whole set, slowest first
     near = np.exp(-0.5 * ((k[:, None] - k) / np.clip(0.35 * k, 2.5, wide)[:, None]) ** 2)
     near /= near.sum(1, keepdims=True)
     w = np.ones(n)
@@ -92,34 +96,37 @@ def units(ts):
     return (100 / m, "%") if (m > 5 * s).all() else (1 / np.maximum(s, 1e-12), "SD")
 
 
-def regions(ts, tr, ev, move=None, first=0, last=None):
-    """The response of every region to every kind of event."""
+def regions(ts, tr, ev, move=None, first=0, last=None, lo=0.0, hi=np.inf, gsr=False):
+    """The response of every region to every kind of event. first, last: which images to use. lo, hi, gsr: a filter's settings."""
     images = ts.shape[1]
     last = last or images
     k = len(ev["labels"])
     x = [expected(ev["start"][ev["cond"] == i], (ev["stop"] - ev["start"])[ev["cond"] == i], images, tr)[first:last] for i in range(k)]
-    x = np.array(x + _extra(last - first, move, first))
-    b = waves(last - first, tr)
+    x = np.array(x + _extra(last - first, move, first, ts if gsr else None))
+    b = waves(last - first, tr, lo, hi)
     scale, unit = units(ts[:, first:last])
     beta, se, df = fit(ts[:, first:last].astype(float) * scale[:, None], x, b)
     beta, se, df = beta[:, :k].T, se[:, :k].T, df[:, :k].T
     t = beta / np.maximum(se, 1e-30)
     p = np.minimum(2 * t_above(np.abs(t), df), 1)
     half = t95(df) * se
-    return dict(effect=beta, lo=beta - half, hi=beta + half, t=t, p=p, q=connect.fdr(p), unit=unit, df=float(np.median(df)), waves=int(b.shape[1]),
+    return dict(effect=beta, lo=beta - half, hi=beta + half, t=t, p=p, q=connect.fdr(p), unit=unit, df=float(np.median(df)), waves=len(b[1]),
                 expected=x[:k], images=int(last - first))
 
 
-def _extra(n, move, first):
+def _extra(n, move, first, ts=None):
     """What else could move the signal: a straight-line drift, which slow waves alone can't follow at the ends, and head movement."""
     out = [np.linspace(-1, 1, n)]
     if move is not None:
         m = move[:, first:first + n] - move[:, first:first + n].mean(1, keepdims=True)
         out += [v / v.std() for v in m if v.std() > 1e-9]
+    if ts is not None:
+        g = signal.detrend(ts[:, first:first + n].astype(float).mean(0)[None])[0]
+        out.append(g / max(g.std(), 1e-12))
     return out
 
 
-def shape(ts, tr, ev, region, move=None, first=0, last=None, seconds=20.0):
+def shape(ts, tr, ev, region, move=None, first=0, last=None, lo=0.0, hi=np.inf, gsr=False, seconds=20.0):
     """One region's average response to each kind of event, in any shape. Overlap between events is taken apart by the fit."""
     images = ts.shape[1]
     last = last or images
@@ -128,10 +135,10 @@ def shape(ts, tr, ev, region, move=None, first=0, last=None, seconds=20.0):
     while len(lags) * k > n / 3 and len(lags) > 5:
         lags = lags[:-1]
     x = np.concatenate([tents(ev["start"][ev["cond"] == i], images, tr, lags)[:, first:last] for i in range(k)])
-    x = np.concatenate([x, _extra(n, move, first)])
+    x = np.concatenate([x, _extra(n, move, first, ts if gsr else None)])
     scale, unit = units(ts[[region], first:last])
     whole = signal.detrend(ts[:, first:last].astype(float))
-    beta, se, df = fit(ts[[region], first:last].astype(float) * scale[:, None], x, waves(n, tr), whole)
+    beta, se, df = fit(ts[[region], first:last].astype(float) * scale[:, None], x, waves(n, tr, lo, hi), whole)
     m = len(lags) * k
     mean, half = beta[0, :m].reshape(k, -1), (t95(df[0, :m]) * se[0, :m]).reshape(k, -1)
     return dict(times=lags * tr, mean=mean, lo=mean - half, hi=mean + half, unit=unit)

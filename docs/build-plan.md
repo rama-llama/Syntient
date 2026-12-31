@@ -8,8 +8,9 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 - **Branch:** `item-1-events`
 - **Done:** setup, including the WebAssembly linker
-- **Half finished:** item 1, nothing written yet
-- **Next step:** write `python/neurobridge/events.py` (reading event tables and EDF+/BDF+ annotations) with its tests
+- **Half finished:** item 1. The engine is done and tested (`events.py`, `evoked.py`, `glm.py`, planted events in the sample, session parts `ev`, `erp`, `glm`, calls `erp_sure`, `erp_power`, `glm_shape`)
+- **Next step:** the page. Views `events`, `erp`, `erpmap`, `power`, `active` (ranked regions), `bloodresp`, and a brain map of activation. An events recording module and cable, side panel settings, How sure, looks, sketches, exports, then the click-through tests
+- **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
 
@@ -49,10 +50,14 @@ These change or add to the message below. Where they differ, these win.
 Added as they are made, newest last.
 
 - 2026-12-31: The WebAssembly linker (`lld` 23.1.5) comes from LLVM's own release. Its checksum and build signature were checked, and only the linker was kept, in `~/.local/share/llvm-lld-23.1.5`. Rebuilding both C files with it passes every page test.
+- 2026-12-31: Events are stored in the same shape as a neuron recording's trials, so both follow the same grouping rules. A BIDS events file opened with only neurons becomes their trials.
+- 2026-12-31: EEG responses are tested by flipping trials. Power changes are tested against random moments in the same recording, because flipping gave up to 12% false alarms there.
+- 2026-12-31: The fMRI model shares its noise weights across regions. Letting each region set its own gave up to 21% of scans a false region. Now it is 4 to 6%.
+- 2026-12-31: Tests across kinds of event are adjusted for how many kinds there are.
 
 ## Left out, and why
 
-Nothing yet.
+- BioSemi trigger codes (the Status channel of a plain `.bdf`) aren't read as events. The plan asks for BDF+ annotations only.
 
 ## Waiting for approval
 
