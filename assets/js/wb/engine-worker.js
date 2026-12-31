@@ -1,6 +1,6 @@
 // Runs the Python engine off the main thread, so the page stays smooth.
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
-const FILES = ['__init__', 'clean', 'compare', 'connect', 'events', 'evoked', 'glm', 'layout', 'messy', 'model', 'neurons', 'readers', 'sample', 'session', 'signal', 'sure', 'wire'];
+const FILES = ['__init__', 'clean', 'compare', 'connect', 'events', 'evoked', 'glm', 'layout', 'lfp', 'messy', 'model', 'neurons', 'readers', 'sample', 'session', 'signal', 'sure', 'wire'];
 let run, py;
 
 async function start() {

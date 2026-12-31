@@ -6,10 +6,10 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** `main`
+- **Branch:** `item-6-lfp` (not merged. `main` has items 1 to 5, live)
 - **Done:** setup, and items 1 to 5
-- **Half finished:** nothing
-- **Next step:** start item 6 on the branch `item-6-lfp`
+- **Half finished:** item 6. The engine is written and measured (`lfp.py`, LFP in the neuron sample, session calls `lfp_window` and `spikes_and_waves`, `test_lfp.py`, `python/measure/lfp.py`)
+- **Next step:** run `python3 tests/all.py test_lfp`. Measure the two new settings with `python3 python/measure/settings.py 200 waves window`. Then the page: `lfp-view.js` with four views (raw LFP, wave around spikes, rhythms the spikes follow, preferred phase), an `lfp` cable kind from the neuron recording carrying the channel (`chan`) and frequency (`hz`), a channel choice in the side panel (usual: the nearest one at least 100 micrometres away), a warning when the wave comes from the neuron's own electrode, and a warning that trials can drive both
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist

@@ -3,7 +3,7 @@ import json
 import re
 from types import SimpleNamespace
 import numpy as np
-from . import clean, compare as versus, connect, events, evoked, glm, layout, messy, model, neurons, readers, sample, signal, sure
+from . import clean, compare as versus, connect, events, evoked, glm, layout, lfp, messy, model, neurons, readers, sample, signal, sure
 
 BANDS = [("Delta", 1, 4), ("Theta", 4, 8), ("Alpha", 8, 13), ("Beta", 13, 30), ("Gamma", 30, 45)]
 DEFAULTS = dict(lo=0.01, hi=0.1, gsr=False, kind="correlation", density=0.1,
@@ -139,7 +139,7 @@ class Session:
         if found and not (self.fmri or self.eeg):
             if not self.neu:
                 raise ValueError("The event table needs a recording to go with it. Add the EEG or fMRI file too.")
-            self.neu = neurons.finish(self.neu["units"], {**self.neu["trials"], **found}, [])
+            self.neu = self._more_trials(found)
         elif found:
             self.events.update(found)
             self.from_eeg |= {"annotations"} & set(found)
@@ -151,10 +151,18 @@ class Session:
             self.notes.append(f"The head movement file has {self.motion['x'].shape[1]} rows and the scan has {n} images, so it wasn't used.")
             self.motion = None
 
+    def _more_trials(self, tables, rec=None):
+        """The same neurons with more trial tables. Their LFP stays with them, on the same clock."""
+        rec = rec or self.neu
+        out = neurons.finish(rec["units"], {**rec["trials"], **tables}, rec["notes"] if rec is not self.neu else [])
+        if rec.get("lfp"):
+            out["lfp"] = dict(rec["lfp"], start=rec["lfp"]["start"] - out["shift"])
+        return out
+
     def _set_neurons(self, rec):
         waiting, self._waiting = self._waiting, None
         if waiting:
-            rec = neurons.finish(rec["units"], {**rec["trials"], **waiting}, rec["notes"])
+            rec = self._more_trials(waiting, rec)
         self.notes += rec["notes"]
         if rec["duration"] > 2 ** 31 * TICK * 0.99:
             raise ValueError("Recordings longer than about 5.9 hours aren't supported yet.")
@@ -182,7 +190,7 @@ class Session:
         if {"start", "start_time", "onset"} & set(low) and {"stop", "stop_time", "end", "offset"} & set(low):
             t = {re.sub(r"\.\w+$", "", name): neurons.read_trial_table(head, rows)}
             if self.neu:
-                self.neu = neurons.finish(self.neu["units"], {**self.neu["trials"], **t}, [])
+                self.neu = self._more_trials(t)
             else:
                 self._waiting = {**(self._waiting or {}), **t}
             return False
@@ -404,7 +412,11 @@ class Session:
                               duration=self.neu["duration"], groups=neurons.groupings(self.neu), lines=neurons.lineups(self.neu),
                               grid=self.neu.get("step"), twins=self.neu.get("twins") or [], wave_unit=u[0].get("wave_unit", "µV"),
                               waves=np.stack(waves) if same else None, wave_sd=np.stack(sds) if same and all(q is not None for q in sds) else None,
-                              wave_fs=u[0]["wave_fs"] if same else None)
+                              wave_fs=u[0]["wave_fs"] if same else None, lfp=None)
+            if self.neu.get("lfp"):
+                f, at = self.neu["lfp"], lfp.places(self.neu)
+                out["neu"]["lfp"] = dict(names=f["names"], depth=[None if f["depth"] is None else float(v) for v in (f["depth"] if f["depth"] is not None else f["names"])], fs=f["fs"], near=[q["near"] for q in at],
+                                         clear=[q["clear"] for q in at], um=[[self._apart(u_, f, c) for c in range(len(f["names"]))] for u_ in u], close=lfp.NEAR, leak=lfp.LEAK)
         if self.fmri and self.eeg:
             out["nearest"] = layout.nearest_electrode(self.fmri["xyz"], self.eeg["unit"])
         return out
@@ -787,6 +799,32 @@ class Session:
 
     def neuron_response(self, unit, group, step=0.02, stretch=None):
         return neurons.response(self._rec(group, stretch), unit, group, step)
+
+    @staticmethod
+    def _apart(u, f, c):
+        """Micrometres between a neuron and an LFP channel. 0 on the same electrode, None when the file doesn't say."""
+        if f["depth"] is not None and u["depth"] is not None:
+            return float(abs(f["depth"][c] - u["depth"]))
+        return 0.0 if u.get("row") is not None and int(f["row"][c]) == u["row"] else None
+
+    def lfp_window(self, start, seconds=2.0):
+        f = self.neu["lfp"]
+        n = int(min(seconds * f["fs"], f["x"].shape[1]))
+        i = int(np.clip((start - f["start"]) * f["fs"], 0, f["x"].shape[1] - n))
+        return dict(start=i / f["fs"] + f["start"], fs=f["fs"], x=f["x"][:, i:i + n])
+
+    def spikes_and_waves(self, unit, chan, stretch=None, waves=6.0, window=250.0):
+        """Does this neuron follow the waves on this LFP channel? See lfp.follow. window: milliseconds each side of a spike."""
+        f = self.neu.get("lfp")
+        if not f:
+            raise ValueError("This recording has no LFP in it.")
+        s, x, fs = self.neu["units"][unit]["spikes"] - f["start"], f["x"][chan], f["fs"]
+        if stretch:
+            a, b = (int(np.clip((v - f["start"]) * fs, 0, len(x))) for v in stretch)
+            if b - a < 20 * fs:
+                raise ValueError("This stretch holds under 20 seconds of LFP, which is too little. Choose a longer one.")
+            s, x = s - a / fs, x[a:b]
+        return dict(lfp.follow(s, x.astype(float), fs, seed=unit, waves=waves, window=window / 1e3), apart=self._apart(self.neu["units"][unit], f, chan), trials=bool(self.neu["trials"]))
 
     def model_drive(self, unit, group):
         return model.drive(self.neu, unit, group)

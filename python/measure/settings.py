@@ -15,7 +15,7 @@ for _k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB
 import numpy as np  # noqa: E402
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
-from neurobridge import compare, evoked, glm, neurons, signal, sure  # noqa: E402
+from neurobridge import compare, evoked, glm, lfp, neurons, signal, sure  # noqa: E402
 from events import PAIRS, UNIT, noise, when  # noqa: E402
 
 T = 300.0
@@ -128,12 +128,22 @@ def drift(v, rng, kind):
     return np.mean([(r["q"] < 0.05).any()])
 
 
+def waves(v, rng, kind):
+    x = noise("slow", rng, (1, 200 * 200))[0]
+    return lfp.follow(spikes(rng, 12, kind, 200.0), x, 200.0, int(rng.integers(1e6)), 200, waves=v)["p"].min() < 0.05
+
+
+def window(v, rng, kind):
+    x = noise("slow", rng, (1, 200 * 200))[0]
+    return lfp.follow(spikes(rng, 12, kind, 200.0), x, 200.0, int(rng.integers(1e6)), 200, window=v / 1000)["sta_p"] < 0.05
+
+
 SPIKE, NOISE = ("even", "quick", "bursts"), ("even", "slow", "slower", "drift")
 CHECKS = dict(bin=(bin_, (2, 5, 10, 20, 50, 100, 200), ("even", "quick")), before=(before, (.1, .2, .5, 1, 2), SPIKE), smooth=(smooth, (.25, .5, 1, 2, 5, 10, 20), ("even",)),
               piece=(piece, (2, 5, 10, 20, 30), SPIKE), least=(least, (0, 1, 2, 3, 5, 10), SPIKE), slowest=(slowest, (3, 4, 6, 10, 20), SPIKE), fastest=(fastest, (30, 50, 70, 100, 150), SPIKE),
               refractory=(refractory, (.5, 1, 1.5, 2, 3, 5), ("even",)), psd_s=(psd, (1, 2, 4, 6, 8), ("even", "slow", "slower")), psd_least=(psd_least, (0, 2, 5, 10, 20), ("even", "slow", "slower")),
               look=(look, (.5, 1, 2, 4, 6), ("even", "slow", "slower")), form=(form, (.0005, .001, .01, .05, .1), NOISE), times=(power, (.3, .5, 1, 2, 3), NOISE), power_form=(power_form, (.0005, .001, .01, .05, .1), NOISE),
-              versus=(versus, (.001, .01, .05, .1), ("even", "slow", "drift")), versus_smooth=(versus_smooth, (10, 20, 40, 100, 200), SPIKE), drift=(drift, (40, 60, 100, 128, 200, 300), NOISE))
+              versus=(versus, (.001, .01, .05, .1), ("even", "slow", "drift")), versus_smooth=(versus_smooth, (10, 20, 40, 100, 200), SPIKE), waves=(waves, (2, 3, 4, 6, 8, 10), SPIKE), window=(window, (50, 100, 250, 500, 1000), SPIKE), drift=(drift, (40, 60, 100, 128, 200, 300), NOISE))
 
 
 def run(job):

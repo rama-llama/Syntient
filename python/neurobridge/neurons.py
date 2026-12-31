@@ -7,6 +7,7 @@ import csv
 import io
 import re
 import numpy as np
+from . import lfp
 
 REFRACTORY = 0.0015     # a neuron can't fire twice in 1.5 ms
 _STEPS = (1e-3, 5e-4, 2e-4, 1e-4, 1 / 20000, 1 / 24000, 1 / 24414.0625, 1 / 25000, 1 / 30000, 1 / 32000)     # clocks that recordings use
@@ -116,7 +117,7 @@ def read_nwb(source):
         units = [dict(name=str(name[i]), spikes=np.sort(spikes[begin[i]:end[i]]),
                       area=_place(str(area[i])) if area is not None else "", depth=float(depth[i]) if depth is not None and np.isfinite(depth[i]) else None,
                       quality=_text(good[i]) if good is not None else "", wave_unit=scale,
-                      wave=wave[i] if wave is not None else None, wave_sd=sd[i] if sd is not None else None, wave_fs=rate)
+                      row=int(pick[i]) if pick is not None and len(pick) == n else None, wave=wave[i] if wave is not None else None, wave_sd=sd[i] if sd is not None else None, wave_fs=rate)
                  for i in range(n)]
         mixed = sum(bool(re.search(r"mua|multi|noise", q["quality"].lower())) for q in units)
         if mixed:
@@ -132,7 +133,13 @@ def read_nwb(source):
                 continue
             c = {q: _column(d) for q, d in g.items() if hasattr(d, "ndim") and d.ndim == 1 and len(d) == len(g["start_time"]) and not q.endswith("_index") and d.dtype.kind in "iufbSO" and q != "id"}
             trials[k] = c
-    return finish(units, trials, notes)
+        g = lfp.find(h)
+        waves = lfp.read(g, e, notes) if g is not None else None
+    rec = finish(units, trials, notes)
+    if waves:
+        waves["start"] -= rec["shift"]
+        rec["lfp"] = waves
+    return rec
 
 
 def read_spike_table(head, rows):
@@ -251,7 +258,7 @@ def finish(units, trials, notes):
     if len(set(names)) < len(names):
         for i, u in enumerate(units):
             u["name"] = f"{u['name']} ({i + 1})"
-    step = time_step(units)
+    step, shift = time_step(units), 0.0
     first = min(u["spikes"][0] for u in units)
     last = max(u["spikes"][-1] for u in units)
     due = sum(len(u["spikes"]) for u in units) / max(last - first, 1e-9) * first     # spikes we'd have seen by then, had it been recording
@@ -267,7 +274,7 @@ def finish(units, trials, notes):
             for c in ("start_time", "stop_time", *moments):
                 t[c] = t[c] - first
         notes.append(f"Times were shifted by {-first:+.1f} s so the recording starts at zero.")
-        last -= first
+        last, shift = last - first, first
     if step and step >= 5e-4:
         notes.append(f"Spike times in this file are rounded to {step * 1e3:g} ms, so finer timing can't be seen, and short gaps are only rough.")
     twins = listed_twice(units)
@@ -280,7 +287,7 @@ def finish(units, trials, notes):
         if ok.sum() >= 5:
             good[k] = {c: v[ok] for c, v in t.items()}
             last = max(last, float(good[k]["stop_time"].max()))
-    return dict(units=units, trials=good, notes=notes, duration=float(np.ceil(last * 10) / 10), step=step, twins=twins)
+    return dict(units=units, trials=good, notes=notes, duration=float(np.ceil(last * 10) / 10), step=step, twins=twins, shift=float(shift))
 
 
 def stretch(rec, a, b):
@@ -691,6 +698,7 @@ def make_sample(seed=5, reps=20):
                         wave=amp * w, wave_sd=np.full(60, 9.0 + 0.06 * amp), wave_fs=wfs))
     rec = finish(out, dict(gratings=dict(start_time=start, stop_time=stop, direction=cond)), [])
     rec["duration"] = T
+    rec["lfp"] = lfp.make(rec["units"], phase, T)
     rec["truth"] = dict(fast=fast, tuned=tuned, pref=pref, twoway=twoway, burst=burst, dirty=dirty,
                         excite=[q[:2] for q in excite], suppress=[q[:2] for q in suppress])
     return rec
