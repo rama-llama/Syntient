@@ -57,6 +57,7 @@ class Session:
         self.notes, self._waiting = [], None
         self._parts.clear()
         rebuilt, self._found = False, {}
+        eeg, scan, move = self.eeg, self.scan or self.fmri, self.motion
         for name, raw in files:
             low = name.lower()
             if low.endswith(".nwb"):    # may be a path, so big files needn't fit in memory
@@ -77,11 +78,9 @@ class Session:
             elif low.endswith((".edf", ".bdf")):
                 x, rate, names, units, notes, said = readers.read_edf(raw)
                 self.notes += notes
-                self.events = {k: v for k, v in self.events.items() if k not in self.from_eeg}
-                self.from_eeg = set()
+                self._found.pop("annotations", None)
                 if said:
-                    self.events["annotations"] = events.from_annotations(said)
-                    self.from_eeg = {"annotations"}
+                    self._found["annotations"] = events.from_annotations(said)
                 scale = np.array([{"mv": 1e3, "v": 1e6, "nv": 1e-3}.get(u.lower(), 1) for u in units], np.float32)
                 self._set_eeg(x * scale[:, None], rate, names, units)
             elif low.endswith(".par") or (low.endswith(".txt") and events.read_plain_motion(raw)):
@@ -98,6 +97,11 @@ class Session:
             elif self.atlas is not None and self.fmri is None:
                 raise ValueError("That scan has only one image, so it was treated as a region atlas. Add the 4D fMRI scan too.")
         self.together = bool(together and self.fmri and self.eeg)
+        # Events and head movement belong to the recording they came with. A new one of the same kind lets go of them
+        if (eeg and self.eeg is not eeg) or (scan and (self.scan or self.fmri) is not scan):
+            self.events, self.from_eeg = {}, set()
+        if scan and (self.scan or self.fmri) is not scan and self.motion is move:
+            self.motion = None
         self._place_events()
         if self._waiting:
             raise ValueError("The trial table needs a recording to go with it. Add the spikes (unit and time columns) or an .nwb file too.")
@@ -112,6 +116,7 @@ class Session:
             self.neu = neurons.finish(self.neu["units"], {**self.neu["trials"], **found}, [])
         elif found:
             self.events.update(found)
+            self.from_eeg |= {"annotations"} & set(found)
         if self._waiting and not self.neu and (self.fmri or self.eeg):
             self.events.update(self._waiting)
             self._waiting = None
@@ -661,7 +666,8 @@ class Session:
 
     def glm_shape(self, region, settings=None):
         q = self._part("glm", self._used(settings))
-        return glm.shape(self.fmri["ts"], self.fmri["tr"], q.ev, region, **q.how)
+        r = glm.shape(self.fmri["ts"], self.fmri["tr"], q.ev, region, **q.how)
+        return dict(r, model=r.pop("one") * q.out["effect"][:, [region]])
 
     def _rec(self, group, stretch):
         return self._part("neu", {**DEFAULTS, "group": group, "stretch": stretch}).rec if stretch else self.neu

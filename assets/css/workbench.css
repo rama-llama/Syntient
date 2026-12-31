@@ -263,6 +263,11 @@ body:not([data-sheet=side], [data-sheet=more]) > #shade, .dock, .sheet-head, #mo
 .links li > b { font: calc(12px * var(--text))/calc(20px * var(--text)) var(--mono); }
 .links li button { font: inherit; border: 0; background: none; color: var(--ink); text-align: left; padding: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .links li button:hover { text-decoration: underline; }
+.links li.faint > :not(button) { opacity: .5; }
+.links li.on > button { font-weight: 600; }
+.nets .wide { flex-basis: 100%; }
+.moment input { width: 90px; min-width: 40px; }
+.moment output { font: calc(12px * var(--text))/1 var(--mono); color: var(--text-2); min-width: 7ch; text-align: right; }
 .links small { grid-column: 1 / -1; color: var(--text-2); font-size: calc(14px * var(--text)); }
 .range { grid-column: 1 / -1; position: relative; height: 11px; }
 .range::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 1px; background: var(--rule); }

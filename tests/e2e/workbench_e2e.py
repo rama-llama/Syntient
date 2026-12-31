@@ -1,6 +1,6 @@
 """Clicks through the workbench in a real browser, with the analysis running in this computer's Python.
 
-    python3 tests/e2e/workbench_e2e.py [folder for pictures]      needs playwright, Chrome and h5py
+    python3 tests/e2e/workbench_e2e.py [folder for pictures] [names of parts to run]      needs playwright, Chrome and h5py
 """
 import base64
 import csv
@@ -20,7 +20,7 @@ from test_engine import fake_scan, nifti  # noqa: E402
 from test_neurons import nwb, trains  # noqa: E402
 from neurobridge import Session  # noqa: E402
 
-SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+SHOTS = next((Path(q) for q in sys.argv[1:] if Path(q).is_dir()), None)
 # Draws with the graphics chip on a Mac, and in software elsewhere, where there may not be one
 GPU = ["--ignore-gpu-blocklist", *(["--use-angle=metal", "--enable-gpu"] if sys.platform == "darwin" else ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])]
 
@@ -562,8 +562,12 @@ def run(part, port):
 
 
 if __name__ == "__main__":       # the parts don't depend on each other, so they run side by side
-    with ProcessPoolExecutor(7) as pool:
-        jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate((free_canvas, model_and_trust, one_recording, cables, data_modules, appearance, looks, files))]
+    sys.path.insert(0, str(Path(__file__).parent))
+    from events_part import event_files, events
+    parts = (free_canvas, model_and_trust, one_recording, cables, data_modules, appearance, looks, files, events, event_files)
+    wanted = [q for q in sys.argv[1:] if not Path(q).is_dir()]         # names of parts, to run only those
+    with ProcessPoolExecutor(8) as pool:
+        jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate(parts) if not wanted or part.__name__ in wanted]
         for j in jobs:
             j.result()
     print("all passed")

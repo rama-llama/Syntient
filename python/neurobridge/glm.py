@@ -141,4 +141,6 @@ def shape(ts, tr, ev, region, move=None, first=0, last=None, lo=0.0, hi=np.inf, 
     beta, se, df = fit(ts[[region], first:last].astype(float) * scale[:, None], x, waves(n, tr, lo, hi), whole)
     m = len(lags) * k
     mean, half = beta[0, :m].reshape(k, -1), (t95(df[0, :m]) * se[0, :m]).reshape(k, -1)
-    return dict(times=lags * tr, mean=mean, lo=mean - half, hi=mean + half, unit=unit)
+    # What the standard response would look like with the strength found for this region
+    one = [expected(np.array([tr]), np.array([np.median((ev["stop"] - ev["start"])[ev["cond"] == i])]), len(lags) + 1, tr)[:len(lags)] for i in range(k)]
+    return dict(times=lags * tr, mean=mean, lo=mean - half, hi=mean + half, unit=unit, one=np.array(one))

@@ -3,6 +3,7 @@ import { Brain3D } from './brain3d.js?v=12';
 import * as P from './panels.js?v=12';
 import * as U from './neurons.js?v=12';
 import * as W from './model-views.js?v=12';
+import * as X from './event-views.js?v=12';
 import * as H from './sure.js?v=12';
 import { loadModel } from './model.js?v=12';
 import { loadPairs } from './pairs.js?v=12';
@@ -24,15 +25,16 @@ const { esc, num, clock } = P;
 // panel until it's given a choice of its own, which is kept with the card and never here (see choices.js).
 // base: the side panel's settings. recs: the stored results they give, one for each part of the analysis. res: the numbers in them.
 const S = { info: null, base: null, recs: null, res: null, runs: null, t: 0, duration: 1,
-  unit: 0, mate: -1, region: -1, elec: -1, band: 2, opt: { lif: true, after: false, group: false }, hand: null, showMate: false, on: () => true };
+  unit: 0, mate: -1, region: -1, elec: -1, band: 2, opt: { lif: true, after: false, group: false }, hand: null, showMate: false, ev: '', moment: 0.3, on: () => true };
 let engine, canvas, playing = false;
 
 // -------------------------------------------------------------- shared moves
 function setTime(t) { S.t = Math.max(0, Math.min(S.duration, t)); tick(); }
 // The side panel's choices. Every card that hasn't made its own follows them.
 const all = {
-  region(i) { if (i === S.region) return; S.region = i; if (S.info.nearest && i >= 0) S.elec = S.info.nearest[i]; refresh(); },
-  elec(i) { S.elec = i; refresh(); },
+  region(i) { if (i === S.region) return; S.region = i; if (S.info.nearest && i >= 0) S.elec = S.info.nearest[i]; refresh(); want(); },
+  elec(i) { S.elec = i; refresh(); want(); },
+  ev(name) { if (name === S.ev) return; S.ev = name; refresh(); want(); }, moment(t) { S.moment = t; refresh(); },
   band(i) { S.band = i; refresh(); },
   unit(u) { S.touched = true; if (u === S.unit) return; S.unit = u; if (S.mate === u) S.mate = -1; S.hand = null; pickMate(); refresh(); want(); wantModel(); },
   mate(u) { S.touched = true; S.mate = u; refresh(); },
@@ -44,11 +46,11 @@ function acts(card) {
   return {
     time: setTime, set, colors: () => regionColors(card.my),
     keep(patch) { canvas.choose(card.id, patch, true); if (patch.cut) card.v.full(); else card.v.draw?.(); },
-    region: (i) => pick('region', i), elec: (i) => pick('elec', i), band: (i) => pick('band', i), unit: (u) => pick('unit', u), type: (t) => set({ cond: card.item.set.cond === t ? null : t }),
+    region: (i) => pick('region', i), elec: (i) => pick('elec', i), band: (i) => pick('band', i), unit: (u) => pick('unit', u), ev: (n) => pick('ev', n), moment: (t) => pick('moment', t), type: (t) => set({ cond: card.item.set.cond === t ? null : t }),
     pair(a, b) { if (up('unit')) up('unit').pair(a, b); else if (own('unit') || own('mate')) set({ unit: a, mate: b }); else { S.mate = b; if (S.unit === a) all.mate(b); else { all.unit(a); all.mate(b); } } },
   };
 }
-P.connect(S); U.connect(S); W.connect(S); H.connect(S);
+P.connect(S); U.connect(S); W.connect(S); X.connect(S); H.connect(S);
 const has = (...ids) => canvas.has(...ids);
 // Something sensible to compare with: a neuron this one seems linked to, or else its neighbour
 function pickMate() { if (!S.info.neu || S.mate >= 0 || !has('pair')) return; const found = U.linkData(S).found; if (!S.touched && found.length) { S.unit = found[0].a; S.mate = found[0].b; refresh(); want(); wantModel(); return; } const f = found.find((r) => r.a === S.unit || r.b === S.unit), o = U.order(Object.assign(Object.create(S), { sort: 'depth' })), k = o.indexOf(S.unit); S.mate = f ? (f.a === S.unit ? f.b : f.a) : o[k + 1] ?? o[k - 1] ?? -1; }
@@ -61,6 +63,7 @@ const MAPS = {
   net: ['Networks', null, () => ''],
   strength: ['Average connection', 'div', () => 'mean correlation, −0.3 to 0.3'],
   hubs: ['Hubs (betweenness)', 'amt', () => 'low to high'],
+  act: ['Response to events', 'div', (my) => { const r = my.res.glm, m = num(X.reach(r), 1); return `${r.unit === '%' ? 'percent' : 'SD'} after “${my.ev}”, −${m} to ${m}. Pale regions could be chance.`; }],
 };
 function regionValues(my) {
   const f = my.res.fmri, n = f.net.length, c = my.both, out = [];
@@ -69,6 +72,7 @@ function regionValues(my) {
     if (my.map === 'links') out.push(my.region < 0 ? 0 : i === my.region ? 1 : fc[my.region * n + i] / P.rmax(my));
     else if (my.map === 'now') out.push((f.ts[i * nt + a] * (1 - p + a) + f.ts[i * nt + b] * (p - a)) / 2.5);
     else if (my.map === 'eeg') out.push(c && my.elec >= 0 ? c.r[(my.band * c.r.shape[1] + my.elec) * n + i] / 0.8 : 0);
+    else if (my.map === 'act') { const r = my.res.glm, k = X.which(my, r) * n + i; out.push(k < 0 ? 0 : r.effect[k] / X.reach(r) * (r.q[k] < 0.05 ? 1 : 0.25)); }
     else if (my.map === 'strength') out.push(f.strength[i] / 0.3);
     else if (my.map === 'hubs') out.push(f.betweenness[i] / top);
     else out.push(0);
@@ -110,11 +114,12 @@ function paintBrain(brain, my) {
 }
 
 // -------------------------------------------------------------------- views
-const F = 'fmri', E = 'eeg', NEU = 'neu', MOD = 'model', BOTH = 'both', TOOL = 'tool';
-const KINDS = [[NEU, 'Neurons'], [MOD, 'Model neuron'], [F, 'fMRI'], [E, 'EEG'], [BOTH, 'fMRI and EEG'], [TOOL, 'Change what goes in']];
-const loaded = (k) => !!S.info && (k === TOOL || (k === BOTH ? !!(S.info.fmri || S.info.eeg) : !!S.info[k === MOD ? 'neu' : k]));
+const F = 'fmri', E = 'eeg', NEU = 'neu', MOD = 'model', BOTH = 'both', TOOL = 'tool', EV = 'events';
+const KINDS = [[NEU, 'Neurons'], [MOD, 'Model neuron'], [F, 'fMRI'], [E, 'EEG'], [BOTH, 'fMRI and EEG'], [EV, 'Events'], [TOOL, 'Change what goes in']];
+const loaded = (k) => !!S.info && (k === TOOL || ([BOTH, EV].includes(k) ? !!(S.info.fmri || S.info.eeg) : !!S.info[k === MOD ? 'neu' : k]));
 const trials = () => (S.info.neu.groups.length ? '' : 'Needs trial times, and this recording has none.');
 const angles = () => trials() || (S.res?.neu && S.res.neu.trials?.labels.length < 2 ? 'Needs at least two kinds of trial.' : '');
+const timed = (part) => () => (!S.info.events ? 'Needs event times. Open a table with an onset column, such as a BIDS events file, next to the recording.' : S.res && !S.res[part] ? S.res[`${part}_error`] || '' : '');
 // ask: the question a view answers. uses: which settings it needs on the left. lack: why it can't be shown, if it can't.
 // bar and foot get the card's own choices (my) and drawing (p).
 const html = (t) => el('span', { className: 'nets', innerHTML: t });
@@ -147,25 +152,31 @@ const VIEWS = [
   { id: 'scalp', kind: E, title: 'Scalp map', ask: 'Where on the head is this rhythm strongest?', w: 3, h: 3, p: P.scalp, bar: scalpBar, foot: scalpFoot, uses: ['elec', 'band', 'eeg'], clock: true, help: 'The head from above, nose at the top. Colours between electrodes are filled in. The strongest spot isn’t always right above the source.' },
   { id: 'traces', kind: E, title: 'EEG recording', ask: 'What do the raw brain waves look like?', w: 6, h: 3, p: P.traces, sub: () => '10 seconds around the time below', uses: ['elec', 'eeg'], clock: true, help: 'Voltage at every electrode. Big swings at the front are usually eye blinks.' },
   { id: 'psd', kind: E, title: 'Power spectrum', ask: 'Which rhythms are strongest overall?', w: 3, h: 3, p: P.psd, foot: (my) => el('span', { className: 'keys', innerHTML: `<i class="key" style="background:var(--eeg)"></i>${esc(elecName(my))} <i class="key" style="background:var(--plot-axis)"></i>all electrodes, µV²/Hz` }), uses: ['elec', 'band', 'eeg'], help: 'How strong each frequency is. A bump above the falling line is a real rhythm, such as alpha near 10 Hz.' },
+  { id: 'happened', kind: EV, title: 'Event times', ask: 'What happened, and when?', tone: 'trial', w: 8, h: 2, p: X.happened, uses: ['ev', 'evset'], clock: true, lack: timed('ev'), help: 'Each row is one kind of event, and each mark is one time it happened. Click a row to choose that kind for the other views. If the marks are late or early, correct them under Events in the side panel.' },
+  { id: 'erp', kind: EV, of: E, title: 'EEG after events', ask: 'What does the EEG do after each event?', tone: 'eeg', w: 5, h: 3.5, p: X.erp, bar: kindsBar, foot: erpFoot, uses: ['elec', 'ev', 'evset', 'eegset'], lack: timed('erp'), help: 'The average voltage at one electrode, with every event lined up at zero. Averaging leaves what happens every time and cancels the rest. The band is a 95% interval. The bar along the bottom marks moments that pass the test. Click a moment to see it on the EEG map after events.' },
+  { id: 'erpmap', kind: EV, of: E, title: 'EEG map after events', ask: 'Where on the head is the response at one moment?', tone: 'eeg', w: 3, h: 3.5, p: X.erpmap, bar: momentBar, foot: erpmapFoot, uses: ['elec', 'ev', 'evset', 'eegset'], lack: timed('erp'), help: 'The average voltage at every electrode, at one moment after the event. Move the slider, or click a moment in EEG after events. Ringed electrodes pass the test at that moment. Colours between electrodes are filled in.' },
+  { id: 'evpower', kind: EV, of: E, title: 'Rhythms after events', ask: 'Which rhythms get stronger or weaker after an event?', tone: 'eeg', w: 5, h: 3.5, p: X.evpower, foot: evpowerFoot, uses: ['elec', 'ev', 'evset', 'eegset'], lack: timed('erp'), help: 'Time runs across and frequency runs up. Orange is stronger than just before the event, and blue is weaker. 3 dB is double the power, and −3 dB is half. The outline marks what passes the test.' },
+  { id: 'active', kind: EV, of: F, title: 'Regions that respond', ask: 'Which regions respond to an event?', tone: 'fmri', w: 4, h: 4, custom: activePanel, uses: ['region', 'ev', 'evset', 'glmset'], lack: timed('glm'), help: 'Every region is compared with the blood response that events should cause. The strongest are at the top. The number is how far the signal moves at the peak of one typical event. Bars are 95% intervals. Click a region to choose it.' },
+  { id: 'evshape', kind: EV, of: F, title: 'fMRI after events', ask: 'What does this region do after an event?', tone: 'fmri', w: 4, h: 3.5, p: X.evshape, bar: kindsBar, foot: evshapeFoot, uses: ['region', 'ev', 'evset', 'glmset'], lack: timed('glm'), help: 'The average fMRI signal after an event, with overlap between close events taken apart. Blood responds slowly, so a peak near 5 seconds is normal. The dashed line is the standard response, fitted to this region.' },
   { id: 'bold', kind: TOOL, of: F, title: 'fMRI filter', ask: 'Which speeds of change should the scan keep?', tone: 'fmri', w: 3, h: 2.5, custom: filterPanel, uses: [], help: 'Plug its right side into an fMRI view, and that view uses only what gets through. Two filters can feed two copies of the same view, to compare them side by side. Narrow ranges leave fewer independent waves, so links become less certain.' },
   { id: 'waves', kind: TOOL, of: E, title: 'EEG filter', ask: 'Which frequencies should the EEG keep?', tone: 'eeg', w: 3, h: 2.5, custom: filterPanel, uses: [], help: 'Plug its right side into an EEG view, and everything that view shows and checks uses only what gets through. Rhythms outside the range are marked as filtered out.' },
   { id: 'stretch', kind: TOOL, title: 'Time stretch', ask: 'What if only part of the recording is used?', tone: 'text-2', w: 3, h: 2.5, custom: stretchPanel, uses: [], help: 'Choose where to start and stop, then plug its right side into the time input of another module. That module is worked out again from that stretch alone. Shorter stretches give less certain answers. Views that draw the whole recording along a time axis don’t take one.' },
 ];
-const TONE = { [NEU]: 'neu', [MOD]: 'model', [F]: 'fmri', [E]: 'eeg', [BOTH]: 'fmri', [TOOL]: 'text-2' };
+const TONE = { [NEU]: 'neu', [MOD]: 'model', [F]: 'fmri', [E]: 'eeg', [BOTH]: 'fmri', [EV]: 'trial', [TOOL]: 'text-2' };
 for (const q of VIEWS) { q.color = `var(--${q.tone || TONE[q.kind]})`; const why = q.lack; q.lack = () => (loaded(q.of || q.kind) ? why?.() || '' : 'no data'); q.ok = () => !q.lack(); }
 // What each view is about, named in its title bar. The rest only point at the chosen neuron or region, so they name it when it's their own choice.
-const ABOUT = { response: ['unit'], tuning: ['unit'], rate: ['unit'], pair: ['unit', 'mate'], gaps: ['unit'], rhythm: ['unit'], shape: ['unit'], score: ['unit'], twin: ['unit'], both: ['unit'], volts: ['unit'], strongest: ['region'], signal: ['region'], spectro: ['elec'], psd: ['elec'] };
+const ABOUT = { response: ['unit'], tuning: ['unit'], rate: ['unit'], pair: ['unit', 'mate'], gaps: ['unit'], rhythm: ['unit'], shape: ['unit'], score: ['unit'], twin: ['unit'], both: ['unit'], volts: ['unit'], strongest: ['region'], signal: ['region'], spectro: ['elec'], psd: ['elec'], erp: ['elec', 'ev'], erpmap: ['ev'], evpower: ['elec', 'ev'], active: ['ev'], evshape: ['region', 'ev'] };
 // Which side panel choices a card uses. Each one can also be given to the card alone, under its ⋯.
 function takes({ q, my }) {
   const u = new Set(q.uses), e = S.res?.eeg; if (q.id === 'cells') u.add('unit'); if (u.has('model')) u.add('opt');
-  if (e && ['brain', 'strongest'].includes(q.id)) ['elec', 'band'].forEach((k) => u.add(k)); if (q.id === 'scalp' && my.scalp === 'fmri') u.add('region');
-  return ['unit', 'mate', 'opt', 'region', 'elec', 'band'].filter((k) => u.has(k) && (e || !['elec', 'band'].includes(k)) && (S.info.fmri || k !== 'region'));
+  if (e && ['brain', 'strongest'].includes(q.id)) ['elec', 'band'].forEach((k) => u.add(k)); if (q.id === 'scalp' && my.scalp === 'fmri') u.add('region'); if (['brain', 'slices'].includes(q.id) && my.map === 'act') u.add('ev');
+  return ['unit', 'mate', 'opt', 'region', 'elec', 'band', 'ev'].filter((k) => u.has(k) && (k !== 'ev' || S.res?.ev) && (e || !['elec', 'band'].includes(k)) && (S.info.fmri || k !== 'region'));
 }
 const PARTS = [[{ lif: false, after: false, group: false }, 'Random firing'], [{ lif: true, after: false, group: false }, 'Builds up and leaks'], [{ lif: true, after: true, group: false }, 'and after-effects'], [{ lif: true, after: false, group: true }, 'and the group’s ups and downs'], [{ lif: true, after: true, group: true }, 'and both']];
 const parts = (o) => PARTS.find(([p]) => JSON.stringify(p) === JSON.stringify(o))?.[1] || 'Random firing, with the group’s ups and downs';
-const NAME = { unit: (v) => S.info.neu.names[v], mate: (v) => S.info.neu.names[v] || 'none', region: (v) => S.info.fmri.names[v] || 'none', elec: (v) => S.info.eeg.names[v] || 'none', band: (v) => S.res.eeg.bands[v]?.name || 'none', opt: parts };
+const NAME = { unit: (v) => S.info.neu.names[v], mate: (v) => S.info.neu.names[v] || 'none', region: (v) => S.info.fmri.names[v] || 'none', elec: (v) => S.info.eeg.names[v] || 'none', band: (v) => S.res.eeg.bands[v]?.name || 'none', opt: parts, ev: (v) => `“${v}” events` };
 // What the open recording has, for the connection rules
-const data = () => ({ trials: !!S.res?.neu?.trials, fmri: !!S.res?.fmri, eeg: !!S.res?.eeg, both: !!S.res?.coupling, type: !!S.res?.neu?.trials && !!canvas?.has('tuning'), time: !!canvas?.has('stretch') }), plugsOf = (c) => inputs(c.q.id, data(), c.my.own);
+const data = () => ({ trials: !!S.res?.neu?.trials, fmri: !!S.res?.fmri, eeg: !!S.res?.eeg, both: !!S.res?.coupling, events: !!S.res?.ev, type: !!S.res?.neu?.trials && !!canvas?.has('tuning'), time: !!canvas?.has('stretch') }), plugsOf = (c) => inputs(c.q.id, data(), c.my.own);
 // Settings that came along the cables, in words: a filter's range, or a stretch of time
 const hzWords = (a, b) => `${+a.toFixed(3)} to ${+b.toFixed(3)} Hz`, spanWords = ([a, b]) => `${clock(a)} to ${clock(b)}`;
 function through(my, kinds = ['fmri', 'eeg', 'time']) {
@@ -175,15 +186,15 @@ function through(my, kinds = ['fmri', 'eeg', 'time']) {
   } return out;
 }
 // What a module passes on: the one neuron, region, electrode or model it's about, or what a filter lets through
-function carries({ my, item }, kind) { if (item.view.startsWith('from-')) return KIND[kind].name; if (item.view === 'stretch') return my.whole ? 'the whole recording' : spanWords(my.part); if (isTool(item.view)) return through(my, [kind])[0]; return { spikes: () => NAME.unit(my.unit), fmri: () => NAME.region(my.region), eeg: () => `${NAME.elec(my.elec)} ${NAME.band(my.band).toLowerCase()}`, model: () => `the model “${parts(my.opt)}”`, type: () => `“${U.kind(Math.max(0, S.res.neu.trials.labels.indexOf(my.pickedType)), S.res.neu.trials)}” trials` }[kind]?.() || ''; }
+function carries({ my, item }, kind) { if (item.view.startsWith('from-')) return KIND[kind].name; if (item.view === 'stretch') return my.whole ? 'the whole recording' : spanWords(my.part); if (isTool(item.view)) return through(my, [kind])[0]; return { spikes: () => NAME.unit(my.unit), fmri: () => NAME.region(my.region), eeg: () => `${NAME.elec(my.elec)} ${NAME.band(my.band).toLowerCase()}`, events: () => NAME.ev(my.ev), model: () => `the model “${parts(my.opt)}”`, type: () => `“${U.kind(Math.max(0, S.res.neu.trials.labels.indexOf(my.pickedType)), S.res.neu.trials)}” trials` }[kind]?.() || ''; }
 // The recordings, as modules: what each one gives, and whether anything came up while opening it
 function sources() {
   const i = S.info, r = S.res; if (!i || !r) return []; const files = (re, tables) => { const all = S.opened?.names || [], mine = all.filter((n) => re.test(n)); return i.simulated ? 'Simulated sample' : (mine.length ? mine : all.filter((n) => tables.test(n))).join(', ') || all.join(', '); }, table = /\.(csv|tsv|txt|json)$/i, n = (k, one) => `${k.toLocaleString()} ${one}${k === 1 ? '' : 's'}`;
   const T = r.neu?.trials, note = i.simulated ? 'Made up for trying things out. Not a real recording.' : i.notes.length ? `${n(i.notes.length, 'note')} from opening it. Show ${i.notes.length === 1 ? 'it' : 'them'}.` : 'No problems found while opening.', more = !i.simulated && i.notes.length ? () => shownNotes(i) : null;
-  return [i.neu && { id: 'from-neu', title: 'Neuron recording', file: files(/\.nwb$/i, table), rows: [`Spikes, ${n(i.neu.names.length, 'neuron')}`, ...(T ? [`Trials, ${T.labels.length > 1 ? `${T.labels.length} kinds` : T.start.length}`] : [])] }, i.fmri && { id: 'from-fmri', title: 'fMRI recording', file: files(/\.(nii|nii\.gz|gz)$/i, table), rows: [`fMRI signals, ${n(i.fmri.names.length, 'region')}`] }, i.eeg && { id: 'from-eeg', title: 'EEG recording', file: files(/\.(edf|bdf)$/i, table), rows: [`EEG signals, ${n(i.eeg.names.length, 'electrode')}`] }].filter(Boolean).map((q) => ({ ...q, note, more }));
+  return [i.neu && { id: 'from-neu', title: 'Neuron recording', file: files(/\.nwb$/i, table), rows: [`Spikes, ${n(i.neu.names.length, 'neuron')}`, ...(T ? [`Trials, ${T.labels.length > 1 ? `${T.labels.length} kinds` : T.start.length}`] : [])] }, i.fmri && { id: 'from-fmri', title: 'fMRI recording', file: files(/\.(nii|nii\.gz|gz)$/i, table), rows: [`fMRI signals, ${n(i.fmri.names.length, 'region')}`] }, i.eeg && { id: 'from-eeg', title: 'EEG recording', file: files(/\.(edf|bdf)$/i, table), rows: [`EEG signals, ${n(i.eeg.names.length, 'electrode')}`] }, r.ev && { id: 'from-events', title: 'Events', file: i.simulated ? 'Simulated sample' : i.events.tables.map((t) => (i.events.inside.includes(t) ? 'Inside the EEG file' : t)).join(', '), rows: [`Events, ${r.ev.labels.length > 1 ? `${r.ev.labels.length} kinds` : r.ev.start.length}`] }].filter(Boolean).map((q) => ({ ...q, note, more }));
 }
-const LABEL = { unit: 'Neuron', mate: 'Second neuron', region: 'Region', elec: 'Electrode', band: 'EEG rhythm', opt: 'Model' };
-const EVERY = { unit: () => S.info.neu.names, mate: () => S.info.neu.names, region: () => S.info.fmri.names, elec: () => S.info.eeg.names, band: () => S.res.eeg.bands.map((b) => b.name), opt: () => PARTS.filter(([p]) => !p.group || W.canGroup()).map(([, t]) => t) };
+const LABEL = { unit: 'Neuron', mate: 'Second neuron', region: 'Region', elec: 'Electrode', band: 'EEG rhythm', opt: 'Model', ev: 'Kind of event' };
+const EVERY = { unit: () => S.info.neu.names, mate: () => S.info.neu.names, region: () => S.info.fmri.names, elec: () => S.info.eeg.names, band: () => S.res.eeg.bands.map((b) => b.name), opt: () => PARTS.filter(([p]) => !p.group || W.canGroup()).map(([, t]) => t), ev: () => S.res.ev.labels };
 const linked = (c, k) => c.my.via(k)?.act.card, special = (c, k) => k in c.my.own || !!linked(c, k);   // not simply what the side panel says
 const detail = (c, all = true) => (S.info ? [...takes(c).filter((k) => ABOUT[c.q.id]?.includes(k) || special(c, k)).map((k) => NAME[k](c.my[k])), ...(!all || isTool(c.q.id) ? [] : through(c.my, uses(c))), c.q.sub?.(c.my)].filter(Boolean).join(', ') : '');
 // Which kinds of data a card really gets, for the filters it should mention
@@ -192,8 +203,8 @@ const looking = (c) => (c.my.lacks.length ? [`Not connected: nothing is plugged 
 // The drop-downs at the top of a card's ⋯ menu
 function picks(c) {
   const { my, q } = c, only = (k, label, options) => ({ label, value: my[k], options, set: (v) => my.act.set({ [k]: v }) });
-  const out = takes(c).map((k) => { const mine = k in my.own, from = linked(c, k), at = k === 'opt' ? PARTS.findIndex(([p]) => JSON.stringify(p) === JSON.stringify(my.opt)) : my[k];
-    return { label: `${LABEL[k]} for this module`, value: from ? '@' : mine ? String(at) : '', note: from ? 'It comes along the cable. Choosing here takes the cable out.' : mine ? 'Its own choice. The side panel won’t change it.' : '', options: [...(from ? [['@', `Same as ${from.name}: ${NAME[k](my[k])}`]] : []), ['', `Same as the workbench: ${NAME[k](S[k])}`], ...EVERY[k]().map((n, i) => [String(i), n])], set: (v) => v !== '@' && my.act.set({ [k]: v === '' ? null : k === 'opt' ? { ...PARTS[+v][0] } : +v }) }; });
+  const out = takes(c).map((k) => { const mine = k in my.own, from = linked(c, k), at = k === 'opt' ? PARTS.findIndex(([p]) => JSON.stringify(p) === JSON.stringify(my.opt)) : k === 'ev' ? S.res.ev.labels.indexOf(my.ev) : my[k];
+    return { label: `${LABEL[k]} for this module`, value: from ? '@' : mine ? String(at) : '', note: from ? 'It comes along the cable. Choosing here takes the cable out.' : mine ? 'Its own choice. The side panel won’t change it.' : '', options: [...(from ? [['@', `Same as ${from.name}: ${NAME[k](my[k])}`]] : []), ['', `Same as the workbench: ${NAME[k](S[k])}`], ...EVERY[k]().map((n, i) => [String(i), n])], set: (v) => v !== '@' && my.act.set({ [k]: v === '' ? null : k === 'opt' ? { ...PARTS[+v][0] } : k === 'ev' ? S.res.ev.labels[+v] : +v }) }; });
   if (q.id === 'tuning' && S.res.neu.trials) { const T = S.res.neu.trials; out.push({ label: 'Trial type to send', value: my.own.cond ?? '', note: 'Send it along a cable to Response to trials, or to a model view.', options: [['', 'The one this neuron prefers'], ...T.labels.map((l, i) => [l, U.kind(i, T)])], set: (v) => my.act.set({ cond: v || null }) }); }
   if (q.id === 'links') out.push(only('sort', 'Order around the circle', U.sorts(my).map((k) => [k, U.SORTS[k]])));
   if (S.res.fmri && ['strongest', 'brain'].includes(q.id)) out.push(only('conn', 'Links from', [['whole', 'The whole scan'], ['now', 'The 60 seconds around the time below']]));
@@ -202,7 +213,7 @@ function picks(c) {
 }
 const STARTS = {
   neu: [['First look', ['raster', 'cells']], ['One neuron up close', ['response', 'tuning', 'gaps', 'shape']], ['Who talks to whom', ['links', 'pair']], ['Model it', ['score', 'twin', 'both']]],
-  scan: [['First look', ['brain', 'strongest', 'signal', 'spectro']], ['Networks', ['matrix', 'ring']], ['EEG rhythms', ['scalp', 'psd', 'spectro']]],
+  scan: [['First look', ['brain', 'strongest', 'signal', 'spectro']], ['Networks', ['matrix', 'ring']], ['EEG rhythms', ['scalp', 'psd', 'spectro']], ['What events do', ['happened', 'erp', 'erpmap', 'active', 'evshape']]],
 };
 const unitName = (my) => S.info.neu?.names[my.unit] || '';
 function sortPick(my) { const s = el('select', { ariaLabel: 'Order neurons' }); s.onchange = () => my.act.set({ sort: s.value }); const b = el('div', { className: 'bar-in' }, s); b.sync = () => { const all = U.sorts(my); if (s.options.length !== all.length) s.replaceChildren(...all.map((k) => new Option(U.SORTS[k], k))); s.value = all.includes(my.sort) ? my.sort : all[0]; }; return b; }
@@ -250,7 +261,7 @@ function seg(label, items, get, set) {
   return g;
 }
 function matrixBar(my) { return seg('Time span', [['whole', 'Whole scan'], ['now', '60 s window']], () => my.conn, (k) => my.act.set({ conn: k })); }
-function mapPick(my) { const s = el('select', { ariaLabel: 'Color by' }); for (const [k, m] of Object.entries(MAPS)) if (S.res.fmri && (k !== 'eeg' || S.res.coupling)) s.append(new Option(m[0], k)); s.onchange = () => my.act.set({ map: s.value }); s.sync = () => { s.value = my.map; }; return s; }
+function mapPick(my) { const s = el('select', { ariaLabel: 'Color by' }); for (const [k, m] of Object.entries(MAPS)) if (S.res.fmri && (k !== 'eeg' || S.res.coupling) && (k !== 'act' || S.res.glm)) s.append(new Option(m[0], k)); s.onchange = () => my.act.set({ map: s.value }); s.sync = () => { s.value = my.map; }; return s; }
 function slicesBar(my) { const s = mapPick(my), b = el('div', { className: 'bar-in' }, s); b.sync = s.sync; return b; }
 function matrixFoot(my) {
   const out = el('div', { className: 'mfoot' }, legend('div', `−${P.rmax(my)}`, P.rmax(my), 'correlation'));
@@ -259,6 +270,19 @@ function matrixFoot(my) {
 }
 function scalpBar(my) { return seg('Scalp map shows', [['now', 'Now'], ['mean', 'Average'], ...(S.res.coupling ? [['fmri', 'Link to region']] : [])], () => my.scalp, (k) => my.act.set({ scalp: k })); }
 function scalpFoot(my) { const V = P.scalpValues(my), b = my.res.eeg.bands[my.band].name; return my.scalp === 'fmri' && my.both ? legend('div', '−0.8', '0.8', 'correlation with fMRI') : my.scalp === 'now' ? legend('div', '−2.5', '2.5', `${b.toLowerCase()} power, SD`) : legend('amt', '0', V.max.toFixed(0), `µV, ${b.toLowerCase()}`); }
+
+// ------------------------------------------------------------ after events
+function kindsBar(my) { const g = seg('Kinds of event', [['one', 'Chosen'], ['all', 'All']], () => my.evShow, (k) => my.act.set({ evShow: k })), y = g.sync; g.sync = () => { y(); g.hidden = S.res.ev.labels.length < 2; }; return g; }
+const kindsKey = (r) => r.labels.map((l, i) => swatch(U.condColor(i, { labels: r.labels, angle: null }), l)).join(''), usedNote = (my) => `<span class="wide">${esc(X.used(my))}</span>`, two = (...a) => { const f = document.createDocumentFragment(); f.append(...a); return f; };
+function erpFoot(my) { return html((my.evShow === 'all' ? kindsKey(my.res.erp) : swatch('var(--eeg)', `${NAME.ev(my.ev)}, with 95% interval`)) + usedNote(my)); }
+function erpmapFoot(my) { const m = X.erpmap.values.call({ my }).max; return two(legend('div', `−${m}`, String(m), 'µV'), html(usedNote(my))); }
+function evpowerFoot(my) { const q = X.power(my), m = q?.change ? X.evpower.most(q) : 1; return two(legend('div', `−${m}`, String(m), 'dB from before the event'), html(usedNote(my))); }
+function evshapeFoot(my) { const r = my.res.glm; return html(my.evShow === 'all' ? kindsKey(r) : `${swatch('var(--fmri)', `${NAME.ev(my.ev)}, with 95% interval`)}${swatch('var(--text-2)', 'standard response')}`); }
+function momentBar(my) {
+  const i = el('input', { type: 'range', step: 0.01, ariaLabel: 'Moment after the event' }), o = el('output'), b = el('div', { className: 'bar-in moment' }, i, o), say = (v) => { o.textContent = `${Math.round(v * 1000)} ms`; i.setAttribute('aria-valuetext', o.textContent); };
+  i.oninput = () => { say(+i.value); my.act.moment(+i.value); }; b.sync = () => { const t = my.res.erp.times; i.min = Math.ceil(t[0] * 100) / 100; i.max = Math.floor(t[t.length - 1] * 100) / 100; if (document.activeElement !== i || +i.value !== my.moment) i.value = my.moment; say(my.moment); }; return b;
+}
+function activePanel({ my }, body) { const box = el('div', { className: 'links active' }); body.append(box); return { full() { const top = box.scrollTop; box.innerHTML = X.activeHtml(my); box.scrollTop = top; box.querySelectorAll('[data-j] button').forEach((b) => { b.onclick = () => my.act.region(+b.closest('li').dataset.j); }); } }; }
 
 function brainPanel(card, body, head) {
   const { my } = card; let brain;
@@ -277,7 +301,7 @@ function brainPanel(card, body, head) {
     brain = new Brain3D(c, {
       onPick: (i) => { if (i >= 5000) my.act.elec(i - 5000); else if (i >= 0) my.act.region(i); },
       onTurn: () => my.act.keep({ cam: [brain.yaw, brain.pitch, brain.zoom] }),
-      onHover: (i, e) => { c.style.cursor = i >= 0 ? 'pointer' : 'grab'; if (i < 0) return tip(null); let s = esc(name(i)); if (i < 5000 && my.map !== 'net') { const v = regionValues(my)[i]; s += `<br><b>${{ links: 'r = ' + num(i === my.region ? 1 : v * P.rmax(my)), now: num(v * 2.5, 1) + ' SD', eeg: 'r = ' + num(v * 0.8), strength: 'mean r = ' + num(v * 0.3), hubs: num(my.res.fmri.betweenness[i], 3) }[my.map]}</b>`; } else if (i < 5000) s += `<br>${esc(my.res.fmri.nets[my.res.fmri.net[i]])}`; tip(s, e); },
+      onHover: (i, e) => { c.style.cursor = i >= 0 ? 'pointer' : 'grab'; if (i < 0) return tip(null); let s = esc(name(i)); if (i < 5000 && my.map !== 'net') { const v = regionValues(my)[i]; s += `<br><b>${{ links: 'r = ' + num(i === my.region ? 1 : v * P.rmax(my)), now: num(v * 2.5, 1) + ' SD', eeg: 'r = ' + num(v * 0.8), strength: 'mean r = ' + num(v * 0.3), hubs: num(my.res.fmri.betweenness[i], 3), act: my.map === 'act' && actSays(my, i) }[my.map]}</b>`; } else if (i < 5000) s += `<br>${esc(my.res.fmri.nets[my.res.fmri.net[i]])}`; tip(s, e); },
     });
   } catch (e) { console.error(e); brain = { failed: true, draw() {}, view() {} }; }
   if (brain.failed) wrap.append(el('p', { className: 'none', textContent: '3D graphics are turned off in this browser. The other views still work.' }));
@@ -338,13 +362,17 @@ function make(card, body, head, sub) {
   if (draw) v.draw = () => { if (!idle()) own(draw); }; if (time) v.time = () => { if (!idle()) own(time); }; if (png) v.png = () => { if (idle()) throw new Error('There’s no picture yet. The module says why.'); return png(); }; return v;
 }
 
+const actSays = (my, i) => { const r = my.res.glm, k = X.which(my, r) * S.info.fmri.names.length + i; return `${num(r.effect[k])}${r.unit === '%' ? '%' : ' SD'}, adjusted p ${P.pval(r.q[k])}`; };
 // Which parts of the analysis a card rests on
-function partsOf(c) { const on = new Set(plugsOf(c).filter((p) => c.my.on(p.id)).map((p) => p.kind)), out = []; if (on.has('spikes')) out.push('neu'); if (on.has('fmri')) out.push('fmri'); if (on.has('eeg')) out.push('eeg'); if (on.has('fmri') && on.has('eeg') && S.res?.coupling) out.push('coupling'); return out; }
+function partsOf(c) { const on = new Set(plugsOf(c).filter((p) => c.my.on(p.id)).map((p) => p.kind)), out = []; if (c.q.kind === EV) return !on.has('events') ? [] : c.q.id === 'happened' ? ['ev'] : [c.q.of === E ? 'erp' : 'glm']; if (c.my.map === 'act' && on.has('events') && ['brain', 'slices'].includes(c.q.id)) out.push('glm'); if (on.has('spikes')) out.push('neu'); if (on.has('fmri')) out.push('fmri'); if (on.has('eeg')) out.push('eeg'); if (on.has('fmri') && on.has('eeg') && S.res?.coupling) out.push('coupling'); return out; }
 // Why a card has nothing to show, or null when it's ready: { level, text }
 function holdOf(c) {
   const { my, q, item } = c; if (!S.res || q.id === 'stretch') return null;
   if (my.lacks.length) { const from = plugsOf(c).filter((p) => p.need && !my.on(p.id)).map((p) => item.from?.[p.id]).find((f) => f && f !== 'off'); return { level: 'off', text: from ? `Nothing reaches ${canvas.source(from)?.name || 'the module it’s plugged into'}, so nothing arrives here.` : `Nothing is plugged into ${my.lacks.join(' or ')}. Drag a cable to the dashed port on the left, or press it to choose.` }; }
   const recs = my.recs; for (const k of partsOf(c)) { const got = recs?.[k]; if (!S.runs.ready(got)) return { level: 'wait', text: 'Working it out…' }; if (got.error && k !== 'coupling') return { level: 'rough', text: got.error }; }
+  const r = q.kind === EV || my.map === 'act' ? my.res[q.id === 'happened' ? 'ev' : q.of === E ? 'erp' : 'glm'] : null;
+  if (r && (q.kind === EV || ['brain', 'slices'].includes(q.id)) && X.which(my, r) < 0) return { level: 'rough', text: `Too few “${my.ev}” events ${my.stretch ? 'in this stretch. Choose a longer one, or another kind.' : 'here. Choose another kind.'}` };
+  if (r?.kept && r.kept[X.which(my, r)] < X.LEAST) return { level: 'rough', text: `Too few clean events. ${X.used(my)} Raise the limit for dropping trials under Events in the side panel, or clean the EEG first.` };
   if (!my.stretch || !recs.neu) return null; const T = my.res.neu.trials, few = (u) => (U.train(u, my).length < 20 ? { level: 'rough', text: `Only ${U.train(u, my).length} spikes from ${S.info.neu.names[u]} in this stretch, which is too few. Choose a longer one.` } : null);
   if (['response', 'tuning', 'path'].includes(q.id)) { if (!T) return { level: 'rough', text: 'Fewer than 5 trials fit inside this stretch. Choose a longer one.' }; if (q.id === 'tuning' && !my.res.neu.tuning.p) return { level: 'rough', text: 'Only one type of trial happens in this stretch, so there’s nothing to compare.' }; if (q.id === 'response' && my.cond && !T.labels.includes(my.cond)) return { level: 'rough', text: 'This stretch has too few trials of the type that’s plugged in.' }; }
   return (['response', 'tuning', 'gaps', 'rhythm', 'pair'].includes(q.id) && few(my.unit)) || (q.id === 'pair' && my.mate >= 0 && few(my.mate)) || null;
@@ -373,9 +401,9 @@ function stretchPanel({ my }, body) {
 // The left side shows only the controls that a card follows. A card with its own neuron doesn't need the one on the left.
 const live = () => [...canvas.cards.values()].filter((c) => !S.res || !c.my.lacks.length);   // cards with everything they need plugged in
 function changed(fresh) {
-  const on = live(), uses = new Set(on.flatMap((c) => [...c.q.uses.filter((k) => ['group', 'fmri', 'eeg'].includes(k)), ...takes(c).filter((k) => c.my.follows(k))])), set = (id, yes) => { $(id).hidden = !yes; }, i = S.info || {};
+  const on = live(), uses = new Set(on.flatMap((c) => [...c.q.uses.filter((k) => ['group', 'fmri', 'eeg', 'evset', 'eegset', 'glmset'].includes(k)), ...takes(c).filter((k) => c.my.follows(k))])), set = (id, yes) => { $(id).hidden = !yes; }, i = S.info || {};
   if (has('brain') && i.eeg) uses.add('eeg');
-  set('sel-region', i.fmri && uses.has('region')); set('set-fmri', i.fmri && uses.has('fmri')); set('sel-elec', i.eeg && uses.has('elec')); set('sel-band', i.eeg && uses.has('band')); set('set-eeg', i.eeg && uses.has('eeg'));
+  set('sel-region', i.fmri && uses.has('region')); set('set-fmri', i.fmri && uses.has('fmri')); set('sel-elec', i.eeg && uses.has('elec')); set('sel-band', i.eeg && uses.has('band')); set('set-eeg', i.eeg && uses.has('eeg')); set('sel-ev', S.res?.ev && (uses.has('ev') || uses.has('evset'))); set('set-ev', i.events && uses.has('evset')); set('ev-eeg', i.eeg && uses.has('eegset')); set('ev-fmri', i.events?.motion && uses.has('glmset'));
   set('sel-unit', i.neu && uses.has('unit') && on.some((c) => c.q.uses.includes('unit'))); set('sel-mate', i.neu && uses.has('mate')); set('sel-group', i.neu && uses.has('group') && (i.neu.groups.length > 1 || i.neu.lines?.length)); set('sel-model', i.neu && uses.has('opt'));
   document.body.classList.toggle('plain', !$('side').querySelector(':scope > :is(section, details):not([hidden])')); document.querySelector('.wb-time').hidden = !on.some(({ q }) => q.clock);
   const pairs = uses.has('mate'); if (pairs !== S.showMate) { S.showMate = pairs; if (S.res) canvas.of('raster').forEach((c) => c.v.full()); } if (S.res) pickMate(); if (S.res) wantRuns();
@@ -450,14 +478,15 @@ function sidebar() {
   if (neu) modelSide();
   if (fmri) { $('region').value = S.region; const f = S.res.fmri, i = S.region, x = fmri.xyz; $('region-note').textContent = i < 0 ? '' : `${f.nets[f.net[i]]}` + (fmri.placed ? `, at ${[0, 1, 2].map((k) => num(x[i * 3 + k], 0)).join(', ')} mm` : ''); }
   if (eeg) { $('elec').value = S.elec; $('elec-note').textContent = S.info.nearest && S.region >= 0 && S.elec === S.info.nearest[S.region] ? 'Closest to the selected region. EEG mixes signals from many places.' : ''; [...$('band').children].forEach((b, i) => b.setAttribute('aria-pressed', i === S.band)); }
+  if (S.res.ev) { const e = S.res.ev; if ([...$('ev').options].map((o) => o.value).join('|') !== e.labels.join('|')) $('ev').replaceChildren(...e.labels.map((l) => new Option(l, l))); $('ev').value = S.ev; const k = e.labels.indexOf(S.ev); $('ev-note').textContent = `${k < 0 ? '' : `${e.count[k]} events`}${e.rare ? `. Left out, with fewer than 5: ${e.rare}` : ''}`; }
   // On a phone the side panel opens from the bottom bar, which names what it's set to
-  const shown = (id) => !$(id).hidden, [name, tone] = shown('sel-unit') ? [neu.names[S.unit], 'neu'] : shown('sel-region') ? [fmri.names[S.region], 'fmri'] : shown('sel-elec') ? [eeg.names[S.elec], 'eeg'] : ['Settings', '']; $('dock-set').hidden = document.body.classList.contains('plain'); $('dock-name').textContent = name; $('dock-set').style.setProperty('--tone', tone ? `var(--${tone})` : 'transparent');
+  const shown = (id) => !$(id).hidden, [name, tone] = shown('sel-unit') ? [neu.names[S.unit], 'neu'] : shown('sel-region') ? [fmri.names[S.region], 'fmri'] : shown('sel-elec') ? [eeg.names[S.elec], 'eeg'] : shown('sel-ev') ? [S.ev, 'trial'] : ['Settings', '']; $('dock-set').hidden = document.body.classList.contains('plain'); $('dock-name').textContent = name; $('dock-set').style.setProperty('--tone', tone ? `var(--${tone})` : 'transparent');
 }
 const tipEl = $('tip');
 function tip(html, e) { if (!html) { tipEl.hidden = true; return; } tipEl.innerHTML = html; tipEl.hidden = false; const w = tipEl.offsetWidth, h = tipEl.offsetHeight; tipEl.style.left = Math.min(innerWidth - w - 8, e.clientX + 14) + 'px'; tipEl.style.top = (e.clientY + 16 + h > innerHeight ? e.clientY - h - 10 : e.clientY + 16) + 'px'; }
 
 // ----------------------------------------------------------------- analysis
-const settings = () => ({ lo: +$('lo').value, hi: +$('hi').value, kind: $('kind').value, density: $('density').value / 100, gsr: $('gsr').checked, eeg_lo: +$('eeg_lo').value, eeg_hi: +$('eeg_hi').value, reref: $('reref').checked, offset: +$('offset').value || 0, group: $('group').value ? $('group').value + ($('line').value ? `@${$('line').value}` : '') : null });
+const settings = () => ({ lo: +$('lo').value, hi: +$('hi').value, kind: $('kind').value, density: $('density').value / 100, gsr: $('gsr').checked, eeg_lo: +$('eeg_lo').value, eeg_hi: +$('eeg_hi').value, reref: $('reref').checked, offset: +$('offset').value || 0, group: $('group').value ? $('group').value + ($('line').value ? `@${$('line').value}` : '') : null, ...(S.info?.events && { ev_group: $('evgroup').value || null, ev_offset: (+$('evoff').value || 0) / 1000, ev_win: [-Math.abs(+$('evfrom').value), +$('evto').value], ev_base: $('evbase').value === 'none' ? false : $('evbase').value === 'all' ? [-Math.abs(+$('evfrom').value), 0] : [-Math.min(+$('evbase').value, Math.abs(+$('evfrom').value)), 0], ev_reject: Math.max(0, +$('evreject').value || 0), motion: $('motion').checked }) });
 // Trials can start at a moment inside them, such as a go cue, if the file has any for this table
 function lines(group, at) { const of = (S.info.neu?.lines || []).filter((q) => group.startsWith(`${q.table}/`)); $('line').replaceChildren(new Option('Their start', ''), ...of.map((q) => new Option(q.label[0].toUpperCase() + q.label.slice(1), q.id))); $('line').value = of.some((q) => q.id === at) ? at : ''; $('line-row').hidden = !of.length; }
 let turn = 0;
@@ -466,9 +495,10 @@ async function analyse(first) {
   if (!(p.lo >= 0 && p.hi > p.lo && p.eeg_lo > 0 && p.eeg_hi > p.eeg_lo)) return note('Each “to” frequency must be higher than its “from” frequency.');
   document.body.classList.add('busy');
   try {
-    const recs = {}; for (const k of [info.neu && 'neu', info.fmri && 'fmri', info.eeg && 'eeg', info.together && 'coupling'].filter(Boolean)) { recs[k] = await S.runs.load(k, p); if (info !== S.info || mine !== turn) return; if (recs[k].error && k !== 'coupling') throw new Error(recs[k].error); }
-    const base = { ...p, group: recs.neu?.group ?? null }; if (recs.neu) S.runs.alias(recs.neu, base);
-    S.base = base; S.recs = recs; S.res = { settings: base, fmri: recs.fmri?.data, eeg: recs.eeg?.data, neu: recs.neu?.data, coupling: recs.coupling?.data ?? undefined, coupling_error: recs.coupling?.error };
+    const recs = {}; for (const k of [info.neu && 'neu', info.fmri && 'fmri', info.eeg && 'eeg', info.together && 'coupling', info.events && 'ev', info.events && info.eeg && 'erp', info.events && info.fmri && 'glm'].filter(Boolean)) { recs[k] = await S.runs.load(k, p); if (info !== S.info || mine !== turn) return; if (recs[k].error && ['neu', 'fmri', 'eeg'].includes(k)) throw new Error(recs[k].error); }
+    const base = { ...p, group: recs.neu?.group ?? null }; if (recs.neu) S.runs.alias(recs.neu, base); if (recs.ev?.group) { base.ev_group = recs.ev.group; for (const k of ['ev', 'erp', 'glm']) if (recs[k]) S.runs.alias(recs[k], base); }
+    S.base = base; S.recs = recs; S.res = { settings: base, fmri: recs.fmri?.data, eeg: recs.eeg?.data, neu: recs.neu?.data, coupling: recs.coupling?.data ?? undefined, coupling_error: recs.coupling?.error, ...Object.fromEntries(['ev', 'erp', 'glm'].flatMap((k) => [[k, recs[k]?.data ?? undefined], [`${k}_error`, recs[k]?.error]])) };
+    if (S.res.ev && !S.res.ev.labels.includes(S.ev)) S.ev = firstEvent();
     if (S.res.eeg) S.band = Math.min(S.band, S.res.eeg.bands.length - 1);
     if (first) { if (S.res.neu) firstNeuron(); $('band').replaceChildren(...(S.res.eeg?.bands || []).map((b, i) => el('button', { type: 'button', textContent: b.name, title: `${b.lo} to ${b.hi} Hz`, onclick: () => all.band(i) }))); known = []; const lost = canvas.load(kindOf(S.info), print(S.info)); if (lost) say(`${lost === 1 ? 'One module' : `${lost} modules`} had a choice made in another recording, so ${lost === 1 ? 'it follows' : 'they follow'} the side panel again.`); }
     refresh(); tick(); want(); wantRuns(); wantModel();
@@ -479,6 +509,11 @@ const later = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() 
 const kindOf = (i) => (i.neu && (i.fmri || i.eeg) ? 'mixed' : i.neu ? 'neurons' : i.fmri && i.eeg ? 'fmri+eeg' : i.fmri ? 'fmri' : 'eeg');
 // Start on a neuron with something to show: the most selective one, or the busiest
 function firstNeuron() { const r = S.res.neu, t = r.tuning; let b = 0, m = -1; r.rate.forEach((v, u) => { const k = t?.p && t.q[u] < 0.05 ? 1000 + t.select[u] * Math.log(v + 1) : v; if (k > m) { m = k; b = u; } }); S.unit = b; S.mate = -1; S.touched = false; S.hand = null; }
+// Start on the kind of event with the most to show
+function firstEvent() {
+  const { ev, glm, erp } = S.res, n = ev.labels.length, score = Array(n).fill(0); for (let k = 0; k < n; k++) { if (glm) { const m = glm.q.shape[1]; for (let i = 0; i < m; i++) score[k] += (glm.q[k * m + i] < 0.05) / m; } if (erp) { const m = erp.mean.length / n; let top = 0; for (let i = k * m; i < (k + 1) * m; i++) if (erp.half[i] > 0) top = Math.max(top, Math.abs(erp.mean[i]) / erp.half[i]); score[k] += top / 1000; } }
+  return ev.labels[score.indexOf(Math.max(...score))];
+}
 async function show(info) {
   if (panelKind() === 'look') closePanel(false); S.info = info; S.t = 0; stop(); if (canvas.big) canvas.enlarge(canvas.big); S.base = S.recs = S.res = null; S.runs.clear();
   S.duration = Math.max(info.fmri ? info.fmri.volumes * info.fmri.tr : 0, info.eeg?.seconds || 0, info.neu?.duration || 0); $('time').max = S.duration; $('time').step = S.duration > 600 ? 1 : 0.1;
@@ -486,6 +521,7 @@ async function show(info) {
   $('offset-row').hidden = !info.together;
   $('region').replaceChildren(...(info.fmri ? opts(info.fmri.names) : [])); $('elec').replaceChildren(...(info.eeg ? opts(info.eeg.names) : []));
   $('unit').replaceChildren(...(info.neu ? opts(info.neu.names) : [])); $('mate').replaceChildren(...(info.neu ? opts(info.neu.names) : [])); $('group').replaceChildren(...(info.neu ? info.neu.groups.map((g) => new Option(g.label, g.id)) : [])); $('line').value = '';
+  $('evgroup').replaceChildren(...(info.events ? info.events.groups.map((g) => new Option(g.label, g.id)) : [])); S.ev = ''; $('evoff').value = 0;
   S.region = -1; S.elec = info.eeg ? 0 : -1;
   if (info.fmri) { const x = info.fmri.xyz; let b = 0, m = 1e9; for (let i = 0; i < x.length / 3; i++) { const d = (x[i * 3] + 25) ** 2 + (x[i * 3 + 1] + 92) ** 2 + (x[i * 3 + 2] - 12) ** 2; if (d < m) { m = d; b = i; } } S.region = b; if (info.nearest) S.elec = info.nearest[b]; }
   const parts = []; if (info.fmri) parts.push(`${info.fmri.names.length} regions, ${info.fmri.volumes} scans, TR ${+info.fmri.tr.toFixed(3)} s`); if (info.eeg) parts.push(`${info.eeg.names.length} electrodes, ${clock(info.eeg.seconds)} at ${+info.eeg.fs.toFixed(1)} Hz`);
@@ -516,17 +552,17 @@ function savePng(card) {
 }
 // Every different set of results the cards use, the side panel's first: { settings, words, recs }. kinds: which parts of the settings matter.
 function sets(parts) {
-  const out = [{ settings: S.base, words: [], recs: S.recs }]; for (const c of live()) { if (isTool(c.q.id) || c.my.hold || !partsOf(c).some((k) => parts.includes(k))) continue; const recs = c.my.recs; if (!out.some((o) => parts.every((k) => o.recs[k] === recs[k]))) out.push({ settings: c.my.settings, words: through(c.my, parts.includes('neu') ? ['time'] : [...(parts.includes('fmri') ? ['fmri'] : []), ...(parts.includes('eeg') ? ['eeg'] : []), 'time']), recs }); }
+  const out = [{ settings: S.base, words: [], recs: S.recs }]; for (const c of live()) { if (isTool(c.q.id) || c.my.hold || !partsOf(c).some((k) => parts.includes(k))) continue; const recs = c.my.recs; if (!out.some((o) => parts.every((k) => o.recs[k] === recs[k]))) out.push({ settings: c.my.settings, words: through(c.my, parts.includes('neu') ? ['time'] : [...(parts.some((k) => ['fmri', 'glm'].includes(k)) ? ['fmri'] : []), ...(parts.some((k) => ['eeg', 'erp'].includes(k)) ? ['eeg'] : []), 'time']), recs }); }
   return out;
 }
 const slug = (words) => words.join('_').replace(/:/g, '.').replace(/[^\w.]+/g, '-');
 function script(whole = true) {
   const py = (x) => (x === null || x === undefined ? 'None' : typeof x === 'boolean' ? (x ? 'True' : 'False') : JSON.stringify(x)), args = Object.entries(S.base).map(([k, x]) => `    ${k}=${py(x)},`).join('\n');
   const o = S.opened, load = S.info.simulated ? (S.info.neu ? 's.load_sample("neurons")' : 's.load_sample()') : `files = [${o.names.map((n) => JSON.stringify(n)).join(', ')}]   # put the right folder in front of each name\ns.open([(f, f if f.endswith(".nwb") else open(f, "rb").read()) for f in files], tr=${o.tr ?? 'None'}, fs=${o.fs ?? 'None'}, table=${py(o.table)}, together=${py(o.together)})`;
-  const tables = (r, parts) => [...(parts.includes('fmri') && r.fmri?.data ? ['connectivity', 'regions', 'signals'] : []), ...(parts.includes('eeg') && r.eeg?.data ? ['eeg_power'] : []), ...(parts.includes('coupling') && r.coupling?.data ? ['coupling'] : []), ...(parts.includes('neu') && r.neu?.data ? ['neurons', ...(r.neu.data.trials ? ['tuning'] : [])] : [])];
+  const tables = (r, parts) => [...(parts.includes('fmri') && r.fmri?.data ? ['connectivity', 'regions', 'signals'] : []), ...(parts.includes('eeg') && r.eeg?.data ? ['eeg_power'] : []), ...(parts.includes('coupling') && r.coupling?.data ? ['coupling'] : []), ...(parts.includes('neu') && r.neu?.data ? ['neurons', ...(r.neu.data.trials ? ['tuning'] : [])] : []), ...(parts.includes('ev') && r.ev?.data ? ['events'] : []), ...(parts.includes('erp') && r.erp?.data ? ['evoked'] : []), ...(parts.includes('glm') && r.glm?.data ? ['activation'] : [])];
   if (!whole) return load;
-  const own = (x) => Object.entries(x).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(S.base[k])).map(([k, v]) => `${JSON.stringify(k)}: ${py(v)}`).join(', '), more = [['fmri', 'eeg', 'coupling'], ['neu']].flatMap((parts) => sets(parts).slice(1).map((q) => ({ ...q, names: tables(q.recs, parts.filter((k) => q.recs[k] !== S.recs[k])) }))).filter((q) => q.names.length);
-  return `"""Repeats this NeuroBridge analysis. Needs Python 3 and NumPy${S.info.neu && !S.info.simulated ? ' (and h5py for .nwb files)' : ''}.\nRun it from the "python" folder of https://github.com/rama-llama/Syntient"""\nfrom neurobridge import Session\n\ns = Session()\n${load}\nsettings = dict(\n${args}\n)\nr = s.analyze(**settings)\n${moduleNotes()}for name in ${JSON.stringify(tables(S.recs, ['fmri', 'eeg', 'coupling', 'neu']))}:\n    with open(name + ".csv", "w") as f:\n        f.write(s.table(name)["text"])\n    print("Saved", name + ".csv")\n${more.length ? `\n# The same again for modules with a filter or a stretch of time plugged in\nfor label, change, names in [${more.map((q) => `(${JSON.stringify(slug(q.words))}, {${own(q.settings)}}, ${JSON.stringify(q.names)})`).join(',\n                             ')}]:\n    for name in names:\n        with open(f"{name}_{label}.csv", "w") as f:\n            f.write(s.table(name, {**settings, **change})["text"])\n        print("Saved", f"{name}_{label}.csv")\n` : ''}${sureScript(own)}`;
+  const own = (x) => Object.entries(x).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(S.base[k])).map(([k, v]) => `${JSON.stringify(k)}: ${py(v)}`).join(', '), more = [['fmri', 'eeg', 'coupling'], ['neu'], ['erp'], ['glm']].flatMap((parts) => sets(parts).slice(1).map((q) => ({ ...q, names: tables(q.recs, parts.filter((k) => q.recs[k] !== S.recs[k])) }))).filter((q) => q.names.length);
+  return `"""Repeats this NeuroBridge analysis. Needs Python 3 and NumPy${S.info.neu && !S.info.simulated ? ' (and h5py for .nwb files)' : ''}.\nRun it from the "python" folder of https://github.com/rama-llama/Syntient"""\nfrom neurobridge import Session\n\ns = Session()\n${load}\nsettings = dict(\n${args}\n)\nr = s.analyze(**settings)\n${moduleNotes()}for name in ${JSON.stringify(tables(S.recs, ['fmri', 'eeg', 'coupling', 'neu', 'ev', 'erp', 'glm']))}:\n    with open(name + ".csv", "w") as f:\n        f.write(s.table(name)["text"])\n    print("Saved", name + ".csv")\n${more.length ? `\n# The same again for modules with a filter or a stretch of time plugged in\nfor label, change, names in [${more.map((q) => `(${JSON.stringify(slug(q.words))}, {${own(q.settings)}}, ${JSON.stringify(q.names)})`).join(',\n                             ')}]:\n    for name in names:\n        with open(f"{name}_{label}.csv", "w") as f:\n            f.write(s.table(name, {**settings, **change})["text"])\n        print("Saved", f"{name}_{label}.csv")\n` : ''}${sureScript(own)}`;
 }
 // A card's name, with the usual one beside a title of its own
 const called = (c) => (c.my?.style?.title ? `${c.name} (${c.plain})` : c.name);
@@ -538,6 +574,8 @@ function sureScript(own) {
   const o = [], add = (t) => { if (!o.includes(t)) o.push(t); }, name = (t, words) => JSON.stringify([t, ...words].join(', ')), change = (q) => `{**settings, ${own(q.settings)}}`, group = S.res.neu?.trials ? JSON.stringify(S.res.settings.group) : 'None';
   if (S.info.neu) { for (const c of live().filter((k) => !k.my.hold && takes(k).includes('unit'))) { const t = c.my.stretch, u = c.my.unit; add(`(${name(S.info.neu.names[u], t ? [spanWords(t)] : [])}, s.neuron_sure(${u}, ${t && !c.my.res.neu.trials ? 'None' : group}${t ? `, stretch=${JSON.stringify(t)}` : ''}))`); } if (!o.length) add(`(${name(S.info.neu.names[S.unit], [])}, s.neuron_sure(${S.unit}, ${group}))`); add('("population", s.population_sure())'); }
   for (const [part, call] of [['fmri', 'network'], ['eeg', 'eeg']]) if (S.info[part]) sets([part]).forEach((q, k) => add(`(${name(call, q.words)}, s.${call}_sure(${k ? change(q) : ''}))`));
+  // What each event view tested
+  for (const c of live().filter((k) => k.q.kind === EV && k.q.id !== 'happened' && !k.my.hold)) for (const [, call, args] of H.needs(c.q.id, c.my)) { const { settings: _, ...a } = args, part = partsOf(c)[0], q = { settings: c.my.settings }; add(`(${name(`${c.q.title}, ${detail(c, false)}`, through(c.my, uses(c)))}, s.${call}(${Object.values(a).join(', ')}${c.my.recs[part] === S.recs[part] ? '' : `, ${change(q)}`}))`); }
   for (const c of windowed()) add(`(${name(`links in the 60 seconds around ${S.t.toFixed(1)} s`, through(c.my, ['fmri', 'time']))}, s.window_fc(${S.t}, 60${c.my.recs.fmri === S.recs.fmri ? '' : `, ${change({ settings: c.my.settings })}`}))`);
   return `\n# How sure are we? Lists too long to read are left out here, but they are in the results.\nfor name, found in [${o.join(',\n                    ')}]:\n    for k, v in found.items():\n        if len(str(v)) < 400:\n            print(name, k, v)\n`;
 }
@@ -582,6 +620,7 @@ function exportMenu() {
     add('Model scorecard', `each check for ${what} (.csv)`, async () => save('model_scorecard.csv', W.scoreCsv(name, o), 'text/csv'));
     add('Model neuron in Python', `runs the model of ${what} again`, async () => save('neurobridge_model.py', modelScript(o), 'text/x-python'));
   }
+  if (S.res.ev) each(['ev'], 'Event times', 'as used here, with any correction (.csv)', 'events'); if (S.res.erp) each(['erp'], 'EEG after events', 'every electrode and moment, with intervals (.csv)', 'evoked'); if (S.res.glm) each(['glm'], 'Regions that respond', 'effect, interval and p for each region (.csv)', 'activation');
   if (i.together) each(['fmri', 'eeg', 'coupling'], 'fMRI and EEG links', 'every electrode, rhythm and region (.csv)', 'coupling');
 }
 
@@ -655,9 +694,9 @@ $('unit').onchange = (e) => all.unit(+e.target.value); $('mate').onchange = (e) 
 for (const k of ['lif', 'after', 'group']) $('m-' + k).onchange = (e) => { S.opt = { ...S.opt, [k]: e.target.checked, ...(k === 'lif' && !e.target.checked && { after: false }) }; S.hand = null; refresh(); wantModel(); };
 for (const k of Object.keys(KNOBS)) { $('m-' + k).oninput = (e) => { $(`m-${k}-out`).textContent = +e.target.value + KNOBS[k]; }; $('m-' + k).onchange = (e) => { const p = S.hand || W.settings(S); if (!p) return; S.hand = { ...p, [k]: +e.target.value }; modelSide(); wantModel(); }; }
 $('m-fit').onclick = () => { S.hand = null; modelSide(); wantModel(); };
-$('region').onchange = (e) => all.region(+e.target.value); $('elec').onchange = (e) => all.elec(+e.target.value);
+$('ev').onchange = (e) => all.ev(e.target.value); $('region').onchange = (e) => all.region(+e.target.value); $('elec').onchange = (e) => all.elec(+e.target.value);
 $('time').oninput = (e) => { if (playing) stop(); setTime(+e.target.value); }; $('play').onclick = play;
-for (const id of ['lo', 'hi', 'kind', 'gsr', 'eeg_lo', 'eeg_hi', 'reref', 'offset', 'density', 'group', 'line']) $(id).addEventListener('change', later);
+for (const id of ['lo', 'hi', 'kind', 'gsr', 'eeg_lo', 'eeg_hi', 'reref', 'offset', 'density', 'group', 'line', 'evgroup', 'evoff', 'evfrom', 'evto', 'evbase', 'evreject', 'motion']) $(id).addEventListener('change', later);
 $('density').oninput = () => { $('density-out').textContent = $('density').value + '%'; };
 function openDialog() { $('data-menu').open = false; sheet(); listFiles(); $('open-dialog').showModal(); }
 $('open-btn').onclick = openDialog; $('od-cancel').onclick = () => $('open-dialog').close(); $('od-go').onclick = openFiles; $('files').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };

@@ -33,5 +33,11 @@ export const SKETCH = {
   bold: '<path class="c2" d="M3 8c3-6 5 6 8 0s5 6 8 0"/><path class="c1" d="M19 20c5-8 12-8 18 0"/><path class="c2 thin" d="M13 24L25 4" stroke-dasharray="2 2"/>',
   waves: '<path class="c2" d="M3 7l2-3 2 6 2-7 2 6 2-5 2 4"/><path class="c1" d="M21 21c2-8 4-8 6 0s4 8 6 0 2-6 4-2"/><path class="c2 thin" d="M13 24L25 4" stroke-dasharray="2 2"/>',
   stretch: '<path class="c2 w4" opacity=".5" d="M3 14h34"/><path class="c1 w4" d="M13 14h12"/><path class="c1" d="M12 7v14M26 7v14"/>',
+  happened: '<path class="c1 w3" d="M5 5v6M17 5v6M30 5v6"/><path class="c2 w3" d="M10 16v6M22 16v6M26 16v6M35 16v6"/>' + base,
+  erp: '<path class="c2 thin" d="M10 3v22" stroke-dasharray="2 2"/><path class="c1" d="M3 14h9c3 0 2-9 5-9s3 17 6 17 4-11 7-11 3 3 7 3"/>',
+  erpmap: '<circle class="c2" cx="20" cy="15" r="10.500"/><path class="c2" d="M17.500 5L20 1.500 22.500 5"/><ellipse class="f1" cx="20" cy="13" rx="4.500" ry="3.500"/><path class="c2 thin" d="M4 26h32"/>',
+  evpower: [5, 11, 17, 23].map((y, i) => `<path class="c2 w4" opacity=".35" d="M3 ${y}h34"/>${i === 2 ? `<path class="c1 w4" d="M17 ${y}h13"/>` : i === 1 ? `<path class="c1 w4" opacity=".6" d="M20 ${y}h7"/>` : ''}`).join('') + '<path class="c2 thin" d="M12 2v24" stroke-dasharray="2 2"/>',
+  active: [5, 12, 19].map((y, i) => `<path class="c2 thin" d="M4 ${y}h32"/><path class="c1" d="M${28 - i * 7} ${y}h8"/><circle class="f1" cx="${32 - i * 7}" cy="${y}" r="2.200"/>`).join('') + '<path class="c2 thin" d="M14 2v22" stroke-dasharray="2 2"/>',
+  evshape: '<path class="c1" d="M3 21h6c5 0 5-16 10-16s6 19 11 19 3-3 7-3"/>' + base,
   psd: '<path class="c1" d="M4 4c3 10 6 12 9 12s2-6 4-6 2 9 6 10 9 2 13 3"/>' + base,
 };

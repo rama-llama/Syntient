@@ -88,6 +88,19 @@ class Reading(unittest.TestCase):
         s.open([self.edf])                                                    # another recording doesn't keep the first one's events
         self.assertEqual(s.events, {})
 
+    def test_events_belong_to_their_recording(self):
+        scan = lambda seed: ("time," + ",".join(f"r{k}" for k in range(5)) + "\n" + "\n".join(",".join(f"{v:.4f}" for v in [2 * i, *(1000 + np.random.default_rng(seed + i).standard_normal(5))]) for i in range(100))).encode()
+        s, ev = Session(), ("e.tsv", BIDS.encode())
+        s.open([self.edf, ev])
+        s.open([("scan.csv", scan(0))])                                       # adding the scan that goes with it keeps them
+        self.assertEqual(list(s.events), ["e"])
+        s.open([("other.edf", self.edf[1])])                                  # another EEG recording doesn't
+        self.assertEqual(s.events, {})
+        s.open([ev, ("r.par", "\n".join("1 2 3 4 5 6" for _ in range(100)).encode())])
+        self.assertTrue(s.events and s.motion)
+        s.open([("scan2.csv", scan(500))])
+        self.assertTrue(not s.events and s.motion is None)
+
     def test_gaps_in_time(self):
         """After a gap, the samples are moved up. Events have to move with them."""
         starts = list(range(20)) + [100 + k for k in range(20)]
