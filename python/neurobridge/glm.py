@@ -47,12 +47,12 @@ def tents(start, images, tr, lags):
     return x
 
 
-def waves(images, tr, lo=0.0, hi=np.inf):
+def waves(images, tr, lo=0.0, hi=np.inf, drift=DRIFT):
     """Cosine waves kept after dropping the average and the slow ones: [images, waves], and each one's place in the whole set.
     lo, hi: a filter's range in Hz, if the scan came through one."""
     k = np.arange(1, images)
     f = k / (2 * images * tr)
-    k = k[(f > 1 / DRIFT) & (f >= lo - 1e-12) & (f <= hi + 1e-12)]
+    k = k[(f > 1 / drift) & (f >= lo - 1e-12) & (f <= hi + 1e-12)]
     if len(k) < 15:
         raise ValueError("Too little of the scan is left to look for responses. Widen the filter, or use a longer stretch.")
     return np.sqrt(2 / images) * np.cos(np.pi * np.outer(np.arange(images) + 0.5, k) / images), k
@@ -96,14 +96,14 @@ def units(ts):
     return (100 / m, "%") if (m > 5 * s).all() else (1 / np.maximum(s, 1e-12), "SD")
 
 
-def regions(ts, tr, ev, move=None, first=0, last=None, lo=0.0, hi=np.inf, gsr=False):
+def regions(ts, tr, ev, move=None, first=0, last=None, lo=0.0, hi=np.inf, gsr=False, drift=DRIFT):
     """The response of every region to every kind of event. first, last: which images to use. lo, hi, gsr: a filter's settings."""
     images = ts.shape[1]
     last = last or images
     k = len(ev["labels"])
     x = [expected(ev["start"][ev["cond"] == i], (ev["stop"] - ev["start"])[ev["cond"] == i], images, tr)[first:last] for i in range(k)]
     x = np.array(x + _extra(last - first, move, first, ts if gsr else None))
-    b = waves(last - first, tr, lo, hi)
+    b = waves(last - first, tr, lo, hi, drift)
     scale, unit = units(ts[:, first:last])
     beta, se, df = fit(ts[:, first:last].astype(float) * scale[:, None], x, b)
     beta, se, df = beta[:, :k].T, se[:, :k].T, df[:, :k].T
@@ -114,7 +114,7 @@ def regions(ts, tr, ev, move=None, first=0, last=None, lo=0.0, hi=np.inf, gsr=Fa
                 expected=x[:k], images=int(last - first))
 
 
-def versus(ts, tr, ev, a, b, move=None, first=0, last=None, lo=0.0, hi=np.inf, gsr=False):
+def versus(ts, tr, ev, a, b, move=None, first=0, last=None, lo=0.0, hi=np.inf, gsr=False, drift=DRIFT):
     """Response to kind b minus kind a, for every region. The other kinds stay in the model."""
     images = ts.shape[1]
     last = last or images
@@ -123,7 +123,7 @@ def versus(ts, tr, ev, a, b, move=None, first=0, last=None, lo=0.0, hi=np.inf, g
     rest = [x[i] for i in range(k) if i not in (a, b)]
     x = np.array([(x[b] - x[a]) / 2, x[a] + x[b]] + rest + _extra(last - first, move, first, ts if gsr else None))      # the first one's effect is b - a
     scale, unit = units(ts[:, first:last])
-    beta, se, df = fit(ts[:, first:last].astype(float) * scale[:, None], x, waves(last - first, tr, lo, hi))
+    beta, se, df = fit(ts[:, first:last].astype(float) * scale[:, None], x, waves(last - first, tr, lo, hi, drift))
     d, se, df, both = beta[:, 0], se[:, 0], df[:, 0], beta[:, 1]
     t = d / np.maximum(se, 1e-30)
     half = t95(df) * se
@@ -142,7 +142,7 @@ def _extra(n, move, first, ts=None):
     return out
 
 
-def shape(ts, tr, ev, region, move=None, first=0, last=None, lo=0.0, hi=np.inf, gsr=False, seconds=20.0):
+def shape(ts, tr, ev, region, move=None, first=0, last=None, lo=0.0, hi=np.inf, gsr=False, seconds=20.0, drift=DRIFT):
     """One region's average response to each kind of event, in any shape. Overlap between events is taken apart by the fit."""
     images = ts.shape[1]
     last = last or images
@@ -152,7 +152,7 @@ def shape(ts, tr, ev, region, move=None, first=0, last=None, lo=0.0, hi=np.inf, 
         lags = lags[:-1]
     x = np.concatenate([tents(ev["start"][ev["cond"] == i], images, tr, lags)[:, first:last] for i in range(k)])
     x = np.concatenate([x, _extra(n, move, first, ts if gsr else None)])
-    kept = waves(n, tr, lo, hi)
+    kept = waves(n, tr, lo, hi, drift)
     if np.linalg.matrix_rank(x @ kept[0]) < len(x):
         raise ValueError("These events come at too regular a pace to pull their overlapping responses apart, so the shape can’t be drawn. “Regions that respond” can still be used.")
     scale, unit = units(ts[[region], first:last])

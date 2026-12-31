@@ -1,8 +1,8 @@
 // The panel for how one module looks: its title, colors, lines, axis and a note. styles.js says what each view can change.
-import { el, menu } from './menus.js?v=14';
-import { APART, DATA, LINES, apart, contrast, nearest } from './check.js?v=14';
-import { LOOK, MAPS, cleanStyle, mapKind, shared } from './styles.js?v=14';
-import { closePanel, color, hint, more, number, openPanel, panelKind, range, row, section, seg, text, tick } from './panel.js?v=14';
+import { el, menu } from './menus.js?v=15';
+import { APART, DATA, LINES, apart, contrast, nearest } from './check.js?v=15';
+import { LOOK, MAPS, cleanStyle, mapKind, shared } from './styles.js?v=15';
+import { closePanel, color, hint, more, number, openPanel, panelKind, range, row, section, seg, text, tick } from './panel.js?v=15';
 
 export const INK = { neu: '--neu', mate: '--mate', quiet: '--spike-quiet', trial: '--trial-line', model: '--model', fmri: '--fmri', eeg: '--eeg' };
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -22,6 +22,10 @@ export function lookPanel({ canvas, say, reach }) {
     if (l.line) rows.push(row('Line thickness', range('Line thickness', { min: 1, max: 6, step: 0.2, say: (v) => `${+v.toFixed(1)} px` }, () => st().width ?? 2.2, (v) => set({ width: v }), (v) => try_({ width: v })), { ...plain('width'), words: 'width bold' }));
     if (l.grid) rows.push(row('Gridlines', tick('Gridlines', () => st().grid !== false, (v) => set({ grid: v ? null : false })), plain('grid')));
     if (l.legend) rows.push(row('Legend', tick('Legend', () => st().legend !== false, (v) => set({ legend: v ? null : false })), { ...plain('legend'), words: 'key' }));
+    const FORMS = { lines: 'Lines', bars: 'Bars', dots: 'Dots' }; if (l.form) rows.push(row('Chart style', seg('Chart style', l.form.map((k, i) => [i ? k : '', FORMS[k]]), () => (st().form === l.form[0] ? '' : st().form || ''), (v) => set({ form: v || null })), { ...plain('form'), words: 'bars lines dots' }));
+    if (l.log) rows.push(row('Up-and-down axis', seg('Up-and-down axis', [['', 'Even'], ['y', 'Logarithmic']], () => (st().log ? 'y' : ''), (v) => set({ log: !!v || null })), { ...plain('log'), words: 'log logarithmic scale' }));
+    if (l.flat) rows.push(row('Power axis', seg('Power axis', [['', 'Logarithmic'], ['y', 'Even']], () => (st().flat ? 'y' : ''), (v) => set({ flat: !!v || null })), { ...plain('flat'), words: 'log linear scale' }));
+    if (l.logx) rows.push(row('Frequency axis', seg('Frequency axis', [['', 'Even'], ['y', 'Logarithmic']], () => (st().logx ? 'y' : ''), (v) => set({ logx: !!v || null })), { ...plain('logx'), words: 'log logarithmic scale hz' }));
     const end = (key, label) => row(label, number(label, { hint: 'auto' }, () => st()[key], (v, i) => { const lo = key === 'low' ? v : st().low, hi = key === 'top' ? v : st().top; if ((v !== null && !(v > 0)) || (lo && hi && lo >= hi)) { say(v !== null && !(v > 0) ? 'That has to be above zero.' : 'The highest value must be above the lowest.'); i.value = st()[key] ?? ''; return; } set({ [key]: v }); }), { ...plain(key), words: 'axis range scale limit' });
     if (l.top) rows.push(end('top', 'Highest value'));
     const parts = [section('', ...rows)];

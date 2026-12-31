@@ -55,8 +55,8 @@ test('canvas: a damaged saved layout is repaired', () => {
 });
 
 test('choices: a card follows the side panel until it has its own, and never changes it', () => {
-  const S = { unit: 2, mate: 5, region: 1, elec: 0, band: 2, opt: { lif: true, after: false, group: false }, hand: { tau: 9 }, res: { coupling: null }, recs: { neu: { found: new Map([['neu|12', 7]]) }, fmri: { win: { start: 0 }, found: new Map() } } };
-  let own = {}; const a = choices(S, () => ({}), 'A'), b = choices(S, () => own, 'B');
+  const S = { unit: 2, mate: 5, region: 1, elec: 0, band: 2, opt: { lif: true, after: false, group: false }, hand: { tau: 9 }, res: { coupling: null }, recs: { neu: { found: new Map([['neu|12', 7]]) }, fmri: { wins: { 60: { start: 0 }, 90: { start: 5 } }, found: new Map() } } };
+  let own = {}; const a = choices(S, () => ({}), 'A'), b = choices(S, () => own, 'B', () => null, () => null, 'matrix');
   assert.deepEqual([a.unit, b.unit, a.hand.tau, a.win], [2, 2, 9, null]); own = { unit: 12, conn: 'now', map: 'eeg' };
   assert.deepEqual([a.unit, b.unit, b.mate, S.unit], [2, 12, 5, 2]); S.unit = 4; assert.deepEqual([a.unit, b.unit], [4, 12]);
   assert.equal(b.hand, null); assert.equal(b.win.start, 0); assert.equal(b.map, 'links'); assert.equal(result(b, 'neu|12'), 7); own = {}; assert.equal(b.unit, 4);

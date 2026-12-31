@@ -3,9 +3,9 @@
 // arrives late, after a cable has moved, can't end up in the wrong card.
 const EV = ['ev_group', 'ev_offset', 'offset', 'stretch'];
 export const RESTS = {
-  fmri: ['lo', 'hi', 'gsr', 'kind', 'density', 'stretch'], eeg: ['eeg_lo', 'eeg_hi', 'reref', 'cut', 'offset', 'stretch'],
+  fmri: ['lo', 'hi', 'gsr', 'kind', 'density', 'stretch'], eeg: ['eeg_lo', 'eeg_hi', 'reref', 'cut', 'offset', 'stretch', 'look', 'psd_s'],
   neu: ['group', 'stretch'], coupling: ['lo', 'hi', 'gsr', 'eeg_lo', 'eeg_hi', 'reref', 'cut', 'offset', 'stretch'],
-  ev: EV, erp: [...EV, 'ev_win', 'ev_base', 'ev_reject', 'reref', 'cut', 'eeg_lo', 'eeg_hi'], glm: [...EV, 'motion', 'fcut', 'lo', 'hi', 'gsr'],
+  ev: EV, erp: [...EV, 'ev_win', 'ev_base', 'ev_reject', 'reref', 'cut', 'eeg_lo', 'eeg_hi'], glm: [...EV, 'motion', 'fcut', 'lo', 'hi', 'gsr', 'drift'],
 };
 // Without a filter, a range only changes the views it's for, so the link to fMRI and what events do don't rest on it
 const used = (part, s) => Object.fromEntries(RESTS[part].filter((k) => !(['coupling', 'erp'].includes(part) && !s.cut && /^eeg_/.test(k)) && !(part === 'glm' && !s.fcut && /^(lo|hi|gsr)$/.test(k))).map((k) => [k, s[k] ?? null]));

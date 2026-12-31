@@ -1,8 +1,8 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
 // They read the recording, results and time from the shared state S, and what their card has chosen from this.my (see choices.js).
-import { css, rgb, netCss, readTheme, theme, withMaps } from './color.js?v=14';
-import { result } from './choices.js?v=14';
-import { niceTicks } from '../plot.js?v=14';
+import { css, rgb, netCss, readTheme, theme, withMaps } from './color.js?v=15';
+import { result } from './choices.js?v=15';
+import { niceTicks } from '../plot.js?v=15';
 
 let S;
 export function connect(state) { S = state; }
@@ -15,9 +15,20 @@ export function styled(my, fn) {
 }
 // An up-and-down axis from zero to `top`, unless the module sets its own ends. seen: the largest value that's really drawn.
 export function upright(b, top, seen) {
-  let lo = pen.low || 0, hi = pen.top || top; if (hi <= lo) { lo = 0; hi = top; } if (lo) cut.add(`This axis starts at ${lo}, not zero.`); if (pen.top && hi < seen - 1e-9) cut.add(`Values above ${hi} are cut off.`);
+  if (pen.log) {
+    const hi = pen.top || top, lo = pen.low && pen.low < hi ? pen.low : 10 ** Math.floor(Math.log10(hi) - 1.7); cut.add(`This axis is logarithmic: equal steps multiply. Zero can’t be drawn on it, so zero and anything under ${+lo.toPrecision(2)} sit on the bottom line.`); if (hi < seen - 1e-9) cut.add(`Values above ${hi} are cut off.`);
+    return { lo, hi, Y: (v) => b.b - Math.log(Math.max(lo, Math.min(hi, v)) / lo) / Math.log(hi / lo) * (b.b - b.t) };
+  }
+  let lo = pen.form === 'bars' ? 0 : pen.low || 0, hi = pen.top || top; if (hi <= lo) { lo = 0; hi = top; } if (lo) cut.add(`This axis starts at ${lo}, not zero.`); if (pen.top && hi < seen - 1e-9) cut.add(`Values above ${hi} are cut off.`);
   return { lo, hi, Y: (v) => b.b - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (b.b - b.t) };
 }
+// Marks for that axis: even steps, or 1, 2, 5, 10... when it's logarithmic
+export function yticks(lo, hi, n) { if (!pen.log) return niceTicks(lo, hi, n); const all = []; for (let d = Math.floor(Math.log10(lo)); d <= Math.log10(hi); d++) for (const m of [1, 2, 5]) { const v = +(m * 10 ** d).toPrecision(2); if (v >= lo * 0.999 && v <= hi) all.push(v); } return all.length > n + 1 ? all.filter((v) => /^[0.]*1[0.]*$/.test(String(v))) : all; }
+// Lines, bars or dots: what this module draws, given what it usually draws. A bar has to start at zero, and a log axis has none.
+export function form(usual) { const f = pen.form || usual; if (f === 'bars' && pen.log) { cut.add('Bars need a zero to start from, so a line is drawn instead.'); return usual === 'dots' ? 'dots' : 'lines'; } return f; }
+export const logX = () => !!pen.logx, evenY = () => !!pen.flat, tellCut = (t) => cut.add(t);
+// Bars from a base line, with thin lines for the interval
+export function columns(g, pts, base, color, lo, hi) { const w = Math.max(1, (pts.length > 1 ? pts[1][0] - pts[0][0] : 20) * 0.82); g.fillStyle = color; g.globalAlpha = 0.75; for (const [x, y] of pts) g.fillRect(x - w / 2, Math.min(y, base), w, Math.max(1, Math.abs(base - y))); g.globalAlpha = 1; if (lo && hi && w > 3) pts.forEach(([x], i) => { if (Number.isFinite(lo[i][1]) && Number.isFinite(hi[i][1])) line(g, [[x, lo[i][1]], [x, hi[i][1]]], ink.ink, 1); }); }
 export const rateUnit = () => (pen.unit === 'hz' ? 'Hz' : 'spikes/s');
 
 const v = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -78,7 +89,7 @@ export const matrix = {
   draw(g, w, h) {
     const f = this.my.res.fmri, fc = currentFC(this.my), o = f.order, n = o.length, b = this.box(w, h), smooth = !!this.my.style?.smooth;
     const hide = this.my.clear && !this.my.win && f.neff;
-    const pic = raster(this.pic ??= {}, [f.v, this.my.win?.start, hide, theme.id, rmax(this.my)].join(), n, n, (d) => {
+    const pic = raster(this.pic ??= {}, [f.v, this.my.win?.start, this.my.win?.end, hide, theme.id, rmax(this.my)].join(), n, n, (d) => {
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
         const r = fc[o[i] * n + o[j]], k = (i * n + j) * 4; let c = i === j ? rgb('div', 0) : rgb('div', r / rmax(this.my));
         if (hide && i !== j) { const q = ci(r, samples(o[i], o[j], this.my)); if (!q || (q[0] <= 0 && q[1] >= 0)) c = rgb('div', 0); }
@@ -140,16 +151,18 @@ export const psd = {
   draw(g, w, h) {
     const e = this.my.res.eeg, nf = e.f.length, b = { l: 44, r: w - 14, t: 10, b: h - 34 }, a = Array.from(e.psd.subarray(this.my.elec * nf, (this.my.elec + 1) * nf), (p) => Math.log10(Math.max(p, 1e-6)));
     let lo = 1e9, hi = -1e9; for (const p of e.psd) { const q = Math.log10(Math.max(p, 1e-6)); lo = Math.min(lo, q); hi = Math.max(hi, q); } hi = Math.ceil(hi); lo = Math.max(Math.floor(lo), hi - 6);      // a filter leaves almost nothing outside its range, so don't chase it down
-    const fm = e.f[nf - 1], X = (q) => b.l + q / fm * (b.r - b.l), Y = (p) => b.b - Math.max(0, p - lo) / (hi - lo) * (b.b - b.t), B = e.bands[this.my.band];
+    const fm = e.f[nf - 1], f0 = e.f[0], X = (q) => (logX() ? b.l + Math.log(Math.max(q, f0) / f0) / Math.log(fm / f0) * (b.r - b.l) : b.l + q / fm * (b.r - b.l)), even = evenY(), most = even && Math.max(...a.map((p) => 10 ** p)) * 1.06, Y = (p) => (even ? b.b - Math.min(1, 10 ** p / most) * (b.b - b.t) : b.b - Math.max(0, p - lo) / (hi - lo) * (b.b - b.t)), B = e.bands[this.my.band];
+    if (logX()) tellCut(`Frequency is on a logarithmic axis: equal steps multiply. It starts at ${f0} Hz, because zero can’t be drawn on it.`); if (even) tellCut('Power is on an even axis from zero, so weak, fast rhythms are hard to see. Other electrodes may go off the top.');
     g.fillStyle = ink.grid; g.fillRect(X(B.lo), b.t, X(Math.min(B.hi, fm)) - X(B.lo), b.b - b.t);
     const ys = []; for (let p = lo; p <= hi; p++) ys.push(p);
-    axes(g, b, niceTicks(0, fm, Math.max(3, w / 70)), ys, (q) => String(q), (p) => (p >= 0 && p < 4 ? String(10 ** p) : p < 0 && p > -3 ? String(10 ** p) : `1e${p}`), 'Hz', X, Y);
+    if (even) { const t = niceTicks(0, most, 4); axes(g, b, logX() ? [1, 2, 5, 10, 20, 40].filter((q) => q >= f0 && q <= fm) : niceTicks(0, fm, Math.max(3, w / 70)), t.map((v) => Math.log10(Math.max(v, 1e-9))), String, (p) => String(+(10 ** p).toPrecision(3)).replace('1e-9', '0'), 'Hz', X, Y); } else axes(g, b, logX() ? [1, 2, 5, 10, 20, 40].filter((q) => q >= f0 && q <= fm) : niceTicks(0, fm, Math.max(3, w / 70)), ys, (q) => String(q), (p) => (p >= 0 && p < 4 ? String(10 ** p) : p < 0 && p > -3 ? String(10 ** p) : `1e${p}`), 'Hz', X, Y);
     const mean = Array.from({ length: nf }, (_, k) => { let s = 0; const c = e.psd.shape[0]; for (let i = 0; i < c; i++) s += Math.log10(Math.max(e.psd[i * nf + k], 1e-6)); return s / c; });
-    const u = result(this.my, 'eeg')?.spectrum; if (u) { const m = this.my.elec * nf; g.beginPath(); a.forEach((p, k) => g.lineTo(X(e.f[k]), Y(p + Math.log10(u.high[m + k])))); for (let k = nf - 1; k >= 0; k--) g.lineTo(X(e.f[k]), Y(a[k] + Math.log10(u.low[m + k]))); g.closePath(); g.fillStyle = ink.eeg; g.globalAlpha = BAND; g.fill(); g.globalAlpha = 1; }
+    const u = result(this.my, `eeg${this.my.mark}`)?.spectrum; if (u) { const m = this.my.elec * nf; g.beginPath(); a.forEach((p, k) => g.lineTo(X(e.f[k]), Y(p + Math.log10(u.high[m + k])))); for (let k = nf - 1; k >= 0; k--) g.lineTo(X(e.f[k]), Y(a[k] + Math.log10(u.low[m + k]))); g.closePath(); g.fillStyle = ink.eeg; g.globalAlpha = BAND; g.fill(); g.globalAlpha = 1; }
     line(g, mean.map((p, k) => [X(e.f[k]), Y(p)]), ink.axis, 1.5); line(g, a.map((p, k) => [X(e.f[k]), Y(p)]), ink.eeg);
   },
-  hover(x, y, w) { const e = this.my.res.eeg, nf = e.f.length, q = (x - 44) / (w - 58) * e.f[nf - 1]; if (q < 0 || q > e.f[nf - 1]) return null; const k = Math.max(0, Math.min(nf - 1, Math.round(q / (e.f[1] - e.f[0])) - 1)), u = result(this.my, 'eeg')?.spectrum; return `${e.f[k].toFixed(1)} Hz<br><b>${e.psd[this.my.elec * nf + k].toPrecision(3)}</b> µV²/Hz${u ? `<br>95% interval ${(e.psd[this.my.elec * nf + k] * u.low[this.my.elec * nf + k]).toPrecision(3)} to ${(e.psd[this.my.elec * nf + k] * u.high[this.my.elec * nf + k]).toPrecision(3)}` : ''}`; },
-  click(x, y, w) { const e = this.my.res.eeg, q = (x - 44) / (w - 58) * e.f[e.f.length - 1], i = e.bands.findIndex((B) => q >= B.lo && q < B.hi); if (i >= 0) this.my.act.band(i); },
+  hover(x, y, w) { const e = this.my.res.eeg, nf = e.f.length, s = (x - 44) / (w - 58), q = this.hz(s); if (s < 0 || s > 1) return null; const k = Math.max(0, Math.min(nf - 1, Math.round(q / (e.f[1] - e.f[0])) - 1)), u = result(this.my, `eeg${this.my.mark}`)?.spectrum; return `${e.f[k].toFixed(1)} Hz<br><b>${e.psd[this.my.elec * nf + k].toPrecision(3)}</b> µV²/Hz${u ? `<br>95% interval ${(e.psd[this.my.elec * nf + k] * u.low[this.my.elec * nf + k]).toPrecision(3)} to ${(e.psd[this.my.elec * nf + k] * u.high[this.my.elec * nf + k]).toPrecision(3)}` : ''}`; },
+  click(x, y, w) { const e = this.my.res.eeg, q = this.hz((x - 44) / (w - 58)), i = e.bands.findIndex((B) => q >= B.lo && q < B.hi); if (i >= 0) this.my.act.band(i); },
+  hz(s) { const f = this.my.res.eeg.f, m = f[f.length - 1]; return this.my.style?.logx ? f[0] * (m / f[0]) ** s : s * m; },
 };
 
 // --------------------------------------------------------------- scalp map

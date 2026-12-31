@@ -1,10 +1,10 @@
 // Views of what happens after events: in the EEG (average response, scalp map, changes in rhythms) and in the scan
 // (which regions respond, and the shape of the response). Same form as panels.js: draw(g, w, h), with hover and click.
-import { rgb, theme } from './color.js?v=14';
-import { niceTicks } from '../plot.js?v=14';
-import { BAND, axes, clock, cursor, ink, line, marker, num, pval, raster, scalp, text, timeBox, timeHit, timeTicks, esc } from './panels.js?v=14';
-import { condColor } from './neurons.js?v=14';
-import { result } from './choices.js?v=14';
+import { rgb, theme } from './color.js?v=15';
+import { niceTicks } from '../plot.js?v=15';
+import { BAND, axes, clock, columns, form, cursor, ink, line, marker, num, pval, raster, scalp, text, timeBox, timeHit, timeTicks, esc } from './panels.js?v=15';
+import { condColor } from './neurons.js?v=15';
+import { result } from './choices.js?v=15';
 
 let S;
 export function connect(state) { S = state; }
@@ -12,7 +12,7 @@ export const LEAST = 5;
 // The chosen kind of event, as its place in a set of results. -1 when those results don't have it
 export const which = (my, r) => (r ? r.labels.indexOf(my.ev) : -1);
 const color = (i, r) => condColor(i, { labels: r.labels, angle: null }), secs = (t) => String(+t.toFixed(2)).replace('-', '−');
-export const tested = (my) => result(my, `erps|${my.ev}`), power = (my) => result(my, `erpw|${my.elec}|${my.ev}`), shaped = (my) => result(my, `shape|${my.region}`);
+export const tested = (my) => result(my, `erps|${my.ev}${my.mark}`), power = (my) => result(my, `erpw|${my.elec}|${my.ev}${my.mark}`), shaped = (my) => result(my, `shape|${my.region}`);
 const none = (g, w, h, s) => text(g, s, w / 2, h / 2, { align: 'center', max: w - 20 });
 const near = (a, v) => { let b = 0; for (let i = 1; i < a.length; i++) if (Math.abs(a[i] - v) < Math.abs(a[b] - v)) b = i; return b; };
 function band(g, up, down, c) { g.beginPath(); up.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); [...down].reverse().forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fillStyle = c; g.globalAlpha = BAND; g.fill(); g.globalAlpha = 1; }
@@ -67,7 +67,7 @@ export const evpower = {
   draw(g, w, h) {
     const q = power(this.my); if (!q) return none(g, w, h, 'Working…'); if (q.few) return none(g, w, h, 'Too few clean events');
     const [nf, nt] = q.change.shape, b = this.box(w, h), t0 = q.all_times[0], t1 = q.all_times[nt - 1], X = (t) => b.l + (t - t0) / (t1 - t0) * (b.r - b.l), H = (b.b - b.t) / nf, Y = (f) => b.b - (Math.log(f / q.f[0]) / Math.log(q.f[nf - 1] / q.f[0]) * (nf - 1) + 0.5) * H, top = this.most(q);
-    const pic = raster(this.pic ??= {}, [this.my.res.erp.v, this.my.elec, this.my.ev, theme.id].join(), nt, nf, (d) => { for (let f = 0; f < nf; f++) for (let t = 0; t < nt; t++) { const c = rgb('div', q.change[f * nt + t] / top), k = ((nf - 1 - f) * nt + t) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; } });
+    const pic = raster(this.pic ??= {}, [this.my.res.erp.v, this.my.elec, this.my.ev, this.my.mark, theme.id].join(), nt, nf, (d) => { for (let f = 0; f < nf; f++) for (let t = 0; t < nt; t++) { const c = rgb('div', q.change[f * nt + t] / top), k = ((nf - 1 - f) * nt + t) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; } });
     g.imageSmoothingEnabled = false; g.drawImage(pic, b.l, b.t, b.r - b.l, b.b - b.t);
     // An outline round what passes the test
     const [, m] = q.map.shape, dx = (b.r - b.l) / nt, x0 = nt - m, on = (f, t) => f >= 0 && f < nf && t >= 0 && t < m && q.map[f * m + t] > 0; g.strokeStyle = ink.ink; g.lineWidth = 1.75; g.beginPath();
@@ -90,7 +90,7 @@ export const evshape = {
     axes(g, b, niceTicks(q.times[0], q.times[nt - 1], Math.max(3, w / 80)), niceTicks(lo, hi, 4), secs, (v) => String(+v.toFixed(2)).replace('-', '−'), 'seconds from the event', X, Y); text(g, q.unit === '%' ? '% change' : 'SD', 4, 9);
     line(g, [[b.l, Y(0)], [b.r, Y(0)]], ink.axis, 1); marker(g, [[X(0), b.t], [X(0), b.b]]);
     if (all) for (let c = 0; c < k; c++) line(g, pts(q.mean, c), color(c, r), c === me ? 2.6 : 1.5);
-    else if (me >= 0) { band(g, pts(q.hi, me), pts(q.lo, me), ink.fmri); line(g, pts(q.mean, me), ink.fmri); g.setLineDash([6, 4]); line(g, pts(q.model, me), ink.t2, 1.5); g.setLineDash([]); }
+    else if (me >= 0) { if (form('lines') === 'bars') columns(g, pts(q.mean, me), Y(0), ink.fmri, pts(q.lo, me), pts(q.hi, me)); else { band(g, pts(q.hi, me), pts(q.lo, me), ink.fmri); line(g, pts(q.mean, me), ink.fmri); } g.setLineDash([6, 4]); line(g, pts(q.model, me), ink.t2, 1.5); g.setLineDash([]); }
   },
   hover(x, y, w, h) { const q = shaped(this.my), me = which(this.my, this.my.res.glm), b = this.box(w, h); if (!q || me < 0 || x < b.l || x > b.r) return null; const nt = q.times.length, i = Math.round((x - b.l) / (b.r - b.l) * (nt - 1)), k = me * nt + i, u = q.unit === '%' ? '%' : ' SD'; return `${esc(this.my.ev)}, ${num(q.times[i], 1)} s<br><b>${num(q.mean[k])}${u}</b><br>95% interval ${num(q.lo[k])} to ${num(q.hi[k])}`; },
 };

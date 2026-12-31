@@ -1,11 +1,11 @@
 // The canvas: an empty space people add cards to, then move, resize, group and zoom as they like.
 // A card is one view with its own id, place and choices, so the same view can be open twice. The rules for moving things are in layout.js.
-import * as L from './layout.js?v=14';
-import { QUIET, clean, untie } from './choices.js?v=14';
-import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=14';
-import { FREE, SOURCE, below, isSource, isTool, link, recopy, relink, untangle } from './cables.js?v=14';
-import { PORT, PORT_OF } from './choices.js?v=14';
-import { createWires } from './wires.js?v=14';
+import * as L from './layout.js?v=15';
+import { QUIET, clean, untie } from './choices.js?v=15';
+import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=15';
+import { FREE, SOURCE, below, isSource, isTool, link, recopy, relink, untangle } from './cables.js?v=15';
+import { PORT, PORT_OF } from './choices.js?v=15';
+import { createWires } from './wires.js?v=15';
 
 const STORE = 'neurobridge.canvas.v2', OLD = 'neurobridge.canvas.v1', SNAP = 'neurobridge.snap', STEPS = [0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2], EDGE = 16;
 const mac = /Mac|iP/.test(navigator.platform), cmd = (k) => (mac ? `⌘${k}` : `Ctrl+${k}`), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -18,7 +18,7 @@ const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage
 // data(), carries(card, kind), used(card), hint(html, e): see wires.js.
 // looks(card): opens the panel for how a card looks.
 // sure(card): how sure we are of its answer: { level, mark, name, say, why }, or null. picks(card): the drop-downs at the top of its menu.
-export function createCanvas({ root, over, say, views, mine, make, changed, openGallery, sure, picks, picture, looks, sources, data, carries, used, hint }) {
+export function createCanvas({ root, over, say, views, mine, make, changed, openGallery, sure, picks, picture, looks, tunes, sources, data, carries, used, hint }) {
   const cards = new Map(), plane = el('div', { className: 'plane' }), byView = (v) => views.find((q) => q.id === v); root.append(plane);
   let items = [], groups = {}, stack = [], look = { x: EDGE, y: EDGE, z: 1 }, rest = null, key = null, print = null, picked = new Set(), big = null, snapping = localStorageGet(SNAP) !== 'false', busy = false, away = [];   // away: saved cards this recording can't show
   let past = [], future = [], merge = null, wires = null;
@@ -135,7 +135,7 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
   function cardMenu(c) {
     const id = c.id, i = c.item, s = phone(), list = picks(c), order = stacked(), k = order.indexOf(id), swap = (d) => { const before = shot(); [order[k], order[k + d]] = [order[k + d], order[k]]; stack = order; commit(before); c.sec.scrollIntoView({ block: 'nearest' }); };
     return [...list.map((pick) => ({ pick })), ...(list.length && !s ? ['-'] : []), ...(s ? [{ row: [{ t: 'Move up', off: !k, do: () => swap(-1) }, { t: 'Move down', off: k === order.length - 1, do: () => swap(1) }] }, '-'] : []),
-      { t: 'Appearance', do: () => looks(c) }, { t: 'Connections', do: () => connections(c, c.sec.querySelector(s ? '.fed' : '.m')) }, { t: 'Duplicate', k: cmd('D'), do: () => copy([id]) }, { t: i.shut ? 'Open it up' : 'Collapse to its title', k: 'C', do: () => flag([id], 'shut') }, ...(s ? [] : [{ t: i.locked ? 'Unlock' : 'Lock in place', k: 'L', do: () => flag([id], 'locked') }]),
+      ...(tunes.has(c) ? [{ t: 'Settings', do: () => tunes.open(c) }] : []), { t: 'Appearance', do: () => looks(c) }, { t: 'Connections', do: () => connections(c, c.sec.querySelector(s ? '.fed' : '.m')) }, { t: 'Duplicate', k: cmd('D'), do: () => copy([id]) }, { t: i.shut ? 'Open it up' : 'Collapse to its title', k: 'C', do: () => flag([id], 'shut') }, ...(s ? [] : [{ t: i.locked ? 'Unlock' : 'Lock in place', k: 'L', do: () => flag([id], 'locked') }]),
       { t: big === id ? 'Back to its size' : 'Enlarge', k: 'E', do: () => enlarge(id) }, ...(c.v.png ? [{ t: 'Save picture', off: !!i.shut && big !== id, do: () => picture(c) }] : []), '-', ...(s ? [] : [{ t: 'Bring to front', do: () => front(id) }]), { t: 'Remove', k: mac ? 'Delete' : 'Del', do: () => remove([id]) }];
   }
 

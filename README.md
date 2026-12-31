@@ -44,6 +44,11 @@ Each view is a module you can put anywhere:
 
 **Events.** Open a table of event times next to an EEG or fMRI recording to see what happens after each kind of event. **Event times** shows them, and passes the kind you click along a cable. Under **Events** in the side panel you can correct a time offset, choose the baseline, and set how big a swing makes a trial bad. Every EEG view says how many trials were used and how many were dropped.
 
+**⋯ → Settings** changes how one module works things out: the width of steps, smoothing, time windows, and how strict a check is. Each setting has a plain explanation, a unit, and the range it was tested in. Changed modules say what was changed, with a **Reset** beside it, and so do exports.
+
+- Outside the tested range the answer becomes "Rough guide", because nobody knows how often it's wrong there.
+- Trying many settings and keeping the best makes luck look real. The page says so, but can't correct for it.
+
 **Compare** asks whether B is different from A. Choose what to compare, then what A and B are: two trial types, two kinds of event, or two stretches of time. Pick them in the module, or plug in cables from Tuning curve, Event times or Time stretch. It shows A, B, both, or the difference, which is always B minus A.
 
 - It can compare firing rates, one neuron's response to trials, connections, a region's strongest links, links or responses on the 3D brain, regions' responses to events, the EEG after events, the EEG spectrum and the scalp map.
@@ -60,6 +65,7 @@ Each view is a module you can put anywhere:
 
 **⋯ → Appearance** changes how one module looks: title, colors, line thickness, gridlines, legend, the ends of its axis, color map, units and a note. Each view offers only what makes sense for it, and none of it changes a result.
 
+- **Chart style** swaps lines, dots and bars where that suits the view, and some axes can be logarithmic. The module then says so, and says that zero can't be drawn on it.
 - If an axis doesn't start at zero, cuts off values, or a color map stops early, the module says so, and so do saved pictures and the "How sure?" export.
 - "How sure?" can shrink to its mark, but not be hidden. Saved pictures always have the full line.
 - **Copy look to** gives the same look to other modules.
@@ -127,6 +133,7 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - Compare: every difference is B minus A with a 95% interval. Numbers for each neuron, region or electrode use Welch's t, adjusted for everything compared. Curves and maps shuffle the labels 400 times and judge touching points together. When one kind of trial comes in runs, each run counts once, or whole runs are shuffled, and with too few runs the page gives no verdict. Two correlations are compared on Fisher's z, counting independent samples in each stretch, with Zou's (2007) interval for the difference.
 
   Measured on made-up data with nothing different (`python/measure/compare.py`): false alarms were 1 to 6% for rates, one neuron's response, EEG after events and spectra, 0 to 6% for scalp maps, links and activation. In runs they were 1 to 6%, but a real EEG difference was found only 40 to 48% of the time there, because runs leave fewer ways to shuffle. Two single stretches of a neuron that slowly drifts gave a false difference up to 100% of the time, which is why they are never called clear.
+- Settings: each was measured on made-up data at every value on offer, one at a time (`python/measure/settings.py` and `pairs.mjs`). The tested ranges are those where false alarms stayed at 8% or less in every kind of noise tried, or a band held the truth at least 92% of the time. What fell outside: steps under 10 ms in Response to trials (the band missed the truth 9 to 16% of the time), a rhythm cutoff under 3% (up to 31% false alarms) and rhythms searched up to 150 Hz (30%).
 - EEG and fMRI: log band power, convolved with the standard blood response, correlated with each region. p values are adjusted for false discovery rate across every rhythm, electrode and region.
 
 **Limits**
@@ -234,7 +241,7 @@ python3 python/tests/test_engine.py    # needs numpy, scipy, scikit-learn, netwo
 python3 python/tests/test_neurons.py   # needs h5py and scipy too
 python3 python/tests/test_sure.py      # intervals and false alarms on known answers
 python3 python/tests/test_events.py    # events, average responses, the cluster test and the fMRI model
-node --test tests/*.test.mjs           # canvas layout, saved layouts, cables, each module's choices, pair statistics, the model neuron, "How sure?" and themes
+node --test tests/*.test.mjs           # canvas layout, settings, saved layouts, cables, each module's choices, pair statistics, the model neuron, "How sure?" and themes
 python3 tests/e2e/workbench_e2e.py     # clicks through the workbench (needs playwright and Chrome)
 python3 python/tests/test_compare.py   # comparing two conditions
 python3 tests/all.py                   # all of these at once, side by side
