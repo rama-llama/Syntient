@@ -7,7 +7,7 @@ const top = (tool, what, need, differs) => `"""${one(what)}, in ${CHECKED[tool][
 
 Written by NeuroBridge (https://github.com/rama-llama/Syntient).
 
-NOT YET RUN. Nobody has run this script yet. Its functions were checked against ${CHECKED[tool][0]} ${CHECKED[tool][1]}, but expect to fix something.
+NOT YET RUN. Nobody has run this script yet. ${tool === 'neuron' ? `It was written for NEURON ${CHECKED.neuron[1]}, whose own parts are compiled, so they couldn’t be checked.` : `Its functions were checked against the source of ${CHECKED[tool].join(' ')}.`} Expect to fix something.
 Needs: ${need}
 
 What will differ from NeuroBridge:

@@ -33,7 +33,7 @@ def tools(p):
 
     def page(**k):
         g = chrome.new_context(viewport=dict(width=1440, height=900), accept_downloads=True, **k).new_page()
-        g.on("pageerror", lambda e: problems.append(str(e)))
+        g.on("pageerror", lambda e: problems.append(f"{e} {(e.stack or str())[:600]}"))
         g.on("console", lambda m: problems.append(m.text) if m.type in ("error", "warning") and "GPU stall" not in m.text and "willReadFrequently" not in m.text and "Failed to load" not in m.text else None)
         return g
 

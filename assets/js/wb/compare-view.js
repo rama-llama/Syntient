@@ -1,11 +1,11 @@
 // Compare: is B different from A? One module with an A plug and a B plug, and "What changed most?", which ranks what it finds.
 // The statistics are in python/neurobridge/compare.py. Every difference is B minus A.
-import { rgb, css, theme } from './color.js?v=25';
-import { niceTicks } from '../plot.js?v=25';
-import { BAND, axes, clock, ink, line, marker, num, pval, raster, scalp, text, esc } from './panels.js?v=25';
-import { condColor, twin } from './neurons.js?v=25';
-import { result } from './choices.js?v=25';
-import { whatOf } from './cables.js?v=25';
+import { rgb, css, theme } from './color.js?v=26';
+import { niceTicks } from '../plot.js?v=26';
+import { BAND, axes, clock, ink, line, marker, num, pval, raster, scalp, text, esc } from './panels.js?v=26';
+import { condColor, twin } from './neurons.js?v=26';
+import { result } from './choices.js?v=26';
+import { whatOf } from './cables.js?v=26';
 
 let S;
 export function connect(state) { S = state; }
