@@ -1,31 +1,31 @@
-import { startEngine } from './engine.js?v=20';
-import { Brain3D } from './brain3d.js?v=20';
-import * as P from './panels.js?v=20';
-import * as U from './neurons.js?v=20';
-import * as W from './model-views.js?v=20';
-import * as X from './event-views.js?v=20';
-import * as C from './compare-view.js?v=20';
-import * as Q from './clean-view.js?v=20';
-import * as L from './lfp-view.js?v=20';
-import * as H from './sure.js?v=20';
-import { loadModel } from './model.js?v=20';
-import { loadPairs } from './pairs.js?v=20';
-import { createCanvas } from './canvas.js?v=20';
-import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=20';
-import { KIND, inputs } from './cables.js?v=20';
-import { createRuns } from './runs.js?v=20';
-import { closeMenu, el, phone } from './menus.js?v=20';
-import { SKETCH } from './sketches.js?v=20';
-import { closePanel, panelKind, syncPanel } from './panel.js?v=20';
-import { INK, lookPanel } from './look-panel.js?v=20';
-import { tunePanel } from './tune-panel.js?v=20';
-import * as T_ from './tune.js?v=20';
-import { themes } from './theme-panel.js?v=20';
-import { KEYS, createKeys } from './keys.js?v=20';
-import { openKeys } from './keys-panel.js?v=20';
-import { createCommands } from './commands.js?v=20';
-import * as Y from './spaces.js?v=20';
-import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=20';
+import { startEngine } from './engine.js?v=21';
+import { Brain3D } from './brain3d.js?v=21';
+import * as P from './panels.js?v=21';
+import * as U from './neurons.js?v=21';
+import * as W from './model-views.js?v=21';
+import * as X from './event-views.js?v=21';
+import * as C from './compare-view.js?v=21';
+import * as Q from './clean-view.js?v=21';
+import * as L from './lfp-view.js?v=21';
+import * as H from './sure.js?v=21';
+import { loadModel } from './model.js?v=21';
+import { loadPairs } from './pairs.js?v=21';
+import { createCanvas } from './canvas.js?v=21';
+import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=21';
+import { KIND, inputs } from './cables.js?v=21';
+import { createRuns } from './runs.js?v=21';
+import { closeMenu, el, phone } from './menus.js?v=21';
+import { SKETCH } from './sketches.js?v=21';
+import { closePanel, panelKind, syncPanel } from './panel.js?v=21';
+import { INK, lookPanel } from './look-panel.js?v=21';
+import { tunePanel } from './tune-panel.js?v=21';
+import * as T_ from './tune.js?v=21';
+import { themes } from './theme-panel.js?v=21';
+import { KEYS, createKeys } from './keys.js?v=21';
+import { openKeys } from './keys-panel.js?v=21';
+import { createCommands } from './commands.js?v=21';
+import * as Y from './spaces.js?v=21';
+import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=21';
 
 const $ = (id) => document.getElementById(id);
 const { esc, num, clock } = P;
@@ -149,7 +149,7 @@ const VIEWS = [
   { id: 'types', kind: NEU, title: 'Cell types', ask: 'Which neurons have narrow, fast spikes?', w: 4, h: 3, p: U.types, foot: () => 'Up: spikes per second, on a logarithmic axis. Narrow is under 0.4 ms.', uses: ['unit'], lack: () => (S.res?.neu && S.res.neu.width.some((v) => v !== null) ? '' : 'Needs spike waveforms with a sampling rate.'), help: 'Narrow spikes with high rates are often fast-spiking inhibitory neurons, and broad ones are often excitatory. It’s a useful guess, not proof. Click a dot to choose that neuron.' },
   { id: 'lfpraw', kind: LFP, of: NEU, title: 'Brain waves', ask: 'What do the slow waves look like while it fires?', tone: 'eeg', w: 8, h: 3, p: L.raw, uses: ['unit', 'lfp'], clock: true, lack: waves, help: 'The local field potential (LFP): slow voltage around each electrode, made by many cells at once. Each line is a channel, and the marks at the top are the neuron’s spikes. Click a line to choose that channel.' },
   { id: 'around', kind: LFP, of: NEU, title: 'Wave around spikes', ask: 'What does the wave do when it fires?', tone: 'eeg', w: 4, h: 3, p: L.around, foot: () => html(swatch('var(--eeg)', 'average wave') + swatch('var(--plot-axis)', 'chance')), uses: ['unit', 'lfp'], lack: waves, help: 'The wave, averaged with every spike lined up at zero. Outside the grey band, the wave and the spikes are linked. A sharp dip exactly at zero is often the spike itself, leaking into the electrode.' },
-  { id: 'follows', kind: LFP, of: NEU, title: 'Rhythms it follows', ask: 'Which brain waves do its spikes follow?', tone: 'neu', w: 5, h: 3, p: L.follows, foot: () => html(swatch('var(--neu)', 'with 95% interval') + '<span>dashed: what chance reaches</span>'), uses: ['unit', 'lfp'], lack: waves, help: 'For each rhythm, how alike the moments are at which spikes land in the wave. 0 means no link. Dots pass the test. Hollow dots pass, but may be the neuron’s own spikes leaking in. Click a rhythm to see it in Preferred phase, and click it again to let go.' },
+  { id: 'follows', kind: LFP, of: NEU, title: 'Rhythms it follows', ask: 'Which brain waves do its spikes follow?', tone: 'neu', w: 5, h: 3, p: L.follows, foot: () => html(swatch('var(--neu)', 'with 95% interval') + '<span>dashed: what chance reaches</span>'), uses: ['unit', 'lfp'], lack: waves, help: 'For each rhythm, how alike the moments are at which spikes land in the wave. 0 means no link. Dots pass the test. Hollow dots pass, but may be made of spikes instead of a wave. Click a rhythm to see it in Preferred phase, and click it again to let go.' },
   { id: 'phases', kind: LFP, of: NEU, title: 'Preferred phase', ask: 'Where in the wave does it fire?', tone: 'neu', w: 4, h: 3, p: L.phases, foot: phaseFoot, uses: ['unit', 'lfp'], lack: waves, help: 'How many spikes land at each part of the wave, which is drawn on top. The same turn is shown twice, so a peak at the edge isn’t cut in half. The line is the average moment, and the shading its 95% interval.' },
   { id: 'score', kind: MOD, title: 'Model scorecard', ask: 'What does a simple model neuron explain, and what does it miss?', w: 4, h: 4, custom: scorePanel, uses: ['unit', 'model', 'group'], help: `A simple neuron is fitted to this one and run ${W.REPEATS} times. The bar is where 99% of runs should land, and the dot is the recording. A dot outside the bar means the real neuron probably does something the model can’t. By luck alone, even the right model misses 2 or 3 checks in 100. The model is told only the average response, from half the trials.` },
   { id: 'twin', kind: MOD, title: 'Model next to recording', ask: 'Does the model answer trials like the real neuron?', w: 5, h: 4, p: W.twin, foot: (my, p) => html(p.foot()), uses: ['unit', 'model', 'group'], lack: trials, help: 'The same trials twice: recorded spikes on top, one run of the model below. The lines compare their averages, using only trials that were held back from the model. The band is where 95% of runs fall.' },
@@ -662,6 +662,8 @@ with open("model_spikes.csv", "w") as f:
 print("Saved model_spikes.csv")
 `;
 }
+// Made again each time it's opened: answers that arrive after the main results, such as a comparison, belong in it too
+$('export-menu').querySelector('summary').addEventListener('click', () => { if (S.res && !$('export-menu').open) exportMenu(); });
 function exportMenu() {
   const m = $('export-list'); m.replaceChildren(); const add = (t, d, fn) => m.append(el('button', { type: 'button', onclick: async () => { $('export-menu').open = false; try { await fn(); } catch (e) { note(e.message); } } }, el('b', { textContent: t }), el('span', { textContent: d })));
   const i = S.info; if (!S.res) return;
@@ -823,6 +825,7 @@ function everything() {
   for (const l of $('side').querySelectorAll('label')) { const e = l.control; if (!e || !l.textContent.trim()) continue; const name = [...l.childNodes].filter((n) => n.nodeType === 3 || n.tagName !== 'OUTPUT').map((n) => (n.nodeType === 3 ? n.textContent : ['SELECT', 'INPUT'].includes(n.tagName) ? '' : n.textContent)).join(' ').trim(), box = e.closest('details, section'), away = e.closest('[hidden]'); add('Side panel', name, () => { if (phone()) sheet('side'); else if (panels.hidden) movePanel({ hidden: false }); for (let d = e.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; e.focus(); }, { about: box?.querySelector('summary, h2')?.textContent.trim() || '', off: !any ? need : away ? 'Add a view that uses it first' : '' }); }
   if (any) for (const w of space().list) add('Workspaces', w.name, () => openSpace(w.id), { words: 'workspace switch open', off: w.id === space().now ? 'Open now' : '' }); for (const [t, fn, about] of [['New workspace', () => addSpace('Workspace'), 'An empty canvas'], ['Copy this workspace', () => addSpace(nowSpace().name, structuredClone(canvas.saved))], ['Rename this workspace', renameSpace], ['Delete this workspace', removeSpace], ['Export this workspace', sendSpace, 'The layout and settings, never your data'], ['Import a workspace', () => spaceFile.click()]]) add('Workspaces', t, fn, { about, off: any ? '' : need });
   const T = globalThis.neuroTheme; for (const [k, t] of [['auto', 'Match my computer'], ['dark', 'Dark'], ['light', 'Light']]) add('Theme', t, () => T.setMode(k), { words: 'theme mode', off: T.pick === k ? 'In use' : '' }); for (const [id, t] of [...Object.entries(T.LOOKS), ...T.mine.map((m) => [m.id, m.name])]) add('Theme', t, () => T.choose(id), { words: 'theme color colour', off: T.use === id ? 'In use' : '' }); add('Theme', 'Edit this theme', () => { closeGallery(); themed.editor($('cmd-btn')); }, { words: 'colors text size fonts' });
+  if (any && S.res) exportMenu();
   if (any) for (const b of $('export-list').querySelectorAll('button')) add('Export', b.querySelector('b').textContent, () => b.click(), { about: b.querySelector('span').textContent, words: 'export save download csv' });
   return out;
 }

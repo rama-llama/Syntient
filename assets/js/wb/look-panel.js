@@ -1,8 +1,8 @@
 // The panel for how one module looks: its title, colors, lines, axis and a note. styles.js says what each view can change.
-import { el, menu } from './menus.js?v=20';
-import { APART, DATA, LINES, apart, contrast, nearest } from './check.js?v=20';
-import { LOOK, MAPS, cleanStyle, mapKind, shared } from './styles.js?v=20';
-import { closePanel, color, hint, more, number, openPanel, panelKind, range, row, section, seg, text, tick } from './panel.js?v=20';
+import { el, menu } from './menus.js?v=21';
+import { APART, DATA, LINES, apart, contrast, nearest } from './check.js?v=21';
+import { LOOK, MAPS, cleanStyle, mapKind, shared } from './styles.js?v=21';
+import { closePanel, color, hint, more, number, openPanel, panelKind, range, row, section, seg, text, tick } from './panel.js?v=21';
 
 export const INK = { neu: '--neu', mate: '--mate', quiet: '--spike-quiet', trial: '--trial-line', model: '--model', fmri: '--fmri', eeg: '--eeg' };
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();

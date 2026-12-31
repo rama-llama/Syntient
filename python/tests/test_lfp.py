@@ -131,8 +131,10 @@ class Sample(unittest.TestCase):
             self.assertGreaterEqual(q["apart"], lfp.NEAR)
             pack(q)
         slow = [q for q in mid if not fast[q] and len(s.neu["units"][q]["spikes"]) > 500][:6]
-        hits = [(s.spikes_and_waves(u, f["clear"][u])["p"][:16] < 0.05).any() for u in slow]
-        self.assertLessEqual(sum(hits), 1)
+        def hit(u):                                                           # under 50 Hz: the page calls nothing above that clear
+            q = s.spikes_and_waves(u, f["clear"][u])
+            return (q["p"][q["f"] < f["fast"]] < 0.05).any()
+        self.assertLessEqual(sum(map(hit, slow)), 1)
 
     def test_its_own_spikes_leak_in(self):
         s, f = self.s, self.info["neu"]["lfp"]
