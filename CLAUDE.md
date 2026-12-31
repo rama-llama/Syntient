@@ -39,7 +39,7 @@ Static site, no build step, ES modules.
 - `app.js`: the `VIEWS` list (every view), `KINDS`, `STARTS` (starter sets), side controls and exports.
 - `neurons.js`, `panels.js` (fMRI and EEG), `model-views.js`: how views draw. Each has `draw(g, w, h)` and may have `hover`, `click`, `drag`. Every card gets its own copy, with its choices in `this.my`.
 - `model.js`: fitting, running and scoring the model neuron. `python/neurobridge/model.py` is the slow reference it's checked against.
-- `sure.js`: the "How sure?" line under every view. It only puts words to numbers. The statistics are in `python/neurobridge/sure.py`, fetched when a view on the canvas needs them (`FROM`, `CALL`). Levels: `yes` clear, `no` not clear, `none` tested and nothing found, `raw` as recorded, `rough` no honest number, `wait`.
+- `sure.js`: the "How sure?" line under every view. It only puts words to numbers. The statistics are in `python/neurobridge/sure.py`, fetched when a view on the canvas needs them (`needs`). Levels: `set` a filter or stretch, which is a choice, `yes` clear, `no` not clear, `none` tested and nothing found, `raw` as recorded, `rough` no honest number, `wait`.
 - `assets/css/theme.css`: every color, font and corner, for dark and light. Styles, canvas and WebGL drawings and saved pictures all read it (`color.js`, `refreshInk` in `panels.js`), and a test fails if a color is set anywhere else. `theme.js` picks the theme, keeps people's own changes on top of it, and fires `themechange`, which repaints without recalculating.
 - `check.js`: contrast, color blindness, and the closest color that works. The theme editor and the tests use the same rules.
 - `panel.js`: the settings panel beside the canvas (a sheet on phones). `theme-panel.js` is the theme editor. `look-panel.js` is one module's look, and `styles.js` says what each view can change.
@@ -108,7 +108,7 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
 - Patchbay step 1: the new look on every page, with dark, light and match-my-computer
 - Patchbay step 2a: the free canvas. Move, zoom, align, group, lock, collapse, duplicate and undo, choices kept with each card, and a phone layout
-- Patchbay step 3a: eight themes, a theme editor with warnings and fixes, theme files, and a look for each module
+- Patchbay step 3a: eight themes, a theme editor with warnings and fixes, theme files, and a look for each module. Asked for but not built: chart styles (such as bars for lines) and log axes
 - Patchbay step 2b: cables. fMRI and EEG filters, stretches of time and trial types, each with its own kept results. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
 
 **On the `accounts` branch, not merged**
