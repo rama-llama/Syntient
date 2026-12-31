@@ -271,5 +271,71 @@ class Sample(unittest.TestCase):
             s.analyze(**kw)
 
 
+
+class Parts(unittest.TestCase):
+    """Results are kept for each set of settings, so filters and stretches of time can be used side by side."""
+
+    def setUp(self):
+        self.s = Session()
+        self.s.load_sample()
+        self.r = self.s.analyze()
+
+    def test_same_as_a_full_analysis(self):
+        r = self.s.analyze(lo=0.02, hi=0.06, eeg_lo=2, reref=False)
+        t = Session()
+        t.load_sample()
+        for k in ("fmri", "eeg", "coupling"):
+            q = t.part(k, lo=0.02, hi=0.06, eeg_lo=2, reref=False)["out"]
+            for name in q:
+                if isinstance(q[name], np.ndarray):
+                    np.testing.assert_array_equal(q[name], r[k][name])
+        self.assertIs(self.s.part("fmri", lo=0.02, hi=0.06)["out"], r["fmri"])           # not worked out again
+        self.assertEqual(self.s.table("connectivity", dict(lo=0.01, hi=0.1))["text"], t.table("connectivity", {})["text"])
+
+    def test_filtered_eeg_reaches_everything(self):
+        plain, cut = self.r["eeg"], self.s.part("eeg", eeg_lo=8, eeg_hi=13, cut=True)["out"]
+        self.assertEqual([round(b["left"], 2) for b in cut["bands"]], [0, 0, 1, 0, 0])
+        self.assertTrue(all(b["left"] == 1 for b in plain["bands"]))
+        beta = plain["f"] > 20
+        self.assertLess((cut["psd"][:, beta] / plain["psd"][:, beta]).max(), 0.01)
+        mid = (plain["f"] >= 9.5) & (plain["f"] <= 11.5)
+        np.testing.assert_allclose(cut["psd"][:, mid], plain["psd"][:, mid], rtol=0.05)
+        c = self.s.part("coupling", eeg_lo=8, eeg_hi=13, cut=True)["out"]
+        self.assertTrue((c["q"][[0, 1, 3, 4]] == 1).all() and (c["r"][0] == 0).all())
+        self.assertGreater((c["q"][2] < 0.05).sum(), 100)
+
+    def test_a_stretch_is_the_same_moments(self):
+        e, w = self.r["eeg"], self.s.part("eeg", stretch=[60, 180])["out"]
+        self.assertEqual((w["t0"], w["spec"].shape[1]), (60, 60))
+        np.testing.assert_allclose(w["spec"][:, 2:-2], e["spec"][:, 32:88], atol=1e-5)
+        f = self.s.part("fmri", stretch=[60, 180])["out"]
+        x = signal.detrend(self.s.fmri["ts"][:, 30:90].astype(float))
+        b, _ = signal.dct_band(60, 2.0, 0.01, 0.1)
+        np.testing.assert_allclose(f["ts"], signal.zscore(signal.project(x, b)), atol=1e-9)
+        self.assertLess(f["neff_mid"], self.r["fmri"]["neff_mid"] / 2)                   # less data, less certain
+        self.assertEqual(self.s.part("coupling", stretch=[60, 180])["out"]["volumes"], 60)
+        self.assertAlmostEqual(self.s.window_fc(100, 60, dict(stretch=[60, 180]))["start"], 70)
+        for bad in (dict(stretch=[0, 20]), dict(stretch=[0, 100], hi=0.04)):
+            with self.assertRaisesRegex(ValueError, "longer"):
+                self.s.part("fmri", **bad)
+        with self.assertRaises(ValueError):
+            self.s.part("everything")
+
+    def test_opening_a_file_forgets_old_results(self):
+        self.s.load_sample("neurons")
+        self.assertFalse(any(k[0] == "fmri" for k in self.s._parts))
+        g = "gratings/direction"
+        n, w = self.s.part("neu", group=g)["out"], self.s.part("neu", group=g, stretch=[30, 150])["out"]
+        a, z = w["trials"]["start"], n["trials"]["start"]
+        np.testing.assert_allclose(a, z[(z >= 30) & (n["trials"]["stop"] <= 150)])           # still on the recording's clock
+        s = self.s.neu["units"][4]["spikes"]
+        self.assertAlmostEqual(w["rate"][4], ((s >= 30) & (s < 150)).sum() / 120)
+        self.assertIsNone(self.s.part("neu", group=g, stretch=[30, 36])["out"]["trials"])
+        self.assertTrue(self.s.neuron_sure(2, None, stretch=[30, 33.0 + 3])["few"])
+        q = self.s.neuron_sure(4, g)
+        self.assertEqual(len(q["change_by"]), 8)
+        self.assertAlmostEqual(sum(c["value"] * c["trials"] for c in q["change_by"]) / 160, q["change"]["value"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import * as K from '../assets/js/wb/cables.js';
 import * as L from '../assets/js/wb/layout.js';
 import { choices } from '../assets/js/wb/choices.js';
+import { createRuns, keyOf } from '../assets/js/wb/runs.js';
 
 const NEU = { trials: true, fmri: false, eeg: false, both: false }, SCAN = { trials: false, fmri: true, eeg: true, both: true };
 const card = (id, from, set = {}) => ({ id, view: id.replace(/-\d+$/, ''), x: 0, y: 0, w: 300, h: 200, z: 0, set, ...(from && { from }) });
@@ -18,7 +19,7 @@ test('cables: a view has inputs only for what it uses with the settings it has',
 });
 test('cables: every view on the canvas has rules', () => {
   const app = fs.readFileSync(new URL('../assets/js/wb/app.js', import.meta.url), 'utf8'), views = [...app.matchAll(/^  \{ id: '(\w+)', kind: (\w+)/gm)]; assert.ok(views.length >= 28);
-  for (const [, v, kind] of views) { assert.ok(K.GIVES[v], `${v} has no outputs listed`); const first = K.inputs(v, kind === 'NEU' || kind === 'MOD' ? NEU : SCAN)[0]; assert.equal(first.kind, { NEU: 'spikes', MOD: 'spikes', F: 'fmri', E: 'eeg', BOTH: 'fmri' }[kind], v); assert.ok(first.need); }
+  for (const [, v, kind] of views) { assert.ok(K.GIVES[v], `${v} has no outputs listed`); if (v === 'stretch') { assert.deepEqual(K.inputs(v, SCAN), []); continue; } const first = K.inputs(v, kind === 'NEU' || kind === 'MOD' ? NEU : SCAN)[0]; assert.equal(first.kind, { NEU: 'spikes', MOD: 'spikes', F: 'fmri', E: 'eeg', BOTH: 'fmri', TOOL: { bold: 'fmri', waves: 'eeg' }[v] }[kind], v); assert.ok(first.need); }
 });
 test('cables: what can’t connect says why, in plain words', () => {
   const items = [card('from-neu'), card('raster'), card('tuning', { spikes: 'raster' }), card('gaps', { spikes: 'tuning' }), card('pair', { spikes: 'raster' }), card('score')], w = world(items), no = (f, k, t, p) => K.refuse(w, { id: f, kind: k }, { id: t, port: p });
@@ -63,4 +64,37 @@ test('cables: curves start and end at the ports, and hang', () => {
 test('cables: tidying puts recordings in a column on the left, clear of everything', () => {
   const src = { ...card('from-neu'), w: 240 }, l = L.tidy([card('raster'), { ...card('gaps'), x: 50 }, { ...src, x: 700, y: 90 }, { ...card('psd'), x: 9 }], 1200), s = l.find((i) => i.id === 'from-neu'), rest = l.filter((i) => i !== s);
   assert.equal(l.length, 4); assert.ok(rest.every((i) => i.x >= s.x + s.w + 40)); assert.equal(s.y, Math.min(...rest.map((i) => i.y)));
+});
+
+const ALL = { ...SCAN, trials: true, type: true, time: true };
+test('cables: trial types and stretches of time only show where they are of use', () => {
+  assert.equal(ids(K.inputs('response', { ...NEU, type: true, time: true })), 'spikes trials type? time?'); assert.equal(ids(K.inputs('raster', ALL)), 'spikes trials?'); assert.equal(ids(K.inputs('matrix', ALL)), 'fmri time?'); assert.equal(ids(K.inputs('twin', { ...NEU, type: true })), 'spikes trials model? type?');
+  assert.deepEqual(K.outputs('tuning', NEU), ['spikes', 'type']); assert.deepEqual(K.outputs('stretch', NEU), ['time']); assert.deepEqual(K.outputs('bold', SCAN), ['fmri']);
+  const w = world([card('from-fmri'), card('bold'), card('bold-2'), card('matrix'), card('signal'), card('stretch'), card('tuning'), card('raster')], ALL), no = (f, k, t, p) => K.refuse(w, { id: f, kind: k }, { id: t, port: p });
+  for (const a of [['bold', 'fmri', 'matrix', 'fmri'], ['from-fmri', 'fmri', 'bold', 'fmri'], ['stretch', 'time', 'matrix', 'time']]) assert.equal(no(...a), '', a);
+  assert.match(no('bold', 'fmri', 'bold-2', 'fmri'), /don’t stack/); assert.match(no('matrix', 'fmri', 'bold', 'fmri'), /works on the recording itself/); assert.match(no('stretch', 'time', 'raster', undefined), /always uses the whole recording/); assert.match(no('tuning', 'type', 'raster', undefined), /doesn’t look at one type/); assert.match(no('matrix', 'fmri', 'stretch', undefined), /nothing plugs into it/);
+});
+test('cables: plugging in a filter keeps a card’s own region, and saved links to the wrong place are dropped', () => {
+  const m = card('matrix', null, { region: 4 }); assert.deepEqual(K.relink(m, 'fmri', 'bold').set, { region: 4 }); assert.deepEqual(K.relink(m, 'fmri', 'signal').set, {});
+  const known = ['matrix', 'bold', 'stretch', 'raster', 'signal', 'tuning', 'response'], got = Object.fromEntries(L.restore({ items: [card('bold', { fmri: 'matrix' }), card('matrix', { fmri: 'bold', time: 'stretch' }), card('stretch'), card('raster', { time: 'stretch' }), card('response', { type: 'tuning', time: 'off' }), card('tuning')] }, known).items.map((i) => [i.id, i.from]));
+  assert.deepEqual(got, { bold: undefined, matrix: { fmri: 'bold', time: 'stretch' }, stretch: undefined, raster: undefined, response: { type: 'tuning' }, tuning: undefined });
+});
+test('cables: settings travel along the cables, and only through them', () => {
+  const kept = new Map(), base = { lo: 0.01, hi: 0.1, gsr: false, kind: 'correlation', density: 0.1, eeg_lo: 1, eeg_hi: 40, reref: true, offset: 0, group: 'g/x' };
+  const S = { unit: 0, region: 1, elec: 0, band: 2, opt: {}, duration: 100, base, recs: { fmri: { data: 'plain' } }, res: { fmri: 'plain', coupling: {} }, runs: { get: (k, s) => { const v = { data: `${k} ${s.lo}-${s.hi} ${s.stretch || ''}` }; kept.set(k, v); return v; } } };
+  let items = [card('bold', null, { hi: 0.05 }), card('matrix', { fmri: 'bold' }, { region: 7 }), card('signal', { fmri: 'matrix' }), card('ring'), card('stretch', null, { part: [20, 60] }), card('strongest', { fmri: 'bold', time: 'stretch' }), card('waves')]; const cards = {};
+  for (const { id, view } of items) { const me = () => items.find((i) => i.id === id); cards[id] = choices(S, () => me().set, id, (p) => cards[K.above(items, me(), p)?.id] || null, () => me().from, view); }
+  const { bold, matrix, signal, ring, strongest, stretch, waves } = cards;
+  assert.deepEqual([bold.settings.hi, matrix.settings.hi, signal.settings.hi, ring.settings.hi], [0.05, 0.05, 0.05, 0.1]); assert.equal(ring.res, S.res); assert.equal(matrix.res.fmri, 'fmri 0.01-0.05 ');
+  assert.deepEqual([matrix.region, signal.region, strongest.region, signal.via('region').act, strongest.via('region')], [7, 7, 1, 'matrix', null]);        // a filter doesn't choose a region, and what's behind it does
+  assert.deepEqual(strongest.stretch, [20, 60]); assert.equal(strongest.res.fmri, 'fmri 0.01-0.05 20,60'); assert.equal(matrix.stretch, null); assert.equal(waves.settings.cut, true); assert.equal(bold.settings.cut, undefined);
+  items = items.map((i) => (i.id === 'stretch' ? { ...i, set: {} } : i)); assert.equal(stretch.whole, true); assert.equal(strongest.stretch, null); items = items.map((i) => (i.id === 'bold' ? K.relink(i, 'fmri', 'off') : i)); assert.deepEqual([matrix.on('fmri'), signal.on('fmri'), ring.on('fmri')], [false, false, true]);
+});
+test('results: kept per setting, shared, and late ones never land in the wrong place', async () => {
+  const calls = [], wait = []; const R = createRuns((name, a) => { calls.push(a); return new Promise((ok, no) => wait.push({ a, ok, no })); }, 2), s = { lo: 0.01, hi: 0.1, kind: 'correlation', group: 'g', offset: 0 }, t = { ...s, hi: 0.05 };
+  const a = R.load('fmri', s), b = R.load('fmri', t), again = R.load('fmri', { ...s, group: 'other', eeg_lo: 5 }); assert.equal(calls.length, 2); assert.equal(again, a);      // what a part doesn't rest on doesn't matter
+  wait[1].ok({ out: { n: 'narrow' } }); await b; assert.equal(R.get('fmri', s).data, null); assert.equal(R.get('fmri', t).data.n, 'narrow'); wait[0].ok({ out: { n: 'wide' } }); assert.equal((await a).data.n, 'wide'); assert.notEqual(R.get('fmri', s).data.v, R.get('fmri', t).data.v);
+  assert.equal(await R.load('fmri', t), R.get('fmri', t)); assert.equal(calls.length, 2); assert.notEqual(keyOf('neu', s), keyOf('neu', { ...s, stretch: [1, 9] })); assert.equal(keyOf('coupling', { ...s, eeg_lo: 1 }), keyOf('coupling', { ...s, eeg_lo: 2 })); assert.notEqual(keyOf('coupling', { ...s, cut: true, eeg_lo: 1 }), keyOf('coupling', { ...s, cut: true, eeg_lo: 2 }));
+  const bad = R.load('eeg', s); wait[2].no(new Error('too short')); assert.equal((await bad).error, 'too short'); const late = R.load('neu', s); R.clear(); wait[3].ok({ out: { n: 1 } }); await late; assert.equal(R.get('neu', s), null); assert.equal((await late).data, null);   // a new recording was opened meanwhile
+  for (let k = 0; k < 6; k++) { const p = R.load('fmri', { ...s, lo: k }); wait.at(-1).ok({ out: {} }); await p; } R.trim(new Set([R.get('fmri', { ...s, lo: 0 })])); assert.equal(R.size, 3); assert.ok(R.get('fmri', { ...s, lo: 0 }) && R.get('fmri', { ...s, lo: 5 }) && !R.get('fmri', { ...s, lo: 2 }));
 });

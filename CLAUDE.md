@@ -44,25 +44,28 @@ Static site, no build step, ES modules.
 - `site.css` is shared by all pages, `workbench.css` is the Workbench's. Lesson 1's opening is `lif-parts.js`.
 - `canvas.js`: cards on a plane that slides and zooms: selecting, groups, undo, keys, touch, saving. `layout.js`: its rules, as pure functions. `menus.js`: icons and the pop-up menu, a sheet on phones. `sketches.js`: small drawings for the "Add a view" list.
 - `cables.js`: what can plug into what and why not, as pure functions. `wires.js` draws the cables and ports and handles dragging, menus and the phone's text line.
-- `choices.js`: what each card has chosen. `S` in `app.js` holds only what's shared: the recording, results (`S.found`), the time, and the side panel's choices.
+- `runs.js`: results kept for each part (fmri, eeg, neu, coupling) and the settings it rests on (`RESTS`, the same as `PARTS` in `session.py`). Cards share them, a change only asks for what's downstream, and late answers stay in the record that asked.
+- `choices.js`: what each card has chosen, and the settings that reach it along its cables (`cuts`, `stretch`, `settings`, `res`). `S` in `app.js` holds only what's shared: the recording, the side panel's settings and results (`base`, `recs`, `res`), and the time.
 
-**Adding a view:** write its drawing code, add an entry to `VIEWS` with `ask`, `help` and `uses`, add a sketch, list its inputs and outputs in `cables.js`, add its answer to `VERDICT` in `sure.js` (a test fails without one), then test it and list it in the README.
+**Adding a view:** write its drawing code, add an entry to `VIEWS` with `ask`, `help` and `uses`, add a sketch, list its inputs and outputs in `cables.js` (and in `TIMED` if it can use a stretch of time), add its answer to `VERDICT` in `sure.js` (a test fails without one), then test it and list it in the README.
 
 **Easy to get wrong**
 
-- **Choices belong to the card.** A view reads `my.unit`, never `S.unit`, and changes things through `my.act`. Without its own value, a card follows the side panel. Results are stored by what they're about (`resp|12`), so cards share them. A test checks this.
-- **Cables must be true.** A card's links are in its `from`: `{ spikes: 'raster', trials: 'off' }`. No entry means the recording, or the side panel for `model`. A cable carries the recording's data plus the choice made in the card it comes from, never that card's results. Ask `my.on(port)` before using an input, and draw nothing from one that's unplugged. Cables run behind cards, so `route` steers any that would come out beside another card's output and look plugged into it.
+- **Choices belong to the card.** A view reads `my.unit`, never `S.unit`, and changes things through `my.act`. Without its own value, a card follows the side panel. A test checks this.
+- **Results belong to the card too.** Read `my.res`, never `S.res`, in anything that draws or judges. `S.res` is only the side panel's. Cached pictures use `my.res.fmri.v` (or `eeg`, `neu`) in their key. `holdOf` in `app.js` says why a card has nothing to show, and a held card never draws.
+- **Cables must be true.** A card's links are in its `from`: `{ spikes: 'raster', trials: 'off' }`. No entry means the recording, or the side panel for `model`. A cable carries the recording's data, with any filter it came through, plus the choice made in the card it comes from, never that card's results. A stretch of time only reaches the cards it's plugged into. Filters and Time stretch (`TOOLS`) choose no region or electrode, so plugging one in keeps the card's own. Ask `my.on(port)` before using an input, and draw nothing from one that's unplugged. Cables run behind cards, so `route` steers any that would come out beside another card's output and look plugged into it.
 - Recordings are cards too (`.view.source`, ids `from-neu`, `from-fmri`, `from-eeg`). Count views with `.view:not(.source)`. Never save their file names.
 - The same view can be open many times. Find cards with `canvas.of('tuning')`, never by view name alone. Ids are `tuning`, `tuning-2`.
 - The canvas can be zoomed: turn pointer positions back into the drawing's own pixels (see `make` in `app.js`).
 - Layouts are saved in `neurobridge.canvas.v2`. The older `v1` is converted when needed and never deleted. Saved data is checked in `layout.js` and `choices.js`: add any new choice to `VALID` there.
-- Module, style and picture addresses end in `?v=10`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module, style and picture addresses end in `?v=11`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
 - After editing `wasm/*.c`, run `sh wasm/build.sh` (needs clang and wasm-ld) and commit the `.wasm` files.
 - Colors have meanings: orange neurons, pink second neuron, yellow trials, responses and input, blue fMRI, violet EEG, pale or dark grey model. Tests check that words are readable and that these look different to colorblind people. In light mode, draw trials with `--trial-line` and write with `--trial`. Check light and dark mode, and phone width.
 - One filled button per screen. Titles 38px, buttons 42px, corners 3px, dots every 20px.
 - "Nothing found" must never read as proof of nothing. Say what could be missed.
 - Numbers quoted in the "How sure?" text (false alarm rates, links found in the sample) were measured. If you change a method in `sure.py`, measure again and update the text and README.
+- After an EEG filter (`cut`), everything uses the filtered signal. Never test for a peak near a filter's edge (`passed` in `sure.spectrum`): it gave 90 to 100% false rhythms.
 - Never count fMRI samples as images or as waves kept by the filter. Use `connect.independent`, which gives a number for each pair (`neff`). Test anything new on slow (1/f) noise as well as even noise: even noise hid an 89% false alarm rate.
 - Spike times are whole ticks of 0.00001 s in JavaScript, and seconds in Python.
 - **Real files are messy.** `finish` in `neurons.py` handles blank stop times, late clocks, coarse clocks (`step`, `grid` in JavaScript) and neurons listed twice (`twins`), and adds a plain note for each. Fine-timing bars must be a whole number of clock steps (`pairGrid`): half-millisecond bars on 1 ms spikes gave 98% false alarms.
@@ -100,7 +103,7 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
 - Patchbay step 1: the new look on every page, with dark, light and match-my-computer
 - Patchbay step 2a: the free canvas. Move, zoom, align, group, lock, collapse, duplicate and undo, choices kept with each card, and a phone layout
-- Patchbay step 2b, first version: cables. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
+- Patchbay step 2b: cables. fMRI and EEG filters, stretches of time and trial types, each with its own kept results. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
 
 **On the `accounts` branch, not merged**
 - Optional sign-in, saved progress, account and privacy pages, database rules (design: `docs/accounts-design.md` on that branch)
@@ -112,6 +115,7 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 **Not proven yet**
 - Six real recordings were opened, all from one archive. No published result has been reproduced yet, and no scientist has checked the answers. fMRI and EEG have still only seen simulated data.
 - "May be one neuron listed twice" was checked against probe depth in two files only. Two real neurons that fire together very tightly could be flagged.
+- Filters have only been tried on simulated fMRI and EEG. Trying many filters or stretches isn't corrected for, only warned about. An EEG file filtered before it was opened can still show a false rhythm at that filter's edge.
 - Drift checks and the population path don't allow for trials that come in runs.
 - The free canvas and cables were tested in Chrome only, with made-up touches, not on a real phone, tablet, Safari or Firefox.
 - "Possible connections" often misses weak "fewer spikes" links.
@@ -123,16 +127,12 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 
 One step at a time. For each: show the owner a short plan with risks, wait for an OK, build, run all five suites, push, check the live page, update this file, say how to try it and what's unproven, then wait again.
 
-Done: neuron recordings, model neuron, "How sure are we?", Patchbay 1 (look and themes), 2a (free canvas) and a first version of 2b (cables).
+Done: neuron recordings, model neuron, "How sure are we?", Patchbay 1 (look and themes), 2a (free canvas), 2b (cables).
 
 1. ~~Real recording check~~ done
-2. **Finish cables (2b)** ← next. Still to build:
-   - A Filter module that uses the existing fMRI and EEG filter settings and sends out the result. Two with different settings must work at once
-   - Cables that carry a trial type or a stretch of time
-   - Results kept per recording and settings, recalculating only what's downstream of a change, and ignoring late results from old connections
-   - "How sure?", pictures, CSV files and the Python script checked against the new cables
+2. ~~Finish cables (2b)~~ done
 3. **Rest of Patchbay**
-   - 3a Appearance settings and theme editor. 3b Analysis settings (measure "How sure?" again for each)
+   - **3a Appearance settings and theme editor** ← next. 3b Analysis settings (measure "How sure?" again for each)
    - 4 Build your own modules and charts. Plan it with the owner before coding
    - Show the owner designs for settings panels and the command bar before building them
 4. Compare two conditions. Reuse `sure.py` for the interval on the difference

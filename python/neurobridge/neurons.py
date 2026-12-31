@@ -283,6 +283,26 @@ def finish(units, trials, notes):
     return dict(units=units, trials=good, notes=notes, duration=float(np.ceil(last * 10) / 10), step=step, twins=twins)
 
 
+def stretch(rec, a, b):
+    """The same recording, from a to b seconds, with its clock starting at zero. Only trials that fit inside it are kept."""
+    a, b = max(float(a), 0.0), min(float(b), rec["duration"])
+    if b - a < 5:
+        raise ValueError("This stretch is under 5 seconds, which is too short. Choose a longer one.")
+    units = [{**u, "spikes": u["spikes"][slice(*np.searchsorted(u["spikes"], [a, b]))] - a} for u in rec["units"]]
+    trials = {}
+    for k, t in rec["trials"].items():
+        ok = (t["start_time"] >= a) & (t["stop_time"] <= b)
+        moments = ["start_time", "stop_time"] + [c for c, v in t.items() if _is_time(c, v, t)]
+        trials[k] = {c: v[ok] - a if c in moments else v[ok] for c, v in t.items()}
+    return {**rec, "units": units, "trials": trials, "duration": b - a}
+
+
+def enough(rec, group):
+    """Are there trials to work with? A stretch of time may hold only a few, or none."""
+    t = rec["trials"].get(group.split("/", 1)[0])
+    return t is not None and len(t["start_time"]) >= _FEW and len(events(rec, group)["start"]) >= _FEW
+
+
 # ---------------------------------------------------------------- conditions
 def _is_time(name, v, t):
     """Does this column hold moments inside each trial, on the recording's own clock?"""
@@ -378,6 +398,8 @@ def spike_shape(w, fs):
 
 def metrics(u, duration):
     s = u["spikes"]
+    if len(s) < 3:      # only in a short stretch of time
+        return dict(rate=len(s) / duration, short=np.nan, lv=np.nan, cv=np.nan, width=spike_shape(u["wave"], u["wave_fs"]))
     gaps = np.diff(s)
     both = gaps[:-1] + gaps[1:]
     local = 3 * np.mean(((gaps[:-1] - gaps[1:])[both > 0] / both[both > 0]) ** 2) if len(gaps) > 2 else np.nan

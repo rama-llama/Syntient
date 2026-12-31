@@ -178,10 +178,12 @@ def rhythm(s, duration, window=0.5):
     return {k: float(v) for k, v in r.items()}
 
 
-def change_with_trials(s, ev):
-    """Rate during trials minus the rate just before them, trial by trial."""
+def change_with_trials(s, ev, only=None):
+    """Rate during trials minus the rate just before them, trial by trial. only: one kind of trial, by number."""
     pre = np.minimum(0.5, np.maximum(np.r_[ev["start"][0], ev["start"][1:] - ev["stop"][:-1]], 0))
     ok = pre > 0.05
+    if only is not None:
+        ok = ok & (ev["cond"] == only)
     if ok.sum() < 5:
         return None
     a, z, w = ev["start"][ok], ev["stop"][ok], pre[ok]
@@ -229,6 +231,8 @@ def neuron(rec, unit, group=None):
     """Everything the page says about how sure it is of one neuron."""
     u, T = rec["units"][unit], rec["duration"]
     s, rng = u["spikes"], np.random.default_rng(unit)
+    if len(s) < 20:       # only in a short stretch of time: files with so few are never opened
+        return dict(unit=unit, spikes=len(s), few=True)
     ev = neurons.events(rec, group) if group else None
     lo, hi = rates([u], T)
     peak = None
@@ -240,7 +244,7 @@ def neuron(rec, unit, group=None):
     return dict(unit=unit, spikes=len(s), rate=dict(value=len(s) / T, lo=float(lo[0]), hi=float(hi[0])), curve=rate_curve(s, T), drift=drift(s, T, rng),
                 short=share(int((np.diff(s) < neurons.REFRACTORY).sum()), len(s) - 1), gaps=gap_bars(s, T),
                 delays={"50": delay_bars(s, T, 1e-3, 50), "500": delay_bars(s, T, 5e-3, 100)}, rhythm=rhythm(s, T),
-                change=change_with_trials(s, ev) if ev else None, favourite=favourite(s, ev, rng) if ev else None, peak=peak, width=spike_width(u, rng))
+                change=change_with_trials(s, ev) if ev else None, change_by=[change_with_trials(s, ev, i) for i in range(len(ev["labels"]))] if ev else None, favourite=favourite(s, ev, rng) if ev else None, peak=peak, width=spike_width(u, rng))
 
 
 def together(z, rng, reps=300):
@@ -342,9 +346,13 @@ def network(z, basis, kind, density, neff, net, detected, seed=0):
 
 
 # ------------------------------------------------------------------------ EEG
-def spectrum(x, fs, bands, seconds=4.0):
-    """Limits for every electrode's power spectrum, and whether each rhythm stands out as a peak."""
-    from .signal import welch
+def spectrum(x, fs, bands, seconds=4.0, passed=None):
+    """Limits for every electrode's power spectrum, and whether each rhythm stands out as a peak.
+
+    passed: the range a filter let through. A filter makes a bump out of anything, so a frequency is only
+    tested when the ones it's compared with, a third below and above, are clear of the filter's sloping edges.
+    """
+    from .signal import slope, welch
     e = blocks(x.shape[1], least=int(1.5 * seconds * fs))
     if e is None:
         return None
@@ -361,6 +369,9 @@ def spectrum(x, fs, bands, seconds=4.0):
     peaks = []
     for _, lo, hi in bands:
         at = np.arange(max(lo, 1.5), min(hi, f[-1] / 1.36) + 1e-9, 0.5)
+        if passed:
+            edge, reach = slope(passed[0]) / 2 + 2 / seconds, 1.35 * np.exp(0.12)       # half a slope, the blur of a short look, and how far each comparison reaches
+            at = at[(at / reach >= passed[0] + edge) & (at * reach <= passed[1] - edge)]
         peaks.append(bump(p, f, at) if len(at) else None)
     tried = sum(1 for q in peaks if q)
     return dict(low=np.exp(-half), high=np.exp(half), blocks=len(p),

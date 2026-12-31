@@ -1,15 +1,17 @@
 // Draws the ports and cables, and lets people reconnect them: by dragging, or by pressing a port and choosing from a list.
 // The rules are in cables.js. A cable is drawn only where data really flows, so an input that nothing reaches has none.
-import * as K from './cables.js?v=10';
-import { el, menu, phone } from './menus.js?v=10';
+import * as K from './cables.js?v=11';
+import { el, menu, phone } from './menus.js?v=11';
 
 const NS = 'http://www.w3.org/2000/svg', KEY = 'neurobridge.cables', SHOW = [['all', 'All of them'], ['picked', 'Only the selected module’s'], ['none', 'None']];
 const svg = (tag, cls) => { const n = document.createElementNS(NS, tag); n.setAttribute('class', cls); return n; };
+const cap = (t) => (/^fMRI/.test(t) ? t : t[0].toUpperCase() + t.slice(1));
 const low = (t) => (/^(fMRI|EEG)/.test(t) ? t : t.toLowerCase());
 
 // cards: every module, by id. get(): the items. data(): what the recording has. carries(card, kind): what a module passes on, such as "Unit 3".
+// used(card): the filters and stretch of time its data came through, in words.
 // plug([[id, port, to], ...]): reconnect. follow, spot: from canvas.js. hint(html, e): the note beside the pointer.
-export function createWires({ plane, root, cards, get, data, carries, plug, follow, spot, say, hint, picked }) {
+export function createWires({ plane, root, cards, get, data, carries, used, plug, follow, spot, say, hint, picked }) {
   const back = svg('svg', 'wires'), top = svg('svg', 'wires loose'), drawn = new Map(), made = new Map(); for (const s of [back, top]) { s.setAttribute('aria-hidden', 'true'); plane.append(s); }
   let show = 'all'; try { const v = localStorage.getItem(KEY); if (SHOW.some(([k]) => k === v)) show = v; } catch { /* storage blocked */ }
   const item = (id) => cards.get(id)?.item, name = (id) => cards.get(id)?.name || '', ins = (id) => { const i = item(id); return i ? K.inputs(i.view, data(), i.set) : []; }, outs = (id) => K.outputs(item(id).view, data()).filter((k) => K.isSource(item(id)) || cards.get(id).my.on(k)), world = () => ({ items: get(), name, ins });
@@ -29,10 +31,10 @@ export function createWires({ plane, root, cards, get, data, carries, plug, foll
     }
     const { all } = made.get(c.id), n = { in: list.filter((p) => p.side === 'in').length, out: list.filter((p) => p.side === 'out').length }, k = { in: 0, out: 0 };
     list.forEach((p, q) => {
-      const b = all[q], y = `${K.portY(i, k[p.side]++, n[p.side])}px`, from = p.side === 'in' && origin(c.id, p), dead = p.side === 'in' && (p.kind === 'model' ? false : !flows(c.id, p));
+      const b = all[q], y = `${K.portY(i, k[p.side]++, n[p.side])}px`, from = p.side === 'in' && origin(c.id, p), dead = p.side === 'in' && !K.FREE[p.kind] && !flows(c.id, p);
       if (b.style.getPropertyValue('--y') !== y) b.style.setProperty('--y', y); b.classList.toggle('empty', dead);
       const t = p.side === 'out' ? `${p.name} out: ${K.isSource(i) ? 'everything in the recording' : carries(c, p.kind)}. Drag to another module, or press to choose.`
-        : `${p.name} in: ${from ? (dead ? `plugged into ${name(from)}, but nothing reaches it` : `from ${says(from, p.kind)}`) : p.kind === 'model' ? 'from the side panel' : 'nothing plugged in'}. Drag to reconnect, or press to choose.`;
+        : `${p.name} in: ${from ? (dead ? `plugged into ${name(from)}, but nothing reaches it` : `from ${says(from, p.kind)}`) : K.FREE[p.kind] ? `using ${K.FREE[p.kind]}` : 'nothing plugged in'}. Drag to reconnect, or press to choose.`;
       if (b.title !== t) { b.title = t; b.setAttribute('aria-label', `${c.name}. ${t}`); }
     });
   }
@@ -47,7 +49,7 @@ export function createWires({ plane, root, cards, get, data, carries, plug, foll
     if (phone()) return; const seen = new Set(), on = picked(), used = new Set(), others = [...cards.values()].filter((c) => !K.isSource(c.item)).map((c) => ({ id: c.id, x: c.item.x, y: c.item.y, w: c.item.w, outs: (made.get(c.id)?.list || []).filter((p) => p.side === 'out').map((p) => place(c.id, 'out', p.id)[1]) }));
     for (const c of cards.values()) for (const p of made.get(c.id)?.list || []) {
       if (p.side === 'out' || !flows(c.id, p)) continue; const key = `${c.id}:${p.id}`, from = origin(c.id, p), a = place(from, 'out', p.kind), b = place(c.id, 'in', p.id); if (!a || !b || key === pulled) continue;
-      seen.add(key); used.add(`${from}:${p.kind}`); let w = drawn.get(key); if (!w) { w = cable(back, p.tone); w.g.dataset.to = c.id; w.g.dataset.port = p.id; drawn.set(key, w); } if (w.from !== from) { w.from = from; w.g.dataset.from = from; } w.set(K.route(...a, ...b, others.filter((o) => o.id !== from && o.id !== c.id), ins(c.id).findIndex((q) => q.id === p.id))); w.g.classList.toggle('on', on.has(c.id) || on.has(from));
+      seen.add(key); used.add(`${from}:${p.kind}`); let w = drawn.get(key); if (!w) { w = cable(back, p.tone); w.g.dataset.kind = p.kind; w.g.dataset.to = c.id; w.g.dataset.port = p.id; drawn.set(key, w); } if (w.from !== from) { w.from = from; w.g.dataset.from = from; } w.set(K.route(...a, ...b, others.filter((o) => o.id !== from && o.id !== c.id), ins(c.id).findIndex((q) => q.id === p.id))); w.g.classList.toggle('on', on.has(c.id) || on.has(from));
     }
     for (const [k, w] of drawn) if (!seen.has(k)) { w.g.remove(); drawn.delete(k); }
     for (const c of cards.values()) made.get(c.id)?.all.forEach((b) => { if (b.dataset.side === 'out') b.classList.toggle('idle', !used.has(`${c.id}:${b.dataset.kind}`)); });     // an output that feeds nothing is drawn small
@@ -57,8 +59,9 @@ export function createWires({ plane, root, cards, get, data, carries, plug, foll
   // --------------------------------------------------- the same, in words
   // On a phone there are no cables, so each module says where its data comes from
   function feeds(c) {
-    if (!c.fed) return; const by = new Map(), none = []; for (const p of ins(c.id)) { const f = flows(c.id, p) && origin(c.id, p); if (!f) { if (p.kind !== 'model') none.push(low(p.name)); continue; } by.set(f, [...(by.get(f) || []), p]); }
-    const t = [...by].map(([f, list]) => (K.isSource(item(f)) ? `${list.map((p, k) => (k ? low(p.name) : p.name)).join(' and ')} from ${name(f)}` : `${carries(cards.get(f), list[0].kind)} from ${name(f)}`)).concat(none.length ? [`Nothing plugged in for ${none.join(' or ')}`] : []).join('. '); if (c.fed.textContent !== t) c.fed.textContent = t;
+    if (!c.fed) return; const by = new Map(), none = []; for (const p of ins(c.id)) { const f = flows(c.id, p) && origin(c.id, p); if (!f) { if (!K.FREE[p.kind]) none.push(low(p.name)); continue; } by.set(f, [...(by.get(f) || []), p]); }
+    const t = [...by].map(([f, list]) => (K.isSource(item(f)) ? `${list.map((p, k) => (k ? low(p.name) : p.name)).join(' and ')} from ${name(f)}` : `${cap(carries(cards.get(f), list[0].kind))} from ${name(f)}`)).concat(none.length ? [`Nothing plugged in for ${none.join(' or ')}`] : []).join('. ');
+    const w = used(c), only = w.length ? `Uses only ${w.join(', ')}` : '', say = !phone() ? only : [t, w.every((q) => t.includes(q)) ? '' : only].filter(Boolean).join('. '); c.sec.classList.toggle('through', !!only); if (c.fed.textContent !== say) { c.fed.textContent = say; c.fed.title = say ? `${say}. Press to choose where this comes from.` : ''; }
   }
 
   // -------------------------------------------------------- choosing by list
@@ -68,7 +71,7 @@ export function createWires({ plane, root, cards, get, data, carries, plug, foll
     for (const p of list) {
       const can = [], cant = []; for (const o of cards.values()) if (o.id !== c.id && !K.isSource(o.item) && outs(o.id).includes(p.kind)) { const why = K.refuse(world(), { id: o.id, kind: p.kind }, { id: c.id, port: p.id }); why ? cant.push(why) : can.push(o); }
       const src = K.sourceOf(p.kind), was = K.link(c.item, p.id), dead = was && was !== 'off' && !reached(c.id, p);
-      rows.push({ pick: { label: `${p.name} from`, value: was || '', options: [['', src ? name(src) : 'The side panel'], ...can.map((o) => [o.id, says(o.id, p.kind)]), ...(src ? [['off', 'Nothing']] : [])], set: (v) => plug([[c.id, p.id, v || null]]), note: [dead ? `Nothing reaches ${name(was)}, so nothing arrives here.` : was === 'off' ? (p.need ? 'This view has nothing to show without it.' : 'The view leaves this part out.') : '', ...cant].filter(Boolean).join(' ') } });
+      rows.push({ pick: { label: `${p.name} from`, value: was || '', options: [['', src ? name(src) : cap(K.FREE[p.kind])], ...can.map((o) => [o.id, says(o.id, p.kind)]), ...(src ? [['off', 'Nothing']] : [])], set: (v) => plug([[c.id, p.id, v || null]]), note: [dead ? `Nothing reaches ${name(was)}, so nothing arrives here.` : was === 'off' ? (p.need ? 'This view has nothing to show without it.' : 'The view leaves this part out.') : '', ...cant].filter(Boolean).join(' ') } });
     }
     return rows;
   }
@@ -101,7 +104,7 @@ export function createWires({ plane, root, cards, get, data, carries, plug, foll
     const under = (m) => { const n = document.elementFromPoint(m.clientX, m.clientY), port = n?.closest?.('.port'), sec = n?.closest?.('.view'); return sec && plane.contains(sec) ? [sec.id.slice(2), port] : null; };
     const clear = () => plane.querySelectorAll('.port.goal, .view.goal').forEach((n) => n.classList.remove('goal'));
     follow(e, { edges: true,
-      start() { start(); pulled = key; draw(); loose = cable(top, p.tone); root.classList.add('wiring'); for (const [id, { all }] of made) for (const b of all) { const ok = !!judge(id, b).to; b.classList.toggle('can', ok); if (ok) cards.get(id).sec.classList.add('can'); } made.get(from ? from.id : c.id).all.find((b) => (from ? b.dataset.side === 'out' && b.dataset.kind === p.kind : b.dataset.port === p.id && b.dataset.side === 'in'))?.classList.add('held'); hint(null); },
+      start() { start(); pulled = key; draw(); loose = cable(top, p.tone); loose.g.dataset.kind = p.kind; root.classList.add('wiring'); for (const [id, { all }] of made) for (const b of all) { const ok = !!judge(id, b).to; b.classList.toggle('can', ok); if (ok) cards.get(id).sec.classList.add('can'); } made.get(from ? from.id : c.id).all.find((b) => (from ? b.dataset.side === 'out' && b.dataset.kind === p.kind : b.dataset.port === p.id && b.dataset.side === 'in'))?.classList.add('held'); hint(null); },
       move(dx, dy, m) {
         const on = under(m), home = held && on?.[0] === c.id; clear(); goal = null; why = ''; let end = spot(m);
         if (on && !(from && on[0] === from.id && !on[1])) { const r = judge(...on); why = r.why || ''; if (r.to) { goal = r; const [id, side, q] = from ? [r.to, 'in', r.port] : [r.from, 'out', p.kind]; end = place(id, side, q); made.get(id).all.find((b) => b.dataset.side === side && b.dataset.port === q).classList.add('goal'); cards.get(id).sec.classList.add('goal'); } }
@@ -111,12 +114,12 @@ export function createWires({ plane, root, cards, get, data, carries, plug, foll
       end(ok, on) {
         loose?.g.remove(); clear(); root.classList.remove('wiring'); plane.querySelectorAll('.can, .held').forEach((n) => n.classList.remove('can', 'held')); hint(null); pulled = null; draw(); if (!ok || !on) return;
         const to = goal && (K.isSource(item(goal.from)) ? null : goal.from), same = goal && held && goal.to === c.id && goal.port === p.id;
-        if (goal) return same ? undefined : plug([[goal.to, goal.port, to], ...(held ? [[c.id, p.id, 'off']] : [])]);   // the end that was pulled out leaves its old input empty
-        if (why) return say(why); if (held) return plug([[c.id, p.id, p.kind === 'model' ? null : 'off']]); say('Drop a cable on a module to connect it.');
+        if (goal) return same ? undefined : plug([[goal.to, goal.port, to], ...(held ? [[c.id, p.id, K.FREE[p.kind] ? null : 'off']] : [])]);   // the end that was pulled out leaves its old input empty
+        if (why) return say(why); if (held) return plug([[c.id, p.id, K.FREE[p.kind] ? null : 'off']]); say('Drop a cable on a module to connect it.');
       } });
   }
   // What a connection will do, in a few words
-  const effect = ({ from, to, port }) => { const p = ins(to).find((q) => q.id === port); return K.isSource(item(from)) ? `${name(to)} gets its ${low(p.name)} from ${name(from)}` : `${name(to)} will use ${carries(cards.get(from), p.kind)}, as chosen in ${name(from)}`; };
+  const effect = ({ from, to, port }) => { const p = ins(to).find((q) => q.id === port); return K.isSource(item(from)) ? `${name(to)} gets its ${low(p.name)} from ${name(from)}` : K.isTool(from) ? `${name(to)} will use ${cards.get(from).my.whole && p.kind === 'time' ? 'the whole recording, until a shorter stretch is chosen' : `only ${carries(cards.get(from), p.kind)}`}` : `${name(to)} will use ${carries(cards.get(from), p.kind)}, as chosen in ${name(from)}`; };
 
   const choose = (at) => menu({ at, title: 'Cables', wide: 260, items: () => [{ note: 'Show cables' }, ...SHOW.map(([k, t]) => ({ t, on: show === k, do: () => { show = k; try { localStorage.setItem(KEY, k); } catch { /* still works, just isn't remembered */ } root.dataset.cables = k; say(k === 'all' ? 'All cables shown' : k === 'none' ? 'Cables hidden. The connections still work.' : 'Select a module to see its cables.'); } })), '-', { note: 'Drag from a port to connect. Pull a cable off to unplug it. Pressing a port lists every choice.' }] });
   return { update, draw, choose, sources: (c) => sources(c), effect, origin, flows };

@@ -1,8 +1,8 @@
 // A model neuron beside the recorded one: what a simple neuron explains, and what it misses.
-import { niceTicks } from '../plot.js?v=10';
-import { BAND, ink, marker, text, line, axes, cursor, clock, num, esc } from './panels.js?v=10';
-import { kind, train, zero } from './neurons.js?v=10';
-import * as M from './model.js?v=10';
+import { niceTicks } from '../plot.js?v=11';
+import { BAND, ink, marker, text, line, axes, cursor, clock, num, esc } from './panels.js?v=11';
+import { kind, train, zero } from './neurons.js?v=11';
+import * as M from './model.js?v=11';
 
 let S;
 export function connect(state) { S = state; }
@@ -76,15 +76,19 @@ export function scoreCsv(name, o) { return 'neuron,check,recording,model_low,mod
 // Average rate for one condition in 50 ms steps. Only trials the model wasn't shown.
 function curve(o, s, c) { const { d, trials: T } = o, w = 0.05, nb = Math.floor(d.post / w + 1e-6), y = new Float64Array(nb); let k = 0, p = 0; for (let i = 0; i < T.start.length; i++) { if (T.cond[i] !== c || d.half[i] !== 1) continue; k++; const a = T.start[i] / M.TICK; while (p < s.length && s[p] < a) p++; for (let j = p; j < s.length; j++) { const b = Math.floor((s[j] - a) * M.TICK / w); if (b >= nb) break; y[b]++; } } return y.map((v) => v / Math.max(k, 1) / w); }
 const once = (make) => { const kept = new WeakMap(); return (o) => { if (!kept.has(o)) kept.set(o, make(o)); return kept.get(o); }; };
-export const twinData = once((o) => {
-  const c = o.best, all = o.sims.map((s) => curve(o, s, c)), n = all[0].length, lo = [], hi = [], mid = []; for (let b = 0; b < n; b++) { const v = all.map((q) => q[b]).sort((x, y) => x - y); lo.push(v[Math.round(0.025 * (v.length - 1))]); hi.push(v[Math.round(0.975 * (v.length - 1))]); mid.push(v.reduce((x, y) => x + y) / v.length); }
+// The kind of trial shown: the one along the cable, or the one the neuron prefers
+export const typeOf = (my) => { const i = S.res.neu.trials?.labels.indexOf(my.pickedType) ?? -1; return i < 0 ? S.res.neu.tuning?.best?.[my.unit] ?? 0 : i; };
+const twins = once(() => new Map());
+export const twinData = (o, c) => { const kept = twins(o); if (!kept.has(c)) kept.set(c, twinOf(o, c)); return kept.get(c); };
+function twinOf(o, c) {
+  const all = o.sims.map((s) => curve(o, s, c)), n = all[0].length, lo = [], hi = [], mid = []; for (let b = 0; b < n; b++) { const v = all.map((q) => q[b]).sort((x, y) => x - y); lo.push(v[Math.round(0.025 * (v.length - 1))]); hi.push(v[Math.round(0.975 * (v.length - 1))]); mid.push(v.reduce((x, y) => x + y) / v.length); }
   const rows = []; o.trials.cond.forEach((q, i) => { if (q === c && o.d.half[i] >= 0) rows.push(o.trials.start[i]); });
   return { c, real: curve(o, o.real, c), lo, hi, mid, rows };
-});
+}
 export const twin = {
   boxes(w, h) { const m = Math.max(20, (h - 74) * 0.27); return [{ l: 44, r: w - 12, t: 18, b: 18 + m }, { l: 44, r: w - 12, t: 36 + m, b: 36 + 2 * m }, { l: 44, r: w - 12, t: 56 + 2 * m, b: h - 32 }]; },
   draw(g, w, h) {
-    const o = result(this.my); if (blank(g, w, h, o)) return; const q = twinData(o), [A, B, C] = this.boxes(w, h), X = (t) => A.l + t / o.d.post * (A.r - A.l);
+    const o = result(this.my); if (blank(g, w, h, o)) return; const q = twinData(o, typeOf(this.my)), [A, B, C] = this.boxes(w, h), X = (t) => A.l + t / o.d.post * (A.r - A.l);
     for (const [b, s, col, name] of [[A, o.real, ink.neu, 'Recording'], [B, o.sims[0], grey(), 'Model, one run']]) {
       text(g, `${name}`, b.l, b.t - 8, { color: col }); g.fillStyle = col; const rh = (b.b - b.t) / q.rows.length; let p = 0;
       q.rows.forEach((t0, r) => { const a = t0 / M.TICK; while (p < s.length && s[p] < a) p++; for (let j = p; j < s.length && s[j] < a + o.d.post / M.TICK; j++) g.fillRect(X((s[j] - a) * M.TICK) - 0.6, b.t + r * rh, 1.3, Math.max(rh * 0.88, 1)); });
@@ -95,8 +99,8 @@ export const twin = {
     g.beginPath(); q.hi.forEach((v, i) => g.lineTo(at(i), Y(v))); for (let i = q.lo.length - 1; i >= 0; i--) g.lineTo(at(i), Y(q.lo[i])); g.closePath(); g.globalAlpha = BAND; g.fillStyle = grey(); g.fill(); g.globalAlpha = 1;
     line(g, q.mid.map((v, i) => [at(i), Y(v)]), grey(), 1.5); line(g, Array.from(q.real, (v, i) => [at(i), Y(v)]), ink.neu);
   },
-  hover(x, y, w, h) { const o = result(this.my); if (!o || o.few) return null; const q = twinData(o), b = this.boxes(w, h)[2]; if (y < b.t - 6 || x < b.l || x > b.r) return null; const i = Math.min(q.mid.length - 1, Math.floor((x - b.l) / (b.r - b.l) * o.d.post / 0.05)); return `${Math.round(i * 50)} to ${Math.round(i * 50 + 50)} ms<br>Recording <b>${q.real[i].toFixed(1)}</b> spikes per second<br>Model ${q.lo[i].toFixed(1)} to ${q.hi[i].toFixed(1)}`; },
-  foot() { const o = result(this.my); return o && !o.few ? `${legend(', with its 95% range')}<span>${S.res.neu.trials.labels.length > 1 ? 'Trials with ' + esc(kind(o.best)) + '. ' : ''}Averages use only trials the model never saw.</span>` : ''; },
+  hover(x, y, w, h) { const o = result(this.my); if (!o || o.few) return null; const q = twinData(o, typeOf(this.my)), b = this.boxes(w, h)[2]; if (y < b.t - 6 || x < b.l || x > b.r) return null; const i = Math.min(q.mid.length - 1, Math.floor((x - b.l) / (b.r - b.l) * o.d.post / 0.05)); return `${Math.round(i * 50)} to ${Math.round(i * 50 + 50)} ms<br>Recording <b>${q.real[i].toFixed(1)}</b> spikes per second<br>Model ${q.lo[i].toFixed(1)} to ${q.hi[i].toFixed(1)}`; },
+  foot() { const o = result(this.my); return o && !o.few ? `${legend(', with its 95% range')}<span>${S.res.neu.trials.labels.length > 1 ? 'Trials with ' + esc(kind(typeOf(this.my), S.res.neu.trials)) + '. ' : ''}Averages use only trials the model never saw.</span>` : ''; },
 };
 
 // -------------------------------------------------------- inside the model

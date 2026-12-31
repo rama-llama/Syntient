@@ -41,11 +41,16 @@ def firwin(numtaps, lo, hi, fs):
     return w / np.sum(w * np.cos(np.pi * m * c))
 
 
+def slope(lo):
+    """How wide the edges of the band-pass below are, in Hz. It lets half through at lo and hi, and is flat half a slope further in."""
+    return max(min(lo, 2.0), 0.5)
+
+
 def bandpass_fir(x, fs, lo, hi):
     """Zero-phase FIR band-pass along the last axis (odd-reflected edges)."""
     n = x.shape[-1]
     hi = min(hi, 0.45 * fs)
-    taps = int(3.3 * fs / max(min(lo, 2.0), 0.5)) | 1
+    taps = int(3.3 * fs / slope(lo)) | 1
     taps = min(taps, (n - 1) | 1 if n % 2 == 0 else n - 2)
     h = firwin(taps, lo, hi, fs)
     p = taps // 2

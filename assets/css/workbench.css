@@ -196,6 +196,7 @@ body:not([data-sheet=side], [data-sheet=more]) > #shade, .dock, .sheet-head, #mo
 .wires { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 .wires.loose { z-index: 1000000; }
 .wires path { fill: none; stroke-linecap: round; }
+.wire[data-kind=time] .line { stroke-dasharray: 9 7; stroke-linecap: butt; }   /* it carries a choice of time, not data */
 .wires .shade { stroke: var(--cable-shadow); stroke-width: 7; transform: translateY(5px); }
 .wires .line { stroke: var(--tone); stroke-width: 4; }
 [data-cables=none] .wires:not(.loose), [data-cables=picked] .wire:not(.on) { display: none; }
@@ -216,8 +217,22 @@ body:not([data-sheet=side], [data-sheet=more]) > #shade, .dock, .sheet-head, #mo
 .wiring .port.goal { background: var(--ink); }
 .wiring .view.goal { border-color: var(--ink); outline: 2px solid var(--ink); }
 .fed { display: none; }
+/* When the data came through a filter or a stretch of time, the module says so under its title */
+@media (min-width: 861px) {
+.through:not(.shut) .fed { display: block; grid-row: 2; font: 13px/18px var(--sans); color: var(--text-2); text-align: left; background: none; border: 0; border-bottom: 1px solid var(--rule); padding: 4px 14px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.through .fed:hover { color: var(--ink); text-decoration: underline; }
+}
 .unplugged { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 16px 22px; text-align: center; background: var(--plot); color: var(--text-2); }
 .unplugged p { max-width: 34ch; }
+/* Modules that change the data: a filter, or a stretch of time */
+.tool { display: grid; align-content: start; gap: 8px; padding: 12px 14px 10px; overflow-y: auto; }
+.tool .side-note:empty { display: none; }
+.tool input[type=range] { width: 100%; margin: 0; }
+.tool > label:not(.tick) { display: grid; grid-template-columns: 34px minmax(0, 1fr) 40px; gap: 8px; align-items: center; }
+.tool output { font: 12px/20px var(--mono); text-align: right; }
+.tool .btn { padding: 0 8px; min-height: 36px; }
+.track { position: relative; height: 10px; background: var(--plot); border: 1px solid var(--rule); border-radius: var(--corner); }
+.track i { position: absolute; top: 0; bottom: 0; background: var(--text-2); }
 .unplugged[hidden] { display: none; }
 /* The recording */
 .source .vb { display: block; padding: 0 14px; overflow-y: auto; }
@@ -405,6 +420,9 @@ dialog .side-note { margin: 12px 0 0; }
   .plane .view.source.shut { height: 48px; }
   .wb-grid.empty .source { display: none; }
   .view:not(.source, .shut) .fed { display: block; grid-row: 2; font: 14px/19px var(--sans); color: var(--text-2); text-align: left; background: none; border: 0; border-bottom: 1px solid var(--rule); padding: 12px 14px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .tool .btn, .tool input[type=number] { min-height: 42px; }
+  .tool input[type=range] { height: 42px; }
+  .tool .tick { min-height: 42px; align-items: center; }
   .tools button { width: 42px; height: 42px; padding: 12px; }
   .tools button svg { width: 18px; height: 18px; }
   .fill { touch-action: pan-y; inset: 0; width: 100%; }

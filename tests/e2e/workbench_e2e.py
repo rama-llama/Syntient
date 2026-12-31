@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "python"), str(ROOT / "python/tests")]
 from test_engine import fake_scan, nifti  # noqa: E402
 from test_neurons import nwb, trains  # noqa: E402
+from neurobridge import Session  # noqa: E402
 
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 # Draws with the graphics chip on a Mac, and in software elsewhere, where there may not be one
@@ -99,7 +100,7 @@ def one_recording(p, URL):
     expect(g.locator("#unit")).to_have_value("1")
     expect(g.locator("#v-gaps .foot")).to_contain_text("two may be mixed together")
     expect(g.locator("#v-path .foot")).to_contain_text("halves of the trials agree")
-    g.wait_for_function("__wb.found.has('resp|1')")
+    g.wait_for_function("__wb.recs.neu.found.has('resp|1')")
     g.select_option("#group", "gratings/")
     expect(g.locator("#v-tuning")).to_be_visible()
     g.wait_for_function("__wb.res.neu.trials.labels.length === 1")
@@ -210,7 +211,7 @@ def files(p, URL):
     g = page(); g.goto(URL + "?sample=scan"); g.wait_for_selector(".sets")
     add(g, "brain", "matrix", "strongest", "signal", "ring", "carpet", "spectro", "scalp", "traces", "psd")
     assert g.locator("[data-id=raster]").count() == 0
-    g.wait_for_timeout(1500); g.click("#v-matrix .seg button >> nth=1"); g.wait_for_function("__wb.win"); g.click('[aria-label="Remove Brain"]'); g.click(".said button"); g.wait_for_timeout(500)
+    g.wait_for_timeout(1500); g.click("#v-matrix .seg button >> nth=1"); g.wait_for_function("__wb.recs.fmri.win"); g.click('[aria-label="Remove Brain"]'); g.click(".said button"); g.wait_for_timeout(500)
     more(g, "ring", "Enlarge"); assert g.locator(".view:not(.source):visible").count() == 1; g.keyboard.press("Escape"); assert g.locator(".view:not(.source)").count() == 10
     settled(g); assert g.locator(".sure:visible").count() == 10; g.click("#v-scalp .seg button >> nth=1"); expect(g.locator("#v-scalp .sure")).to_contain_text("trongest at")
     say("ok  fMRI and EEG views")
@@ -367,6 +368,78 @@ def cables(p, URL):
     assert not problems, problems
 
 
+def data_modules(p, URL):
+    page, add, ids, box, settled, problems = tools(p)
+    port = lambda g, card, side, kind: g.locator(f"#v-{card} .port.{side}[data-port={kind}]")
+    sure, fed, foot = (lambda g, c: g.locator(f"#v-{c} .sure")), (lambda g, c: g.locator(f"#v-{c} .fed")), (lambda g, c: g.locator(f"#v-{c} .foot"))
+    text = lambda g, c: sure(g, c).inner_text().replace("\n", " ")
+
+    def plug(g, card, name, to):              # by keyboard, like someone who can't use a mouse
+        port(g, card, "in", name).focus(); g.keyboard.press("Enter"); g.select_option(".pop select", to); g.keyboard.press("Escape"); g.wait_for_timeout(60); settled(g)
+
+    def band(g, card, lo, hi):
+        g.fill(f"#v-{card} input >> nth=0", str(lo)); g.fill(f"#v-{card} input >> nth=1", str(hi)); g.keyboard.press("Enter"); g.keyboard.press("Tab"); g.wait_for_timeout(60); settled(g)
+
+    def stretch(g, a, b):
+        g.evaluate("""([a, b]) => { const e = document.querySelectorAll('#v-stretch input[type=range]'), s = (i, v) => { e[i].value = v; e[i].dispatchEvent(new Event('input')); e[i].dispatchEvent(new Event('change')); }; if (b > +e[0].value + 5) { s(1, b); s(0, a); } else { s(0, a); s(1, b); } }""", [a, b]); g.wait_for_timeout(60); settled(g)
+
+    # 12. Two filters at once, each with its own results. The third copy keeps the recording's
+    g = page(); g.goto(URL + "?sample=scan"); g.wait_for_selector(".sets"); add(g, "matrix", "matrix", "matrix", "strongest", "bold", "bold"); settled(g); plain = text(g, "matrix")
+    plug(g, "matrix-2", "fmri", "bold"); assert text(g, "matrix-2") == plain; band(g, "bold", 0.01, 0.04); plug(g, "matrix-3", "fmri", "bold-2"); band(g, "bold-2", 0.05, 0.1)
+    three = [text(g, c) for c in ("matrix", "matrix-2", "matrix-3")]; assert three[0] == plain and len(set(three)) == 3, three; expect(fed(g, "matrix-2")).to_have_text("Uses only fMRI 0.01 to 0.04 Hz"); expect(sure(g, "bold")).to_contain_text("29 of 239 waves")
+    plug(g, "strongest", "fmri", "matrix-2"); expect(fed(g, "strongest")).to_contain_text("0.01 to 0.04 Hz"); g.click("#v-matrix-2 .m"); g.select_option(".pop select", "30"); g.keyboard.press("Escape"); settled(g); region = g.evaluate("__wb.info.fmri.names[30]"); expect(g.locator("#v-strongest .sub")).to_have_text(region); assert port(g, "matrix-2", "in", "fmri").get_attribute("title").startswith("fMRI signals in: from fMRI filter")      # its own region doesn't take the filter out
+    say("ok  two filters at once, and settings travel down the cables")
+
+    # 12b. What the page shows, the tables, the script and "How sure?" all agree
+    files = {}
+    for name in ("Connections", "Connections, fMRI 0.01 to 0.04 Hz", "Connections, fMRI 0.05 to 0.1 Hz"): files[name] = [r.split(",") for r in export(g, name).strip().splitlines()]
+    fc = lambda c: g.evaluate("c => { const m = [...document.querySelectorAll('.wire')].find(e => e.dataset.to === c); return m.dataset.from; }", c); assert [fc(c) for c in ("matrix", "matrix-2", "matrix-3")] == ["from-fmri", "bold", "bold-2"]
+    values = [float(files[n][1][2]) for n in files]; assert len(set(values)) == 3, values
+    s = Session(); s.load_sample(); assert abs(s.part("fmri", hi=0.04)["out"]["fc"][0, 1] - values[1]) < 1e-5 and abs(s.part("fmri", lo=0.05)["out"]["fc"][0, 1] - values[2]) < 1e-5
+    rows = {r[0]: r for r in csv.reader(export(g, "How sure we are").splitlines())}; assert "0.01 to 0.04 Hz" in rows["Connections 2"][1] and rows["Connections 2"][4] in three[1] and "try several filters" in rows["Connections 2"][5] and "Hz" not in rows["Connections"][1]
+    code = export(g, "Python script"); compile(code, "script.py", "exec"); assert '"hi": 0.04' in code and '"lo": 0.05' in code and "Used only: fMRI 0.01 to 0.04 Hz" in code and "#   fMRI filter -> Connections 2: fMRI 0.01 to 0.04 Hz" in code
+    with tempfile.TemporaryDirectory() as d:
+        subprocess.run([sys.executable, "-c", code], cwd=d, env={"PYTHONPATH": str(ROOT / "python"), "PATH": "/usr/bin:/bin"}, check=True, capture_output=True)
+        made = [r.split(",") for r in (Path(d) / "connectivity_fMRI-0.01-to-0.04-Hz.csv").read_text().splitlines()]; assert float(made[1][2]) == values[1]
+    say("ok  tables, script and page agree")
+
+    # 12c. A range that leaves too little, an unplugged filter, a deleted one, undo, and coming back later
+    band(g, "bold", 0.01, 0.012); expect(g.locator("#v-matrix-2 .unplugged")).to_contain_text("too little signal"); expect(sure(g, "strongest")).to_contain_text("too little signal"); assert text(g, "matrix") == plain; g.fill("#v-bold input >> nth=0", "0.5"); g.keyboard.press("Enter"); expect(g.locator("#v-bold .side-note")).to_contain_text("must be higher"); band(g, "bold", 0.01, 0.04); assert text(g, "matrix-2") == three[1]
+    plug(g, "bold", "fmri", "off"); expect(g.locator("#v-matrix-2 .unplugged")).to_contain_text("Nothing reaches fMRI filter"); expect(sure(g, "strongest")).to_contain_text("Not connected"); g.keyboard.press("ControlOrMeta+z"); settled(g); assert text(g, "matrix-2") == three[1]
+    more(g, "bold", "Remove"); settled(g); assert text(g, "matrix-2") == plain and fed(g, "matrix-2").is_hidden(); g.keyboard.press("ControlOrMeta+z"); settled(g); assert text(g, "matrix-2") == three[1]
+    g.reload(); g.wait_for_selector("#v-matrix-3"); settled(g); assert [text(g, c) for c in ("matrix", "matrix-2", "matrix-3")] == three
+    g.evaluate("""() => { const e = document.querySelectorAll('#v-bold input'); for (const v of [0.03, 0.06, 0.08, 0.04]) { e[1].value = v; e[1].dispatchEvent(new Event('change')); } }"""); g.wait_for_timeout(900); settled(g); assert text(g, "matrix-2") == three[1]          # quick changes: the last one wins
+    say("ok  bad ranges, unplugging, deleting, undo and reload")
+
+    # 12d. An EEG filter reaches everything after it, and a rhythm it removed is said to be gone
+    g = page(); g.goto(URL + "?sample=scan"); g.wait_for_selector(".sets"); add(g, "psd", "scalp", "strongest", "spectro", "traces", "waves", "brain", "stretch"); settled(g)
+    for c in ("psd", "scalp", "strongest", "spectro", "traces"): plug(g, c, "eeg", "waves")
+    band(g, "waves", 4, 30); expect(sure(g, "psd")).to_contain_text("Alpha stands out"); band(g, "waves", 8, 13); expect(sure(g, "psd")).to_contain_text("filter’s own shape"); expect(sure(g, "waves")).to_contain_text("Keeps alpha"); expect(fed(g, "traces")).to_contain_text("EEG 8 to 13 Hz")
+    g.click("#band button:has-text('Beta')"); settled(g)
+    for c in ("psd", "scalp", "spectro"): expect(sure(g, c)).to_contain_text("outside the EEG filter")
+    expect(g.locator("#v-strongest")).to_contain_text("outside the EEG filter"); g.click("#band button:has-text('Alpha')")
+    # a stretch of time, for views that can use one
+    whole = text(g, "brain"); plug(g, "brain", "time", "stretch"); assert text(g, "brain") == whole; stretch(g, 60, 240); assert text(g, "brain") != whole; expect(fed(g, "brain")).to_have_text("Uses only 1:00 to 4:00"); g.locator("#v-brain select").first.select_option("now"); settled(g); g.locator("#v-brain select").first.select_option("eeg"); settled(g); g.locator("#v-brain select").first.select_option("links"); stretch(g, 60, 90); expect(g.locator("#v-brain .unplugged")).to_contain_text("only 15 images"); stretch(g, 60, 150); expect(g.locator("#v-brain .unplugged")).to_be_hidden()
+    say("ok  EEG filter, and a stretch of the scan")
+
+    # 12e. Neurons: a trial type and a stretch of time
+    g = page(); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); add(g, "tuning", "response", "twin", "gaps", "links"); settled(g); assert g.locator(".port[data-port=time]").count() == 0; whole = text(g, "gaps"); expect(foot(g, "response")).to_contain_text("0°,")
+    plug(g, "response", "type", "tuning"); plug(g, "twin", "type", "tuning"); b = g.locator("#v-tuning canvas").bounding_box(); g.mouse.click(b["x"] + b["width"] * 0.5, b["y"] + b["height"] / 2); settled(g); expect(foot(g, "response")).to_contain_text("135°,"); expect(foot(g, "twin")).to_contain_text("Trials with 135°"); expect(sure(g, "response")).to_contain_text("during 135° trials")
+    g.wait_for_timeout(1300)                 # quicker repeats of a choice count as one step to undo
+    g.click("#v-tuning .m"); g.locator(".pop select").last.select_option("90°"); g.keyboard.press("Escape"); settled(g); expect(foot(g, "response")).to_contain_text("90°,"); g.keyboard.press("ControlOrMeta+z"); settled(g); expect(foot(g, "response")).to_contain_text("135°,")
+    add(g, "stretch"); expect(g.locator(".port[data-port=time]").first).to_be_visible(); [plug(g, c, "time", "stretch") for c in ("gaps", "links", "response")]; assert text(g, "gaps") == whole; stretch(g, 30, 150); expect(fed(g, "links")).to_have_text("Uses only 0:30 to 2:30"); assert text(g, "gaps") != whole
+    t = g.evaluate("(() => { const n = __wb.info.neu, s = n.ticks.subarray(n.start[2], n.start[3]); let k = 0, short = 0, p = null; for (const v of s) { const q = v * n.tick; if (q < 30 || q >= 150) continue; if (p !== null) { k++; short += q - p < 0.0015; } p = q; } return short / k * 100; })()"); expect(sure(g, "gaps")).to_contain_text(f"{t:.2f}%")
+    assert len(export(g, "Neurons, 0:30 to 2:30").splitlines()) == 49 and "stretch=[30,150]" in export(g, "Python script"); stretch(g, 30, 36); expect(sure(g, "response")).to_contain_text("Fewer than 5 trials"); expect(sure(g, "gaps")).to_contain_text("too few"); g.click("#v-stretch button:has-text('All of it')"); settled(g); assert text(g, "gaps") == whole
+    q = box(g, "stretch"); a, z = port(g, "stretch", "out", "time").bounding_box(), box(g, "tuning"); g.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2); g.mouse.down(); g.mouse.move(a["x"] + 20, a["y"] + 20); g.mouse.move(z["x"] + 60, z["y"] + 80, steps=3); assert "whole recording" in g.inner_text("#tip"); g.mouse.up(); assert g.locator(".wire[data-kind=time][data-to=tuning]").count() == 1
+    say("ok  trial types and stretches of time")
+
+    # 12f. On a phone
+    g = page(has_touch=True); g.set_viewport_size(dict(width=390, height=844)); g.goto(URL + "?sample=scan"); g.wait_for_selector(".sets"); g.click("#dock-add"); [g.click(f"[data-id={i}]") for i in ("psd", "waves")]; g.click("#gallery-close"); settled(g)
+    fed(g, "psd").click(); g.locator(".pop select").first.select_option("waves"); g.click(".pop .btn"); band(g, "waves", 4, 30); expect(fed(g, "psd")).to_have_text("EEG 4 to 30 Hz from EEG filter"); assert g.evaluate("document.documentElement.scrollWidth") <= 390
+    say("ok  filters on a phone")
+    assert not problems, problems
+
+
 def looks(p, URL):
     page, add, ids, box, settled, problems = tools(p)
 
@@ -423,8 +496,8 @@ def run(part, port):
 
 
 if __name__ == "__main__":       # the parts don't depend on each other, so they run side by side
-    with ProcessPoolExecutor(5) as pool:
-        jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate((free_canvas, model_and_trust, one_recording, cables, looks, files))]
+    with ProcessPoolExecutor(6) as pool:
+        jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate((free_canvas, model_and_trust, one_recording, cables, data_modules, looks, files))]
         for j in jobs:
             j.result()
     print("all passed")

@@ -53,7 +53,7 @@ test('canvas: a damaged saved layout is repaired', () => {
 });
 
 test('choices: a card follows the side panel until it has its own, and never changes it', () => {
-  const S = { unit: 2, mate: 5, region: 1, elec: 0, band: 2, opt: { lif: true, after: false, group: false }, hand: { tau: 9 }, win: { start: 0 }, res: { coupling: null }, found: new Map([['neu|12', 7]]) };
+  const S = { unit: 2, mate: 5, region: 1, elec: 0, band: 2, opt: { lif: true, after: false, group: false }, hand: { tau: 9 }, res: { coupling: null }, recs: { neu: { found: new Map([['neu|12', 7]]) }, fmri: { win: { start: 0 }, found: new Map() } } };
   let own = {}; const a = choices(S, () => ({}), 'A'), b = choices(S, () => own, 'B');
   assert.deepEqual([a.unit, b.unit, a.hand.tau, a.win], [2, 2, 9, null]); own = { unit: 12, conn: 'now', map: 'eeg' };
   assert.deepEqual([a.unit, b.unit, b.mate, S.unit], [2, 12, 5, 2]); S.unit = 4; assert.deepEqual([a.unit, b.unit], [4, 12]);
@@ -68,6 +68,7 @@ test('choices: views read a card’s own choices from the card, never from the s
   const read = (f) => fs.readFileSync(new URL(`../assets/js/wb/${f}`, import.meta.url), 'utf8'), only = 'map|look|elecs|scalp|clear|conn|span|sort|acg|respShow|cut|turn|cam', both = `unit|mate|region|elec|band|opt|hand|${only}`;
   for (const f of ['neurons.js', 'panels.js', 'model-views.js', 'sure.js', 'brain3d.js']) assert.deepEqual([...read(f).matchAll(new RegExp(`(?<![\\w.])S\\.(?:${f === 'model-views.js' ? only : both})\\b`, 'g'))].map((m) => `${f}: ${m[0]}`), []);
   assert.deepEqual([...read('app.js').matchAll(new RegExp(`(?<![\\w.])S\\.(?:${only})\\b`, 'g'))].map((m) => m[0]), []);
+  for (const f of ['neurons.js', 'panels.js', 'sure.js']) assert.deepEqual([...read(f).matchAll(/(?<![\w.])S\.res\.\w+/g)].map((m) => `${f}: ${m[0]}`), []);      // results come from the card too, since a filter may be plugged in
 });
 
 await P.loadPairs(fs.readFileSync(new URL('../assets/js/wb/pairs.wasm', import.meta.url)));

@@ -30,5 +30,8 @@ export const SKETCH = {
   spectro: [5, 11, 17, 23].map((y, i) => `<path class="c${i === 2 ? 1 : 2} w4" opacity="${i === 2 ? 1 : 0.4}" d="M3 ${y}h${i === 2 ? 14 : 34}${i === 2 ? 'M23 17h10' : ''}"/>`).join(''),
   scalp: '<circle class="c2" cx="20" cy="15" r="10.500"/><path class="c2" d="M17.500 5L20 1.500 22.500 5"/><ellipse class="f1" cx="20" cy="21" rx="6" ry="3"/>',
   traces: [5, 13, 21].map((y, i) => `<path class="c${i === 1 ? 1 : 2}" d="M3 ${y}l3-2 3 4 3-5 3 4 3-3 3 4 3-4 3 3 3-3 3 3 3-2"/>`).join(''),
+  bold: '<path class="c2" d="M3 8c3-6 5 6 8 0s5 6 8 0"/><path class="c1" d="M19 20c5-8 12-8 18 0"/><path class="c2 thin" d="M13 24L25 4" stroke-dasharray="2 2"/>',
+  waves: '<path class="c2" d="M3 7l2-3 2 6 2-7 2 6 2-5 2 4"/><path class="c1" d="M21 21c2-8 4-8 6 0s4 8 6 0 2-6 4-2"/><path class="c2 thin" d="M13 24L25 4" stroke-dasharray="2 2"/>',
+  stretch: '<path class="c2 w4" opacity=".5" d="M3 14h34"/><path class="c1 w4" d="M13 14h12"/><path class="c1" d="M12 7v14M26 7v14"/>',
   psd: '<path class="c1" d="M4 4c3 10 6 12 9 12s2-6 4-6 2 9 6 10 9 2 13 3"/>' + base,
 };

@@ -1,11 +1,11 @@
 // The canvas: an empty space people add cards to, then move, resize, group and zoom as they like.
 // A card is one view with its own id, place and choices, so the same view can be open twice. The rules for moving things are in layout.js.
-import * as L from './layout.js?v=10';
-import { QUIET, clean, untie } from './choices.js?v=10';
-import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=10';
-import { SOURCE, below, isSource, link, recopy, relink, untangle } from './cables.js?v=10';
-import { PORT, PORT_OF } from './choices.js?v=10';
-import { createWires } from './wires.js?v=10';
+import * as L from './layout.js?v=11';
+import { QUIET, clean, untie } from './choices.js?v=11';
+import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=11';
+import { FREE, SOURCE, below, isSource, isTool, link, recopy, relink, untangle } from './cables.js?v=11';
+import { PORT, PORT_OF } from './choices.js?v=11';
+import { createWires } from './wires.js?v=11';
 
 const STORE = 'neurobridge.canvas.v2', OLD = 'neurobridge.canvas.v1', SNAP = 'neurobridge.snap', STEPS = [0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2], EDGE = 16;
 const mac = /Mac|iP/.test(navigator.platform), cmd = (k) => (mac ? `⌘${k}` : `Ctrl+${k}`), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -15,9 +15,9 @@ const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage
 
 // mine(card) gives a card its choices. make(card, body, head, sub) draws its view. changed(fresh) runs after cards or their choices change.
 // sources(): the open recordings, which are modules too: [{ id, title, file, rows, note, more }]. They can be moved but not removed, and don't count as views.
-// data(), carries(card, kind), hint(html, e): see wires.js.
+// data(), carries(card, kind), used(card), hint(html, e): see wires.js.
 // sure(card): how sure we are of its answer: { level, mark, name, say, why }, or null. picks(card): the drop-downs at the top of its menu.
-export function createCanvas({ root, over, say, views, mine, make, changed, openGallery, sure, picks, picture, sources, data, carries, hint }) {
+export function createCanvas({ root, over, say, views, mine, make, changed, openGallery, sure, picks, picture, sources, data, carries, used, hint }) {
   const cards = new Map(), plane = el('div', { className: 'plane' }), byView = (v) => views.find((q) => q.id === v); root.append(plane);
   let items = [], groups = {}, stack = [], look = { x: EDGE, y: EDGE, z: 1 }, rest = null, key = null, print = null, picked = new Set(), big = null, snapping = localStorageGet(SNAP) !== 'false', busy = false, away = [];   // away: saved cards this recording can't show
   let past = [], future = [], merge = null, wires = null;
@@ -170,7 +170,7 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
   const lineUp = (how) => { const before = shot(); items = how === 'same' ? L.same(items, [...picked]) : how === 'across' ? L.spread(items, [...picked], 'x') : how === 'down' ? L.spread(items, [...picked], 'y') : L.align(items, [...picked], how); commit(before); };
   // One card's own choice. An empty value goes back to following the side panel. quiet: remembered, but not a step to undo.
   function choose(id, patch, quiet) {
-    const before = shot(), my = cards.get(id).my, cut = new Set(Object.keys(patch).map((k) => PORT_OF[k]).filter((p) => link(cards.get(id).item, p) && link(cards.get(id).item, p) !== 'off'));
+    const before = shot(), my = cards.get(id).my, cut = new Set(Object.keys(patch).map((k) => PORT_OF[k]).filter((p) => link(cards.get(id).item, p) && link(cards.get(id).item, p) !== 'off' && !isTool(link(cards.get(id).item, p))));
     for (const p of cut) for (const k of Object.keys(PORT[p].keys)) if (!(k in patch)) patch = { ...patch, [k]: my[k] };   // a choice of its own takes the cable out, and leaves the rest as it looked
     const put = (i) => { for (const p of cut) i = relink(i, p, null); const set = { ...i.set, ...patch }; for (const k of Object.keys(set)) if (set[k] === undefined || set[k] === null) delete set[k]; return { ...i, set }; }; items = items.map((i) => (i.id === id ? put(i) : i)); const c = cards.get(id); c.item = items.find((i) => i.id === id);
     if (quiet) return soon(); commit(before, `${id}:${Object.keys(patch)}`); redraw([id]); changed([]);
@@ -178,7 +178,7 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
   // Reconnects inputs: each is [card, input, where from], with null for the recording and 'off' for nothing. The views and "How sure?" are worked out again.
   function plug(list) {
     const before = shot(), ids = list.map(([id]) => id); for (const [id, port, to] of list) items = items.map((i) => (i.id === id ? relink(i, port, to) : i)); if (shot() === before) return; commit(before); redraw(ids); changed([]);
-    const [id, port, to] = list[0], c = cards.get(id), w = to === 'off' ? `Unplugged. ${c.my.lacks?.length ? `${c.name} has nothing to show until it’s connected.` : `${c.name} leaves that part out.`}` : wires.effect({ from: wires.origin(id, { id: port, kind: PORT[port].kind }) || id, to: id, port }); say(`${port === 'model' && !to ? `${c.name} follows the side panel’s model again` : w}${list[1] ? `. That input of ${cards.get(list[1][0]).name} is empty now.` : ''}`, 'Undo', undo);
+    const [id, port, to] = list[0], c = cards.get(id), w = to === 'off' ? `Unplugged. ${c.my.lacks?.length ? `${c.name} has nothing to show until it’s connected.` : `${c.name} leaves that part out.`}` : wires.effect({ from: wires.origin(id, { id: port, kind: PORT[port].kind }) || id, to: id, port }); say(`${FREE[port] && !to ? `${c.name} uses ${FREE[port]} again` : w}${list[1] && list[1][2] === 'off' ? `. That input of ${cards.get(list[1][0]).name} is empty now.` : ''}`, 'Undo', undo);
   }
   function enlarge(id) { if (id !== big && !shown.has(id)) return; big = big === id ? null : id; document.body.classList.toggle('one', !!big); cards.forEach((c, k) => { c.sec.classList.toggle('big', k === big); c.sharp = sharp(); }); closeMenu(); if (big) cards.get(big).sec.querySelector('.m').focus({ preventScroll: true }); }
 
@@ -254,8 +254,8 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
     }
     const q = onScreen(g ? L.frame(items, g) : area(ids)), w = chosen.offsetWidth, h = chosen.offsetHeight, y = q.t - h - 12; chosen.style.left = `${clamp((q.l + q.r) / 2 - w / 2, 8, Math.max(8, root.clientWidth - w - 8))}px`; chosen.style.top = `${y > 8 ? y : clamp(q.b + 12, 8, root.clientHeight - h - 70)}px`;
   }
-  matchMedia('(max-width: 860px)').addEventListener('change', () => { picked = new Set(); closeMenu(); lay(); inOrder(); pan(); }); addEventListener('resize', () => bar());
-  wires = createWires({ plane, root, cards, get: () => items, data, carries, plug, follow, spot: (m) => { const [x, y] = at(m); return [(x - look.x) / look.z, (y - look.y) / look.z]; }, say, hint, picked: () => picked });
+  matchMedia('(max-width: 860px)').addEventListener('change', () => { picked = new Set(); closeMenu(); lay(); inOrder(); pan(); wires.update(); }); addEventListener('resize', () => bar());
+  wires = createWires({ plane, root, cards, get: () => items, data, carries, used, plug, follow, spot: (m) => { const [x, y] = at(m); return [(x - look.x) / look.z, (y - look.y) / look.z]; }, say, hint, picked: () => picked });
   pan(); tools();
 
   return {

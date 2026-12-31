@@ -1,24 +1,26 @@
-import { startEngine } from './engine.js?v=10';
-import { Brain3D } from './brain3d.js?v=10';
-import * as P from './panels.js?v=10';
-import * as U from './neurons.js?v=10';
-import * as W from './model-views.js?v=10';
-import * as H from './sure.js?v=10';
-import { loadModel } from './model.js?v=10';
-import { loadPairs } from './pairs.js?v=10';
-import { createCanvas } from './canvas.js?v=10';
-import { choices, print, result } from './choices.js?v=10';
-import { KIND, inputs, outputs } from './cables.js?v=10';
-import { closeMenu, el, phone } from './menus.js?v=10';
-import { SKETCH } from './sketches.js?v=10';
-import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=10';
+import { startEngine } from './engine.js?v=11';
+import { Brain3D } from './brain3d.js?v=11';
+import * as P from './panels.js?v=11';
+import * as U from './neurons.js?v=11';
+import * as W from './model-views.js?v=11';
+import * as H from './sure.js?v=11';
+import { loadModel } from './model.js?v=11';
+import { loadPairs } from './pairs.js?v=11';
+import { createCanvas } from './canvas.js?v=11';
+import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=11';
+import { KIND, inputs } from './cables.js?v=11';
+import { createRuns } from './runs.js?v=11';
+import { closeMenu, el, phone } from './menus.js?v=11';
+import { SKETCH } from './sketches.js?v=11';
+import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const { esc, num, clock } = P;
 
 // Shared by every card: the recording, the results, the time, and what the side panel has chosen. A card follows the side
 // panel until it's given a choice of its own, which is kept with the card and never here (see choices.js).
-const S = { info: null, res: null, found: new Map(), version: 0, t: 0, duration: 1, rmax: 0.8, win: null, eegWin: null,
+// base: the side panel's settings. recs: the stored results they give, one for each part of the analysis. res: the numbers in them.
+const S = { info: null, base: null, recs: null, res: null, runs: null, t: 0, duration: 1,
   unit: 0, mate: -1, region: -1, elec: -1, band: 2, opt: { lif: true, after: false, group: false }, hand: null, showMate: false, on: () => true };
 let engine, canvas, playing = false;
 
@@ -39,18 +41,18 @@ function acts(card) {
   return {
     time: setTime, set, colors: () => regionColors(card.my),
     keep(patch) { canvas.choose(card.id, patch, true); if (patch.cut) card.v.full(); else card.v.draw?.(); },
-    region: (i) => pick('region', i), elec: (i) => pick('elec', i), band: (i) => pick('band', i), unit: (u) => pick('unit', u),
+    region: (i) => pick('region', i), elec: (i) => pick('elec', i), band: (i) => pick('band', i), unit: (u) => pick('unit', u), type: (t) => set({ cond: card.item.set.cond === t ? null : t }),
     pair(a, b) { if (up('unit')) up('unit').pair(a, b); else if (own('unit') || own('mate')) set({ unit: a, mate: b }); else { S.mate = b; if (S.unit === a) all.mate(b); else { all.unit(a); all.mate(b); } } },
   };
 }
 P.connect(S); U.connect(S); W.connect(S); H.connect(S);
 const has = (...ids) => canvas.has(...ids);
 // Something sensible to compare with: a neuron this one seems linked to, or else its neighbour
-function pickMate() { if (!S.info.neu || S.mate >= 0 || !has('pair')) return; const found = U.linkData().found; if (!S.touched && found.length) { S.unit = found[0].a; S.mate = found[0].b; refresh(); want(); wantModel(); return; } const f = found.find((r) => r.a === S.unit || r.b === S.unit), o = U.order({ sort: 'depth' }), k = o.indexOf(S.unit); S.mate = f ? (f.a === S.unit ? f.b : f.a) : o[k + 1] ?? o[k - 1] ?? -1; }
+function pickMate() { if (!S.info.neu || S.mate >= 0 || !has('pair')) return; const found = U.linkData(S).found; if (!S.touched && found.length) { S.unit = found[0].a; S.mate = found[0].b; refresh(); want(); wantModel(); return; } const f = found.find((r) => r.a === S.unit || r.b === S.unit), o = U.order(Object.assign(Object.create(S), { sort: 'depth' })), k = o.indexOf(S.unit); S.mate = f ? (f.a === S.unit ? f.b : f.a) : o[k + 1] ?? o[k - 1] ?? -1; }
 
 // ------------------------------------------------------------ colouring brain
 const MAPS = {
-  links: ['Links to selected region', 'div', () => `correlation, −${S.rmax} to ${S.rmax}`],
+  links: ['Links to selected region', 'div', (my) => `correlation, −${P.rmax(my)} to ${P.rmax(my)}`],
   now: ['Signal right now', 'div', () => 'SD from average, −2.5 to 2.5'],
   eeg: ['Tracks EEG rhythm', 'div', () => 'correlation, −0.8 to 0.8'],
   net: ['Networks', null, () => ''],
@@ -58,10 +60,10 @@ const MAPS = {
   hubs: ['Hubs (betweenness)', 'amt', () => 'low to high'],
 };
 function regionValues(my) {
-  const f = S.res.fmri, n = f.net.length, c = my.both, out = [];
-  const nt = f.ts.shape[1], p = Math.min(S.t / f.tr, nt - 1), a = Math.floor(p), b = Math.min(a + 1, nt - 1), top = Math.max(...f.betweenness, 1e-9), fc = P.currentFC(my);
+  const f = my.res.fmri, n = f.net.length, c = my.both, out = [];
+  const nt = f.ts.shape[1], p = Math.max(0, Math.min((S.t - f.t0) / f.tr, nt - 1)), a = Math.floor(p), b = Math.min(a + 1, nt - 1), top = Math.max(...f.betweenness, 1e-9), fc = P.currentFC(my);
   for (let i = 0; i < n; i++) {
-    if (my.map === 'links') out.push(my.region < 0 ? 0 : i === my.region ? 1 : fc[my.region * n + i] / S.rmax);
+    if (my.map === 'links') out.push(my.region < 0 ? 0 : i === my.region ? 1 : fc[my.region * n + i] / P.rmax(my));
     else if (my.map === 'now') out.push((f.ts[i * nt + a] * (1 - p + a) + f.ts[i * nt + b] * (p - a)) / 2.5);
     else if (my.map === 'eeg') out.push(c && my.elec >= 0 ? c.r[(my.band * c.r.shape[1] + my.elec) * n + i] / 0.8 : 0);
     else if (my.map === 'strength') out.push(f.strength[i] / 0.3);
@@ -70,9 +72,9 @@ function regionValues(my) {
   }
   return out;
 }
-const regionRgb = (my, v, i) => (my.map === 'net' ? netRgb(S.res.fmri.net[i], S.res.fmri.nets) : rgb(MAPS[my.map][1], v));
+const regionRgb = (my, v, i) => (my.map === 'net' ? netRgb(my.res.fmri.net[i], my.res.fmri.nets) : rgb(MAPS[my.map][1], v));
 function regionColors(my) {
-  if (!S.res?.fmri) return null;
+  if (!my.res?.fmri) return null;
   const v = regionValues(my), out = new Uint8Array(v.length * 4);
   v.forEach((q, i) => { const c = regionRgb(my, q, i); out.set([...c, 255], i * 4); });
   return out;
@@ -80,7 +82,7 @@ function regionColors(my) {
 
 function paintBrain(brain, my) {
   if (brain.failed) return;
-  const f = S.res.fmri, balls = [], edges = [];
+  const f = my.res.fmri, balls = [], edges = [];
   brain.mode = my.look; brain.sel = my.region;
   if (f) {
     const n = f.net.length, xyz = S.info.fmri.xyz, v = regionValues(my), at = (i) => [xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]];
@@ -92,7 +94,7 @@ function paintBrain(brain, my) {
         if (!f.adjacency[i * n + j]) continue;
         const mine = i === my.region || j === my.region;
         if (my.map === 'links' && my.region >= 0 && !mine) continue;
-        const c = my.map === 'net' ? (f.net[i] === f.net[j] ? netRgb(f.net[i], f.nets) : theme.back) : rgb('div', fc[i * n + j] / S.rmax);
+        const c = my.map === 'net' ? (f.net[i] === f.net[j] ? netRgb(f.net[i], f.nets) : theme.back) : rgb('div', fc[i * n + j] / P.rmax(my));
         edges.push({ a: at(i), b: at(j), c, w: mine ? 3 : 1.3 });
       }
     }
@@ -105,9 +107,9 @@ function paintBrain(brain, my) {
 }
 
 // -------------------------------------------------------------------- views
-const F = 'fmri', E = 'eeg', NEU = 'neu', MOD = 'model', BOTH = 'both';
-const KINDS = [[NEU, 'Neurons'], [MOD, 'Model neuron'], [F, 'fMRI'], [E, 'EEG'], [BOTH, 'fMRI and EEG']];
-const loaded = (k) => !!S.info && (k === BOTH ? !!(S.info.fmri || S.info.eeg) : !!S.info[k === MOD ? 'neu' : k]);
+const F = 'fmri', E = 'eeg', NEU = 'neu', MOD = 'model', BOTH = 'both', TOOL = 'tool';
+const KINDS = [[NEU, 'Neurons'], [MOD, 'Model neuron'], [F, 'fMRI'], [E, 'EEG'], [BOTH, 'fMRI and EEG'], [TOOL, 'Change what goes in']];
+const loaded = (k) => !!S.info && (k === TOOL || (k === BOTH ? !!(S.info.fmri || S.info.eeg) : !!S.info[k === MOD ? 'neu' : k]));
 const trials = () => (S.info.neu.groups.length ? '' : 'Needs trial times, and this recording has none.');
 const angles = () => trials() || (S.res?.neu && S.res.neu.trials?.labels.length < 2 ? 'Needs at least two kinds of trial.' : '');
 // ask: the question a view answers. uses: which settings it needs on the left. lack: why it can't be shown, if it can't.
@@ -142,9 +144,12 @@ const VIEWS = [
   { id: 'scalp', kind: E, title: 'Scalp map', ask: 'Where on the head is this rhythm strongest?', w: 3, h: 3, p: P.scalp, bar: scalpBar, foot: scalpFoot, uses: ['elec', 'band', 'eeg'], clock: true, help: 'The head from above, nose at the top. Colours between electrodes are filled in. The strongest spot isn’t always right above the source.' },
   { id: 'traces', kind: E, title: 'EEG recording', ask: 'What do the raw brain waves look like?', w: 6, h: 3, p: P.traces, sub: () => '10 seconds around the time below', uses: ['elec', 'eeg'], clock: true, help: 'Voltage at every electrode. Big swings at the front are usually eye blinks.' },
   { id: 'psd', kind: E, title: 'Power spectrum', ask: 'Which rhythms are strongest overall?', w: 3, h: 3, p: P.psd, foot: (my) => el('span', { innerHTML: `<i class="key" style="background:var(--eeg)"></i>${esc(elecName(my))} <i class="key" style="background:var(--plot-axis)"></i>all electrodes, µV²/Hz` }), uses: ['elec', 'band', 'eeg'], help: 'How strong each frequency is. A bump above the falling line is a real rhythm, such as alpha near 10 Hz.' },
+  { id: 'bold', kind: TOOL, of: F, title: 'fMRI filter', ask: 'Which speeds of change should the scan keep?', tone: 'fmri', w: 3, h: 2.5, custom: filterPanel, uses: [], help: 'Plug its right side into an fMRI view, and that view uses only what gets through. Two filters can feed two copies of the same view, to compare them side by side. Narrow ranges leave fewer independent waves, so links become less certain.' },
+  { id: 'waves', kind: TOOL, of: E, title: 'EEG filter', ask: 'Which frequencies should the EEG keep?', tone: 'eeg', w: 3, h: 2.5, custom: filterPanel, uses: [], help: 'Plug its right side into an EEG view, and everything that view shows and checks uses only what gets through. Rhythms outside the range are marked as filtered out.' },
+  { id: 'stretch', kind: TOOL, title: 'Time stretch', ask: 'What if only part of the recording is used?', tone: 'text-2', w: 3, h: 2.5, custom: stretchPanel, uses: [], help: 'Choose where to start and stop, then plug its right side into the time input of another module. That module is worked out again from that stretch alone. Shorter stretches give less certain answers. Views that draw the whole recording along a time axis don’t take one.' },
 ];
-const TONE = { [NEU]: 'neu', [MOD]: 'model', [F]: 'fmri', [E]: 'eeg', [BOTH]: 'fmri' };
-for (const q of VIEWS) { q.color = `var(--${q.tone || TONE[q.kind]})`; const why = q.lack; q.lack = () => (loaded(q.kind) ? why?.() || '' : 'no data'); q.ok = () => !q.lack(); }
+const TONE = { [NEU]: 'neu', [MOD]: 'model', [F]: 'fmri', [E]: 'eeg', [BOTH]: 'fmri', [TOOL]: 'text-2' };
+for (const q of VIEWS) { q.color = `var(--${q.tone || TONE[q.kind]})`; const why = q.lack; q.lack = () => (loaded(q.of || q.kind) ? why?.() || '' : 'no data'); q.ok = () => !q.lack(); }
 // What each view is about, named in its title bar. The rest only point at the chosen neuron or region, so they name it when it's their own choice.
 const ABOUT = { response: ['unit'], tuning: ['unit'], rate: ['unit'], pair: ['unit', 'mate'], gaps: ['unit'], rhythm: ['unit'], shape: ['unit'], score: ['unit'], twin: ['unit'], both: ['unit'], volts: ['unit'], strongest: ['region'], signal: ['region'], spectro: ['elec'], psd: ['elec'] };
 // Which side panel choices a card uses. Each one can also be given to the card alone, under its ⋯.
@@ -157,9 +162,17 @@ const PARTS = [[{ lif: false, after: false, group: false }, 'Random firing'], [{
 const parts = (o) => PARTS.find(([p]) => JSON.stringify(p) === JSON.stringify(o))?.[1] || 'Random firing, with the group’s ups and downs';
 const NAME = { unit: (v) => S.info.neu.names[v], mate: (v) => S.info.neu.names[v] || 'none', region: (v) => S.info.fmri.names[v] || 'none', elec: (v) => S.info.eeg.names[v] || 'none', band: (v) => S.res.eeg.bands[v]?.name || 'none', opt: parts };
 // What the open recording has, for the connection rules
-const data = () => ({ trials: !!S.res?.neu?.trials, fmri: !!S.res?.fmri, eeg: !!S.res?.eeg, both: !!S.res?.coupling }), plugsOf = (c) => inputs(c.q.id, data(), c.my.own);
-// What a module passes on: the one neuron, region, electrode or model it's about
-function carries({ my, item }, kind) { if (item.view.startsWith('from-')) return KIND[kind].name; return { spikes: () => NAME.unit(my.unit), fmri: () => NAME.region(my.region), eeg: () => `${NAME.elec(my.elec)} ${NAME.band(my.band).toLowerCase()}`, model: () => `the model “${parts(my.opt)}”` }[kind]?.() || ''; }
+const data = () => ({ trials: !!S.res?.neu?.trials, fmri: !!S.res?.fmri, eeg: !!S.res?.eeg, both: !!S.res?.coupling, type: !!S.res?.neu?.trials && !!canvas?.has('tuning'), time: !!canvas?.has('stretch') }), plugsOf = (c) => inputs(c.q.id, data(), c.my.own);
+// Settings that came along the cables, in words: a filter's range, or a stretch of time
+const hzWords = (a, b) => `${+a.toFixed(3)} to ${+b.toFixed(3)} Hz`, spanWords = ([a, b]) => `${clock(a)} to ${clock(b)}`;
+function through(my, kinds = ['fmri', 'eeg', 'time']) {
+  const out = []; for (const k of kinds) {
+    if (k === 'time') { if (my.stretch) out.push(spanWords(my.stretch)); continue; } const c = my.cuts(k); if (!Object.keys(c).length) continue;
+    out.push(k === 'fmri' ? `fMRI ${hzWords(c.lo, c.hi)}${c.gsr ? ', whole-brain average removed' : ''}` : `EEG ${hzWords(c.eeg_lo, c.eeg_hi)}${c.reref ? '' : ', no average reference'}`);
+  } return out;
+}
+// What a module passes on: the one neuron, region, electrode or model it's about, or what a filter lets through
+function carries({ my, item }, kind) { if (item.view.startsWith('from-')) return KIND[kind].name; if (item.view === 'stretch') return my.whole ? 'the whole recording' : spanWords(my.part); if (isTool(item.view)) return through(my, [kind])[0]; return { spikes: () => NAME.unit(my.unit), fmri: () => NAME.region(my.region), eeg: () => `${NAME.elec(my.elec)} ${NAME.band(my.band).toLowerCase()}`, model: () => `the model “${parts(my.opt)}”`, type: () => `“${U.kind(Math.max(0, S.res.neu.trials.labels.indexOf(my.pickedType)), S.res.neu.trials)}” trials` }[kind]?.() || ''; }
 // The recordings, as modules: what each one gives, and whether anything came up while opening it
 function sources() {
   const i = S.info, r = S.res; if (!i || !r) return []; const files = (re, tables) => { const all = S.opened?.names || [], mine = all.filter((n) => re.test(n)); return i.simulated ? 'Simulated sample' : (mine.length ? mine : all.filter((n) => tables.test(n))).join(', ') || all.join(', '); }, table = /\.(csv|tsv|txt|json)$/i, n = (k, one) => `${k.toLocaleString()} ${one}${k === 1 ? '' : 's'}`;
@@ -169,13 +182,16 @@ function sources() {
 const LABEL = { unit: 'Neuron', mate: 'Second neuron', region: 'Region', elec: 'Electrode', band: 'EEG rhythm', opt: 'Model' };
 const EVERY = { unit: () => S.info.neu.names, mate: () => S.info.neu.names, region: () => S.info.fmri.names, elec: () => S.info.eeg.names, band: () => S.res.eeg.bands.map((b) => b.name), opt: () => PARTS.filter(([p]) => !p.group || W.canGroup()).map(([, t]) => t) };
 const linked = (c, k) => c.my.via(k)?.act.card, special = (c, k) => k in c.my.own || !!linked(c, k);   // not simply what the side panel says
-const detail = (c) => (S.info ? [...takes(c).filter((k) => ABOUT[c.q.id]?.includes(k) || special(c, k)).map((k) => NAME[k](c.my[k])), c.q.sub?.(c.my)].filter(Boolean).join(', ') : '');
-const looking = (c) => (c.my.lacks.length ? [`Not connected: nothing is plugged into ${c.my.lacks.join(' or ')}`] : takes(c).map((k) => `${LABEL[k]}: ${NAME[k](c.my[k])}${linked(c, k) ? ` (from ${linked(c, k).name})` : k in c.my.own ? ' (its own choice)' : ''}`).concat(windowed().includes(c) ? [`Links from the 60 seconds around ${clock(S.t)}`] : [])).concat(plugsOf(c).filter((p) => !p.need && !c.my.on(p.id)).map((p) => `${p.name}: not plugged in`)).join('; ');
+const detail = (c, all = true) => (S.info ? [...takes(c).filter((k) => ABOUT[c.q.id]?.includes(k) || special(c, k)).map((k) => NAME[k](c.my[k])), ...(!all || isTool(c.q.id) ? [] : through(c.my, uses(c))), c.q.sub?.(c.my)].filter(Boolean).join(', ') : '');
+// Which kinds of data a card really gets, for the filters it should mention
+const uses = (c) => [...plugsOf(c).filter((p) => ['fmri', 'eeg'].includes(p.kind) && c.my.on(p.id)).map((p) => p.kind), 'time'];
+const looking = (c) => (c.my.lacks.length ? [`Not connected: nothing is plugged into ${c.my.lacks.join(' or ')}`] : takes(c).map((k) => `${LABEL[k]}: ${NAME[k](c.my[k])}${linked(c, k) ? ` (from ${linked(c, k).name})` : k in c.my.own ? ' (its own choice)' : ''}`).concat(isTool(c.q.id) ? [`Set to: ${c.q.id === 'stretch' ? carries(c, 'time') : through(c.my, [FILTERS[c.q.id].kind])[0]}`] : through(c.my, uses(c)).map((t) => `Used only: ${t}`)).concat(c.my.up('type') ? [`Trial type: ${carries(c.my.up('type').act.card, 'type')} (from ${c.my.up('type').act.card.name})`] : c.q.id === 'tuning' && c.my.own.cond ? [`Trial type chosen: ${carries(c, 'type')}`] : []).concat(windowed().includes(c) ? [`Links from the 60 seconds around ${clock(S.t)}`] : [])).concat(plugsOf(c).filter((p) => !p.need && !c.my.on(p.id)).map((p) => `${p.name}: not plugged in`)).join('; ');
 // The drop-downs at the top of a card's ⋯ menu
 function picks(c) {
   const { my, q } = c, only = (k, label, options) => ({ label, value: my[k], options, set: (v) => my.act.set({ [k]: v }) });
   const out = takes(c).map((k) => { const mine = k in my.own, from = linked(c, k), at = k === 'opt' ? PARTS.findIndex(([p]) => JSON.stringify(p) === JSON.stringify(my.opt)) : my[k];
     return { label: `${LABEL[k]} for this module`, value: from ? '@' : mine ? String(at) : '', note: from ? 'It comes along the cable. Choosing here takes the cable out.' : mine ? 'Its own choice. The side panel won’t change it.' : '', options: [...(from ? [['@', `Same as ${from.name}: ${NAME[k](my[k])}`]] : []), ['', `Same as the workbench: ${NAME[k](S[k])}`], ...EVERY[k]().map((n, i) => [String(i), n])], set: (v) => v !== '@' && my.act.set({ [k]: v === '' ? null : k === 'opt' ? { ...PARTS[+v][0] } : +v }) }; });
+  if (q.id === 'tuning' && S.res.neu.trials) { const T = S.res.neu.trials; out.push({ label: 'Trial type to send', value: my.own.cond ?? '', note: 'Send it along a cable to Response to trials, or to a model view.', options: [['', 'The one this neuron prefers'], ...T.labels.map((l, i) => [l, U.kind(i, T)])], set: (v) => my.act.set({ cond: v || null }) }); }
   if (q.id === 'links') out.push(only('sort', 'Order around the circle', U.sorts(my).map((k) => [k, U.SORTS[k]])));
   if (S.res.fmri && ['strongest', 'brain'].includes(q.id)) out.push(only('conn', 'Links from', [['whole', 'The whole scan'], ['now', 'The 60 seconds around the time below']]));
   if (!S.res.fmri && q.id === 'brain') out.push(only('scalp', 'Color shows', [['now', 'Now'], ['mean', 'Average']]));
@@ -188,30 +204,30 @@ const STARTS = {
 const unitName = (my) => S.info.neu?.names[my.unit] || '';
 function sortPick(my) { const s = el('select', { ariaLabel: 'Order neurons' }); s.onchange = () => my.act.set({ sort: s.value }); const b = el('div', { className: 'bar-in' }, s); b.sync = () => { const all = U.sorts(my); if (s.options.length !== all.length) s.replaceChildren(...all.map((k) => new Option(U.SORTS[k], k))); s.value = all.includes(my.sort) ? my.sort : all[0]; }; return b; }
 function rasterBar(my) { const b = sortPick(my), g = seg('Time span', [['10', '10 s'], ['60', '1 min'], ['all', 'All']], () => my.span, (k) => my.act.set({ span: k === 'all' ? k : +k })), sync = b.sync; b.prepend(g); b.sync = () => { g.sync(); sync(); }; return b; }
-function responseBar(my) { const g = seg('Conditions', [['best', 'Preferred'], ['all', 'All']], () => my.respShow, (k) => my.act.set({ respShow: k })), y = g.sync; g.sync = () => { y(); g.hidden = S.res.neu.trials.labels.length < 2; }; return g; }
+function responseBar(my) { const g = seg('Conditions', [['best', 'Preferred'], ['all', 'All']], () => my.respShow, (k) => my.act.set({ respShow: k })), y = g.sync; g.sync = () => { y(); g.hidden = (my.res.neu?.trials || S.res.neu.trials).labels.length < 2; }; return g; }
 const swatch = (c, t) => `<span><i class="key" style="background:${c}"></i>${esc(t)}</span>`;
-function condLegend() { const T = S.res.neu.trials; return T.labels.length < 2 || T.labels.length > 12 ? '' : el('span', { className: 'nets', innerHTML: (U.kind(0) === T.labels[0] ? '' : `<span>${esc(T.title)}:</span>`) + T.labels.map((l, i) => swatch(U.condColor(i), l)).join('') }); }
-function responseFoot(my, p) { const T = S.res.neu.trials; if (T.labels.length < 2) return 'Band: 95% interval'; if (my.respShow === 'all') return condLegend(); const b = p.best(); return el('span', { className: 'nets', innerHTML: swatch('var(--trial-line)', `${U.kind(b)}, with 95% interval`) + swatch('var(--plot-axis)', 'average of the others') }); }
+function condLegend(my) { const T = my.res.neu.trials; return T.labels.length < 2 || T.labels.length > 12 ? '' : el('span', { className: 'nets', innerHTML: (U.kind(0, T) === T.labels[0] ? '' : `<span>${esc(T.title)}:</span>`) + T.labels.map((l, i) => swatch(U.condColor(i, T), l)).join('') }); }
+function responseFoot(my, p) { const T = my.res.neu.trials; if (T.labels.length < 2) return 'Band: 95% interval'; if (my.respShow === 'all') return condLegend(my); const b = p.best(); return el('span', { className: 'nets', innerHTML: swatch('var(--trial-line)', `${U.kind(b, T)}, with 95% interval`) + swatch('var(--plot-axis)', 'average of the others') }); }
 function tuningFoot(my) {
-  const t = S.res.neu.tuning, T = S.res.neu.trials, u = my.unit, yes = t.q[u] < 0.05;
-  return `${unitName(my)}: ${yes ? `prefers ${U.kind(t.best[u])}` : 'no clear preference'}, adjusted p ${P.pval(t.q[u])}. Selectivity ${num(t.select[u])} (chance gives up to ${num(t.chance[u])}).`;
+  const t = my.res.neu.tuning, T = my.res.neu.trials, u = my.unit, yes = t.q[u] < 0.05;
+  return `${unitName(my)}: ${yes ? `prefers ${U.kind(t.best[u], T)}` : 'no clear preference'}, adjusted p ${P.pval(t.q[u])}. Selectivity ${num(t.select[u])} (chance gives up to ${num(t.chance[u])}).`;
 }
-function gapsFoot(my) { const x = S.res.neu.short[my.unit] * 100; return `${unitName(my)}: ${x.toFixed(2)}% of gaps are under 1.5 ms. ${x > 0.5 ? 'That’s high for one neuron, so two may be mixed together.' : 'That fits a single neuron.'}`; }
+function gapsFoot(my) { const x = my.res.neu.short[my.unit] * 100; return `${unitName(my)}: ${x.toFixed(2)}% of gaps are under 1.5 ms. ${x > 0.5 ? 'That’s high for one neuron, so two may be mixed together.' : 'That fits a single neuron.'}`; }
 function pairFoot(my, p) {
   if (my.mate < 0 || my.mate === my.unit) return ''; const d = p.data(), n = S.info.neu.names, a = esc(n[my.unit]), b = esc(n[my.mate]), lag = +(Math.abs(d.peak) * d.ms).toFixed(1), same = U.twin(my.unit, my.mate);
   if (same) return `${Math.round(same * 100)}% of the quieter one’s spikes match the other’s to within half a millisecond.`;
   return d.p < 0.05 ? `${b} fires ${d.more ? 'more' : 'less'} often ${lag ? `${lag} ms ${d.peak > 0 ? 'after' : 'before'}` : 'at the same moment as'} ${a} than chance explains (p ${P.pval(d.p)}).` : `Nothing here that chance can’t explain (p = ${P.pval(d.p)}).`;
 }
-function linksFoot() { const d = U.linkData(), n = d.found.length; return el('span', { className: 'nets', innerHTML: `${n ? '' : 'No links found. '}${swatch('var(--neu)', 'more spikes')}${swatch('var(--fmri)', 'fewer spikes')}<span>${n} of ${d.tested.toLocaleString()} pairs pass, with about 5% of those expected to be false.${d.units < S.info.neu.names.length ? ` Only the ${d.units} busiest neurons were checked.` : ''}${d.twins ? ` ${d.twins === 1 ? 'One pair that looks' : `${d.twins} pairs that look`} like the same neuron twice ${d.twins === 1 ? 'was' : 'were'} left out.` : ''}</span>` }); }
-function pathFoot() { const q = result(S, 'path'); if (!q) return ''; const e = q.explained.map((v) => Math.round(v * 100)), a = q.agree && Math.min(...q.agree); return `Shows ${e.reduce((x, y) => x + y, 0)}% of the pattern. ${a === null ? '' : a > 0.7 ? `Two halves of the trials agree (r = ${num(a)} or better).` : `Two halves of the trials disagree (r as low as ${num(a)}), so don’t trust the shape.`}`; }
+function linksFoot(my) { const d = U.linkData(my), n = d.found.length; return el('span', { className: 'nets', innerHTML: `${n ? '' : 'No links found. '}${swatch('var(--neu)', 'more spikes')}${swatch('var(--fmri)', 'fewer spikes')}<span>${n} of ${d.tested.toLocaleString()} pairs pass, with about 5% of those expected to be false.${d.units < S.info.neu.names.length ? ` Only the ${d.units} busiest neurons were checked.` : ''}${d.twins ? ` ${d.twins === 1 ? 'One pair that looks' : `${d.twins} pairs that look`} like the same neuron twice ${d.twins === 1 ? 'was' : 'were'} left out.` : ''}</span>` }); }
+function pathFoot(my) { const q = result(my, 'path'); if (!q) return ''; const e = q.explained.map((v) => Math.round(v * 100)), a = q.agree && Math.min(...q.agree); return `Shows ${e.reduce((x, y) => x + y, 0)}% of the pattern. ${a === null ? '' : a > 0.7 ? `Two halves of the trials agree (r = ${num(a)} or better).` : `Two halves of the trials disagree (r as low as ${num(a)}), so don’t trust the shape.`}`; }
 
 function cellsPanel({ my }, body, head) {
   const pick = sortPick(my), box = el('div', { className: 'cells' }), tb = el('tbody'); head.append(pick); let built = '';
   body.append(box);
   return { full() {
-    pick.sync(); const n = S.info.neu, r = S.res.neu, t = r.tuning?.p && my.on('trials') ? r.tuning : null, T = r.trials, key = `${S.version},${my.sort},${!!t},${theme.id}`, area = new Set(n.area).size > 1;
+    pick.sync(); const n = S.info.neu, r = my.res.neu, t = r.tuning?.p && my.on('trials') ? r.tuning : null, T = r.trials, key = `${r.v},${my.sort},${!!t},${theme.id}`, area = new Set(n.area).size > 1;
     if (built !== key) {
-      built = key; tb.innerHTML = U.order(my).map((u) => `<tr data-u="${u}"><th scope="row"><button type="button">${esc(n.names[u])}</button></th>${area ? `<td>${esc(n.area[u])}</td>` : ''}<td class="n" title="95% interval ${num(r.rate_lo[u], 1)} to ${num(r.rate_hi[u], 1)}">${num(r.rate[u], 1)} <small>±${num((r.rate_hi[u] - r.rate_lo[u]) / 2, 1)}</small></td><td class="n${r.short[u] > 0.005 ? ' warn' : ''}">${(r.short[u] * 100).toFixed(1)}%</td>${t ? `<td>${t.q[u] < 0.05 ? `<i class="key" style="background:${U.condColor(t.best[u])}"></i>${esc(T.labels[t.best[u]])}` : '<span class="dim">–</span>'}</td>` : ''}</tr>`).join('');
+      built = key; tb.innerHTML = U.order(my).map((u) => `<tr data-u="${u}"><th scope="row"><button type="button">${esc(n.names[u])}</button></th>${area ? `<td>${esc(n.area[u])}</td>` : ''}<td class="n" title="95% interval ${num(r.rate_lo[u], 1)} to ${num(r.rate_hi[u], 1)}">${num(r.rate[u], 1)} <small>±${num((r.rate_hi[u] - r.rate_lo[u]) / 2, 1)}</small></td><td class="n${r.short[u] > 0.005 ? ' warn' : ''}">${r.short[u] === null ? '–' : `${(r.short[u] * 100).toFixed(1)}%`}</td>${t ? `<td>${t.q[u] < 0.05 ? `<i class="key" style="background:${U.condColor(t.best[u], T)}"></i>${esc(T.labels[t.best[u]])}` : '<span class="dim">–</span>'}</td>` : ''}</tr>`).join('');
       box.replaceChildren(el('table', {}, el('thead', { innerHTML: `<tr><th scope="col">Neuron</th>${area ? '<th scope="col">Area</th>' : ''}<th scope="col" class="n">Rate</th><th scope="col" class="n">Short gaps</th>${t ? '<th scope="col">Prefers</th>' : ''}</tr>` }), tb));
       tb.onclick = (e) => { const q = e.target.closest('tr'); if (q) my.act.unit(+q.dataset.u); };
     }
@@ -222,7 +238,7 @@ function scorePanel({ my }, body) { const box = el('div', { className: 'score' }
 const elecName = (my) => (my.elec >= 0 && S.info.eeg ? S.info.eeg.names[my.elec] : '');
 
 function legend(kind, a, b, label) { return el('span', { className: 'lg', innerHTML: `<span>${a}</span><i style="background:linear-gradient(90deg,${ramp(kind)})"></i><span>${b}</span> <span>${label}</span>` }); }
-function netLegend() { const f = S.res.fmri; return el('span', { className: 'nets', innerHTML: f.nets.map((n, i) => `<span><i class="key" style="background:${netCss(i, f.nets)}"></i>${esc(n)}</span>`).join('') }); }
+function netLegend(my) { const f = my.res.fmri; return el('span', { className: 'nets', innerHTML: f.nets.map((n, i) => `<span><i class="key" style="background:${netCss(i, f.nets)}"></i>${esc(n)}</span>`).join('') }); }
 function signalFoot(my) { return el('span', { innerHTML: `<i class="key" style="background:var(--fmri)"></i>fMRI, ${esc(S.info.fmri.names[my.region] || '')}` + (my.both ? ` <i class="key" style="background:var(--eeg)"></i>expected from ${esc(elecName(my))} ${S.res.eeg.bands[my.band].name.toLowerCase()} power` : '') + ', in SD' }); }
 function seg(label, items, get, set) {
   const g = el('div', { className: 'seg', role: 'group', ariaLabel: label });
@@ -234,12 +250,12 @@ function matrixBar(my) { return seg('Time span', [['whole', 'Whole scan'], ['now
 function mapPick(my) { const s = el('select', { ariaLabel: 'Color by' }); for (const [k, m] of Object.entries(MAPS)) if (S.res.fmri && (k !== 'eeg' || S.res.coupling)) s.append(new Option(m[0], k)); s.onchange = () => my.act.set({ map: s.value }); s.sync = () => { s.value = my.map; }; return s; }
 function slicesBar(my) { const s = mapPick(my), b = el('div', { className: 'bar-in' }, s); b.sync = s.sync; return b; }
 function matrixFoot(my) {
-  const out = el('div', { className: 'mfoot' }, legend('div', `−${S.rmax}`, S.rmax, 'correlation'));
-  if (my.conn === 'whole' && S.res.fmri.neff) { const c = el('label', { className: 'tick', title: 'Blank out links whose 95% interval includes zero' }), i = el('input', { type: 'checkbox', checked: my.clear }); i.onchange = () => my.act.set({ clear: i.checked }); c.append(i, ' Hide uncertain links'); out.append(c); }
+  const out = el('div', { className: 'mfoot' }, legend('div', `−${P.rmax(my)}`, P.rmax(my), 'correlation'));
+  if (my.conn === 'whole' && my.res.fmri.neff) { const c = el('label', { className: 'tick', title: 'Blank out links whose 95% interval includes zero' }), i = el('input', { type: 'checkbox', checked: my.clear }); i.onchange = () => my.act.set({ clear: i.checked }); c.append(i, ' Hide uncertain links'); out.append(c); }
   return out;
 }
 function scalpBar(my) { return seg('Scalp map shows', [['now', 'Now'], ['mean', 'Average'], ...(S.res.coupling ? [['fmri', 'Link to region']] : [])], () => my.scalp, (k) => my.act.set({ scalp: k })); }
-function scalpFoot(my) { const V = P.scalpValues(my), b = S.res.eeg.bands[my.band].name; return my.scalp === 'fmri' && my.both ? legend('div', '−0.8', '0.8', 'correlation with fMRI') : my.scalp === 'now' ? legend('div', '−2.5', '2.5', `${b.toLowerCase()} power, SD`) : legend('amt', '0', V.max.toFixed(0), `µV, ${b.toLowerCase()}`); }
+function scalpFoot(my) { const V = P.scalpValues(my), b = my.res.eeg.bands[my.band].name; return my.scalp === 'fmri' && my.both ? legend('div', '−0.8', '0.8', 'correlation with fMRI') : my.scalp === 'now' ? legend('div', '−2.5', '2.5', `${b.toLowerCase()} power, SD`) : legend('amt', '0', V.max.toFixed(0), `µV, ${b.toLowerCase()}`); }
 
 function brainPanel(card, body, head) {
   const { my } = card; let brain;
@@ -258,30 +274,30 @@ function brainPanel(card, body, head) {
     brain = new Brain3D(c, {
       onPick: (i) => { if (i >= 5000) my.act.elec(i - 5000); else if (i >= 0) my.act.region(i); },
       onTurn: () => my.act.keep({ cam: [brain.yaw, brain.pitch, brain.zoom] }),
-      onHover: (i, e) => { c.style.cursor = i >= 0 ? 'pointer' : 'grab'; if (i < 0) return tip(null); let s = esc(name(i)); if (i < 5000 && my.map !== 'net') { const v = regionValues(my)[i]; s += `<br><b>${{ links: 'r = ' + num(i === my.region ? 1 : v * S.rmax), now: num(v * 2.5, 1) + ' SD', eeg: 'r = ' + num(v * 0.8), strength: 'mean r = ' + num(v * 0.3), hubs: num(S.res.fmri.betweenness[i], 3) }[my.map]}</b>`; } else if (i < 5000) s += `<br>${esc(S.res.fmri.nets[S.res.fmri.net[i]])}`; tip(s, e); },
+      onHover: (i, e) => { c.style.cursor = i >= 0 ? 'pointer' : 'grab'; if (i < 0) return tip(null); let s = esc(name(i)); if (i < 5000 && my.map !== 'net') { const v = regionValues(my)[i]; s += `<br><b>${{ links: 'r = ' + num(i === my.region ? 1 : v * P.rmax(my)), now: num(v * 2.5, 1) + ' SD', eeg: 'r = ' + num(v * 0.8), strength: 'mean r = ' + num(v * 0.3), hubs: num(my.res.fmri.betweenness[i], 3) }[my.map]}</b>`; } else if (i < 5000) s += `<br>${esc(my.res.fmri.nets[my.res.fmri.net[i]])}`; tip(s, e); },
     });
   } catch (e) { console.error(e); brain = { failed: true, draw() {}, view() {} }; }
   if (brain.failed) wrap.append(el('p', { className: 'none', textContent: '3D graphics are turned off in this browser. The other views still work.' }));
   else { brain.setRegions(S.info.fmri ? S.info.fmri.xyz : null); if (my.cam) [brain.yaw, brain.pitch, brain.zoom] = my.cam; }
-  return { full() { map.sync(); look.sync(); paint(); foot.replaceChildren(S.res.fmri ? (my.map === 'net' ? netLegend() : legend(MAPS[my.map][1], '', '', MAPS[my.map][2]())) : scalpFoot(my)); if (my.map === 'eeg' && my.both) foot.append(` · ${elecName(my)}, ${S.res.eeg.bands[my.band].name.toLowerCase()}`); foot.append(el('span', { className: 'right', textContent: 'schematic surface' })); }, draw() { brain.sharp = card.sharp; brain.draw(); }, time() { if (my.map === 'now' || !S.res.fmri) paint(); }, png: () => { brain._render(); return c; }, gone: () => { c.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); } };
+  return { full() { map.sync(); look.sync(); paint(); foot.replaceChildren(S.res.fmri ? (my.map === 'net' ? netLegend(my) : legend(MAPS[my.map][1], '', '', MAPS[my.map][2](my))) : scalpFoot(my)); if (my.map === 'eeg' && my.both) foot.append(` · ${elecName(my)}, ${S.res.eeg.bands[my.band].name.toLowerCase()}`); foot.append(el('span', { className: 'right', textContent: 'schematic surface' })); }, draw() { brain.sharp = card.sharp; brain.draw(); }, time() { if (my.map === 'now' || !S.res.fmri) paint(); }, png: () => { brain._render(); return c; }, gone: () => { c.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); } };
 }
 
 function linksPanel({ my }, body) {
   const box = el('div', { className: 'links' }); body.append(box);
   return {
     full() {
-      const f = S.res.fmri, n = f.net.length, i = my.region, fc = P.currentFC(my), N = S.info.fmri.names; if (i < 0) return;
+      const f = my.res.fmri, n = f.net.length, i = my.region, fc = P.currentFC(my), N = S.info.fmri.names; if (i < 0) return;
       const all = [...Array(n).keys()].filter((j) => j !== i).sort((a, b) => fc[i * n + b] - fc[i * n + a]), top = Math.min(6, Math.ceil((n - 1) / 2)), pick = [...all.slice(0, top), ...all.slice(-Math.min(3, n - 1 - top))];
       const X = (r) => 50 + r * 50;
-      const row = (label, r, q, extra, j) => { const a = q ? `<i class="ci" style="left:${X(q[0])}%;width:${X(q[1]) - X(q[0])}%"></i>` : ''; return `<li${j >= 0 ? ` data-j="${j}"` : ''}>${j >= 0 ? `<button type="button">${esc(label)}</button>` : `<span>${esc(label)}</span>`}<b>${num(r)}</b><div class="range"><i class="zero"></i>${a}<i class="dot" style="left:${X(r)}%;background:rgb(${rgb('div', r / S.rmax)})"></i></div>${extra || ''}</li>`; };
+      const row = (label, r, q, extra, j) => { const a = q ? `<i class="ci" style="left:${X(q[0])}%;width:${X(q[1]) - X(q[0])}%"></i>` : ''; return `<li${j >= 0 ? ` data-j="${j}"` : ''}>${j >= 0 ? `<button type="button">${esc(label)}</button>` : `<span>${esc(label)}</span>`}<b>${num(r)}</b><div class="range"><i class="zero"></i>${a}<i class="dot" style="left:${X(r)}%;background:rgb(${rgb('div', r / P.rmax(my))})"></i></div>${extra || ''}</li>`; };
       const est = (r, a, b) => H.linkRange(r, a, b, my);
       let h = `<p><i class="key" style="background:${netCss(f.net[i], f.nets)}"></i>${esc(f.nets[f.net[i]])}${f.detected && f.nets[f.net[i]] !== 'Ungrouped' ? ' (found in this scan)' : ''}</p><ul>${pick.slice(0, top).map((j) => row(N[j], fc[i * n + j], est(fc[i * n + j], i, j), '', j)).join('')}</ul><h3>Most opposed</h3><ul>${pick.slice(top).reverse().map((j) => row(N[j], fc[i * n + j], est(fc[i * n + j], i, j), '', j)).join('')}</ul>`;
       const c = my.both;
       if (c) {
-        const [nb, nc] = c.r.shape; let best = [0, 0, 0]; for (let b = 0; b < nb; b++) for (let e = 0; e < nc; e++) { const r = c.r[(b * nc + e) * n + i]; if (Math.abs(r) > Math.abs(best[0])) best = [r, b, e]; }
+        const gone = my.res.eeg.bands[my.band].left < 0.5, [nb, nc] = c.r.shape; let best = [0, 0, 0]; for (let b = 0; b < nb; b++) for (let e = 0; e < nc; e++) { const r = c.r[(b * nc + e) * n + i]; if (Math.abs(r) > Math.abs(best[0])) best = [r, b, e]; }
         const now = c.r[(my.band * nc + my.elec) * n + i], q = c.q[(my.band * nc + my.elec) * n + i], q2 = c.q[(best[1] * nc + best[2]) * n + i];
-        h += `<h3>fMRI and EEG</h3><ul>${row(`${elecName(my)} ${S.res.eeg.bands[my.band].name.toLowerCase()}`, now, P.ci(now, c.neff[(my.band * nc + my.elec) * n + i]), `<small>adjusted p ${P.pval(q)}</small>`, -1)}${row(`Strongest: ${S.info.eeg.names[best[2]]} ${S.res.eeg.bands[best[1]].name.toLowerCase()}`, best[0], null, `<small>adjusted p ${P.pval(q2)}</small>`, -1)}</ul>`;
-      } else if (S.info.eeg && !S.res.coupling) h += `<h3>fMRI and EEG</h3><p class="side-note">${esc(S.res.coupling_error || 'To compare them, both must be recorded at the same time. Say so when you open the files.')}</p>`;
+        h += `<h3>fMRI and EEG</h3><ul>${row(`${elecName(my)} ${S.res.eeg.bands[my.band].name.toLowerCase()}`, now, P.ci(now, c.neff[(my.band * nc + my.elec) * n + i]), `<small>${gone ? 'outside the EEG filter' : `adjusted p ${P.pval(q)}`}</small>`, -1)}${row(`Strongest: ${S.info.eeg.names[best[2]]} ${S.res.eeg.bands[best[1]].name.toLowerCase()}`, best[0], null, `<small>adjusted p ${P.pval(q2)}</small>`, -1)}</ul>`;
+      } else if (S.info.eeg && (!S.res.coupling || my.res.coupling_error)) h += `<h3>fMRI and EEG</h3><p class="side-note">${esc(my.res.coupling_error || S.res.coupling_error || 'To compare them, both must be recorded at the same time. Say so when you open the files.')}</p>`;
       h += `<p class="side-note">${f.neff ? my.win ? 'Bars show 95% intervals, −1 to 1. They are wide because this window is short.' : 'Bars show 95% intervals, −1 to 1. They are approximate.' : 'Partial correlation has no simple interval, so none is shown.'}</p>`;
       box.innerHTML = h;
       box.querySelectorAll('[data-j] button').forEach((b) => { b.onclick = () => my.act.region(+b.closest('li').dataset.j); });
@@ -296,23 +312,55 @@ function make(card, body, head, sub) {
     const p = Object.create(q.p), c = el('canvas', { className: 'fill' }), wrap = el('div', { className: 'canvas-wrap' }, c), foot = el('div', { className: 'foot' }); p.my = my;
     c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${card.name}. ${q.ask}`); body.append(wrap); if (q.foot) body.append(foot);
     const bar = q.bar?.(my); if (bar) head.append(bar);
-    const draw = () => { const d = p.px = (devicePixelRatio || 1) * card.sharp, W = c.clientWidth, H = c.clientHeight; if (!W || !H || !S.res) return; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); p.draw(g, W, H); };
+    const draw = () => { const d = p.px = (devicePixelRatio || 1) * card.sharp, W = c.clientWidth, H = c.clientHeight; if (!W || !H || !S.res || my.hold) return; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); p.draw(g, W, H); };
     // The canvas may be zoomed, so the pointer is turned back into the drawing's own pixels
     const at = (e) => { const r = c.getBoundingClientRect(), k = c.clientWidth / r.width || 1; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k, c.clientWidth, c.clientHeight]; }, scrub = p.scrub || ['signal', 'spectro'].includes(q.id);
     let down = null; if (p.drag) c.style.cursor = 'grab';
     c.onpointermove = (e) => {
-      if (!S.res) return; if (!down) return tip(p.hover?.(...at(e)), e); if (scrub) return p.click(...at(e)); if (!p.drag) return;
+      if (!S.res || idle()) return; if (!down) return tip(p.hover?.(...at(e)), e); if (scrub) return p.click(...at(e)); if (!p.drag) return;
       const k = c.clientWidth / c.getBoundingClientRect().width || 1, dx = (e.clientX - down.x) * k, dy = (e.clientY - down.y) * k; if (!down.on && Math.hypot(dx, dy) < 4) return; down.on = true; tip(null); p.drag(dx, dy, c.clientWidth, c.clientHeight); down.x = e.clientX; down.y = e.clientY;
     };
-    c.onpointerleave = () => tip(null); c.onpointerdown = (e) => { if (e.button || e.shiftKey) return; down = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); if (!p.drag) p.click?.(...at(e)); };
+    c.onpointerleave = () => tip(null); c.onpointerdown = (e) => { if (e.button || e.shiftKey || idle()) return; down = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); if (!p.drag) p.click?.(...at(e)); };
     c.onpointerup = (e) => { if (down && !down.on && p.drag) p.click?.(...at(e)); down = null; }; c.onpointercancel = () => { down = null; };
     const size = new ResizeObserver(draw); size.observe(wrap);
     v = { full() { if (!q.ok()) return; bar?.sync(); if (q.foot) foot.replaceChildren(q.foot(my, p)); draw(); }, draw, time: q.id === 'slices' ? () => { if (my.map === 'now') draw(); } : q.id === 'scalp' ? () => { if (my.scalp === 'now') draw(); } : q.id === 'matrix' || !q.clock ? undefined : draw, png: () => c, gone: () => size.disconnect() };
   }
-  // With nothing plugged into an input it needs, a card says so and works nothing out
-  const none = el('div', { className: 'unplugged', hidden: true }, el('p')), idle = () => my.lacks.length > 0; body.append(none); const { full, draw, time, png } = v;
-  v.full = () => { if (!S.res) return; const off = idle(); none.hidden = !off; card.sec.classList.toggle('idle', off); if (off) none.firstChild.textContent = `Nothing is plugged into ${my.lacks.join(' or ')}. Drag a cable to the dashed port on the left, or press it to choose.`; else full(); sub.textContent = off ? '' : detail(card); };
-  if (draw) v.draw = () => { if (!idle()) draw(); }; if (time) v.time = () => { if (!idle()) time(); }; if (png) v.png = () => { if (idle()) throw new Error('There’s no picture while nothing is plugged in.'); return png(); }; return v;
+  // With nothing plugged into an input it needs, or results that aren't ready, a card says so. It never shows an old answer
+  const none = el('div', { className: 'unplugged', hidden: true }, el('p')), idle = () => !!my.hold; body.append(none); const { full, draw, time, png } = v;
+  v.full = () => { if (!S.res) return; const why = isTool(q.id) ? null : my.hold; none.hidden = !why; card.sec.classList.toggle('idle', !!why); if (why) none.firstChild.textContent = why.text; if (!why) full(); sub.textContent = why?.level === 'off' ? '' : detail(card, false); };
+  if (draw) v.draw = () => { if (!idle()) draw(); }; if (time) v.time = () => { if (!idle()) time(); }; if (png) v.png = () => { if (idle()) throw new Error('There’s no picture yet. The module says why.'); return png(); }; return v;
+}
+
+// Which parts of the analysis a card rests on
+function partsOf(c) { const on = new Set(plugsOf(c).filter((p) => c.my.on(p.id)).map((p) => p.kind)), out = []; if (on.has('spikes')) out.push('neu'); if (on.has('fmri')) out.push('fmri'); if (on.has('eeg')) out.push('eeg'); if (on.has('fmri') && on.has('eeg') && S.res?.coupling) out.push('coupling'); return out; }
+// Why a card has nothing to show, or null when it's ready: { level, text }
+function holdOf(c) {
+  const { my, q, item } = c; if (!S.res || q.id === 'stretch') return null;
+  if (my.lacks.length) { const from = plugsOf(c).filter((p) => p.need && !my.on(p.id)).map((p) => item.from?.[p.id]).find((f) => f && f !== 'off'); return { level: 'off', text: from ? `Nothing reaches ${canvas.source(from)?.name || 'the module it’s plugged into'}, so nothing arrives here.` : `Nothing is plugged into ${my.lacks.join(' or ')}. Drag a cable to the dashed port on the left, or press it to choose.` }; }
+  const recs = my.recs; for (const k of partsOf(c)) { const got = recs?.[k]; if (!S.runs.ready(got)) return { level: 'wait', text: 'Working it out…' }; if (got.error && k !== 'coupling') return { level: 'rough', text: got.error }; }
+  if (!my.stretch || !recs.neu) return null; const T = my.res.neu.trials, few = (u) => (U.train(u, my).length < 20 ? { level: 'rough', text: `Only ${U.train(u, my).length} spikes from ${S.info.neu.names[u]} in this stretch, which is too few. Choose a longer one.` } : null);
+  if (['response', 'tuning', 'path'].includes(q.id)) { if (!T) return { level: 'rough', text: 'Fewer than 5 trials fit inside this stretch. Choose a longer one.' }; if (q.id === 'tuning' && !my.res.neu.tuning.p) return { level: 'rough', text: 'Only one type of trial happens in this stretch, so there’s nothing to compare.' }; if (q.id === 'response' && my.cond && !T.labels.includes(my.cond)) return { level: 'rough', text: 'This stretch has too few trials of the type that’s plugged in.' }; }
+  return (['response', 'tuning', 'gaps', 'rhythm', 'pair'].includes(q.id) && few(my.unit)) || (q.id === 'pair' && my.mate >= 0 && few(my.mate)) || null;
+}
+
+// ------------------------------------------------------------ data modules
+// A filter: what it lets through goes out of its right side. Until it's changed, it's set like the side panel.
+function filterPanel({ my, q }, body) {
+  const f = FILTERS[q.id], fm = f.kind === 'fmri', [lo, hi, tick] = f.keys, box = el('div', { className: 'tool' }), said = el('p', { className: 'side-note' }), num2 = (label, k, step) => { const i = el('input', { type: 'number', step, min: 0 }); i.onchange = go; return [i, el('label', {}, label, i)]; };
+  const [a, A] = num2('From (Hz)', lo, fm ? 0.005 : 0.5), [b, B] = num2('To (Hz)', hi, fm ? 0.01 : 1), c = el('input', { type: 'checkbox' }), same = el('button', { type: 'button', className: 'btn', textContent: 'Same as the side panel', onclick: () => my.act.set({ [lo]: null, [hi]: null, [tick]: null }) });
+  function go() { if (!(+a.value >= 0 && +b.value > +a.value) || a.value === '' || (!fm && !(+a.value > 0))) { said.textContent = fm ? '“To” must be higher than “From”.' : '“To” must be higher than “From”, and “From” above zero.'; return; } said.textContent = ''; my.act.set({ [lo]: +a.value, [hi]: +b.value }); }
+  c.onchange = () => my.act.set({ [tick]: c.checked }); box.append(el('div', { className: 'pair' }, A, B), el('label', { className: 'tick' }, c, fm ? ' Remove the whole-brain average' : ' Average reference'), said, same); body.append(box);
+  return { full() { const v = my.cuts(f.kind); if (document.activeElement !== a) a.value = v[lo]; if (document.activeElement !== b) b.value = v[hi]; c.checked = v[tick]; same.hidden = !f.keys.some((k) => k in my.own); } };
+}
+// A stretch of time to use instead of the whole recording
+function stretchPanel({ my }, body) {
+  const box = el('div', { className: 'tool' }), bar = el('div', { className: 'track', ariaHidden: 'true' }, el('i')), out = [el('output'), el('output')], ends = ['From', 'To'].map((t, k) => { const i = el('input', { type: 'range', min: 0 }); i.oninput = () => show(tidy(k)); i.onchange = () => save(tidy(k)); return i; });
+  // At least five seconds, and never past the end
+  const tidy = (k) => { let [a, b] = ends.map((e) => +e.value); const end = S.duration; if (b >= Math.floor(end)) b = end; if (b - a < 5) { if (k) a = Math.max(0, b - 5); else b = Math.min(end, a + 5); if (b - a < 5) { a = Math.max(0, end - 5); b = end; } } return [a, b]; };
+  const show = ([a, b]) => { ends[0].value = a; ends[1].value = b; [a, b].forEach((v, k) => { out[k].textContent = clock(v); ends[k].setAttribute('aria-valuetext', clock(v)); }); bar.firstChild.style.left = `${a / S.duration * 100}%`; bar.firstChild.style.width = `${(b - a) / S.duration * 100}%`; };
+  const save = ([a, b]) => my.act.set({ part: a <= 0 && b >= S.duration - 0.05 ? null : [a, b] }), all = el('button', { type: 'button', className: 'btn', textContent: 'All of it', title: 'Use the whole recording', onclick: () => my.act.set({ part: null }) }), here = el('button', { type: 'button', className: 'btn', textContent: 'Around now', title: 'The 60 seconds around the time slider', onclick: () => { const L = Math.min(60, S.duration), a = Math.max(0, Math.min(S.duration - L, S.t - L / 2)); save([Math.round(a), Math.round(a) + L]); } });
+  box.append(bar, ...ends.map((e, k) => el('label', {}, el('span', { textContent: k ? 'To' : 'From' }), e, out[k])), el('div', { className: 'pair' }, here, all)); body.append(box);
+  return { full() { for (const e of ends) { e.max = Math.ceil(S.duration); e.step = S.duration > 60 ? 1 : 0.5; } show(my.part); all.disabled = my.whole; } };
 }
 
 // The left side shows only the controls that a card follows. A card with its own neuron doesn't need the one on the left.
@@ -323,7 +371,7 @@ function changed(fresh) {
   set('sel-region', i.fmri && uses.has('region')); set('set-fmri', i.fmri && uses.has('fmri')); set('sel-elec', i.eeg && uses.has('elec')); set('sel-band', i.eeg && uses.has('band')); set('set-eeg', i.eeg && uses.has('eeg'));
   set('sel-unit', i.neu && uses.has('unit') && on.some((c) => c.q.uses.includes('unit'))); set('sel-mate', i.neu && uses.has('mate')); set('sel-group', i.neu && uses.has('group') && (i.neu.groups.length > 1 || i.neu.lines?.length)); set('sel-model', i.neu && uses.has('opt'));
   document.body.classList.toggle('plain', !$('side').querySelector(':scope > :is(section, details):not([hidden])')); document.querySelector('.wb-time').hidden = !on.some(({ q }) => q.clock);
-  const pairs = uses.has('mate'); if (pairs !== S.showMate) { S.showMate = pairs; if (S.res) canvas.of('raster').forEach((c) => c.v.full()); } if (S.res) pickMate();
+  const pairs = uses.has('mate'); if (pairs !== S.showMate) { S.showMate = pairs; if (S.res) canvas.of('raster').forEach((c) => c.v.full()); } if (S.res) pickMate(); if (S.res) wantRuns();
   canvas.cards.forEach(({ sec }) => { if (!sec.dataset.seen) { sec.dataset.seen = '1'; watch.observe(sec); } }); start(); gallery(); viewBar();
   if (!S.res) return; fresh.forEach((id) => canvas.cards.get(id)?.v.full()); sidebar(); want(); wantModel(); wantEeg(); wantWindow();
 }
@@ -348,25 +396,36 @@ function tick() {
   canvas.cards.forEach(({ v, sec }) => { if (seen.has(sec)) v.time?.(); else stale.add(sec); }); wantEeg(); wantWindow();
 }
 function latest(fn) { let busy = false, again = false; const go = async () => { if (busy) { again = true; return; } busy = true; try { await fn(); } catch (e) { console.warn(e); } busy = false; if (again) { again = false; go(); } }; return go; }
+// Settings as Python wants them: only the ones that say something
+const given = (s) => Object.fromEntries(Object.entries(s).filter(([, v]) => v !== null && v !== undefined));
 const wantEeg = latest(async () => {
-  if (!S.info?.eeg || !S.res?.eeg || !has('traces')) return;
-  const off = S.res.settings.offset || 0, W = S.eegWin, a = S.t; if (W && W.v === S.version && a > W.start + 2 && a < W.start + 8) return;
-  const info = S.info, v = S.version, r = await engine.call('eeg_window', { start: S.t + off - 5 }); if (info !== S.info) return; r.start -= off; r.v = v; S.eegWin = r; canvas.of('traces').forEach((c) => c.v.full());
+  if (!S.res?.eeg || !has('traces')) return; const on = canvas.of('traces').filter((c) => !c.my.hold);
+  for (const r of new Set(on.map((c) => c.my.recs.eeg))) {
+    const off = r.settings.offset || 0, W = r.win; if (W && S.t > W.start + 2 && S.t < W.start + 8) continue;
+    const info = S.info, w = await engine.call('eeg_window', { start: S.t + off - 5, settings: given(r.settings) }); if (info !== S.info) return; w.start -= off; r.win = w; on.forEach((c) => { if (c.my.recs?.eeg === r) c.v.full(); });
+  }
 });
 // The 60 seconds around the time slider, for cards set to show links from there
-const windowed = () => live().filter((c) => c.my.conn === 'now' && ['matrix', 'strongest', 'brain'].includes(c.q.id));
+const windowed = () => live().filter((c) => c.my.conn === 'now' && ['matrix', 'strongest', 'brain'].includes(c.q.id) && c.my.on('fmri'));
 const wantWindow = latest(async () => {
-  if (!S.res?.fmri || !windowed().length) return;
-  const info = S.info, v = S.version, w = await engine.call('window_fc', { t: S.t, seconds: 60 }); if (info !== S.info || S.win?.start === w.start && S.win.v === v) return;
-  w.v = v; S.win = w; windowed().forEach((c) => c.v.full());
+  if (!S.res?.fmri) return; const on = windowed().filter((c) => !c.my.hold);
+  for (const r of new Set(on.map((c) => c.my.recs.fmri))) { const info = S.info, w = await engine.call('window_fc', { t: S.t, seconds: 60, settings: given(r.settings) }); if (info !== S.info) return; if (r.win?.start === w.start) continue; r.win = w; on.forEach((c) => { if (c.my.recs?.fmri === r) c.v.full(); }); }
 });
 // Everything the cards need from Python, one thing at a time. Cards that need the same thing share it.
 const want = latest(async () => {
   for (;;) {
-    if (!S.res) return; const { version, info } = S, list = live().flatMap((c) => H.needs(c.q.id, c.my)), next = list.find(([k]) => !S.found.has(k) && /^(resp|path)/.test(k)) || list.find(([k]) => !S.found.has(k)); if (!next) return;
-    let r = null; try { r = await engine.call(next[1], next[2]); } catch (e) { console.warn(e); } if (version !== S.version || info !== S.info) continue;
-    S.found.set(next[0], r); for (const c of live()) if (H.needs(c.q.id, c.my).some(([k]) => k === next[0])) c.v.full();
+    if (!S.res) return; const info = S.info, list = live().filter((c) => !c.my.hold).flatMap((c) => H.needs(c.q.id, c.my).map((n) => [...n, c.my.recs[partOf(n[0])]])).filter(([k, , , rec]) => !rec.found.has(k)), next = list.find(([k]) => /^(resp|path)/.test(k)) || list[0]; if (!next) return;
+    const [k, call, args, rec] = next; let r = null; try { r = await engine.call(call, args); } catch (e) { console.warn(e); } if (info !== S.info) continue;
+    rec.found.set(k, r); for (const c of live()) if (c.my.recs?.[partOf(k)] === rec && !c.my.hold && H.needs(c.q.id, c.my).some(([n]) => n === k)) c.v.full();
   }
+});
+// Results for cards with a filter or a stretch of time plugged in. Only the parts that change are worked out, once for each setting.
+const wantRuns = latest(async () => {
+  for (;;) {
+    if (!S.res) return; const info = S.info, next = live().flatMap((c) => partsOf(c).map((k) => [k, c.my])).find(([k, my]) => !S.runs.ready(my.recs?.[k])); if (!next) break;
+    const rec = await S.runs.load(next[0], next[1].settings); if (info !== S.info) return; for (const c of live()) if (c.my.recs?.[rec.part] === rec) c.v.full(); want(); wantEeg(); wantWindow();
+  }
+  S.runs.trim(new Set([...Object.values(S.recs), ...live().flatMap((c) => Object.values(c.my.recs || {}))].filter(Boolean))); exportMenu();
 });
 
 const MODEL = ['score', 'twin', 'both', 'volts'], KNOBS = { tau: ' ms', sigma: '', refractory: ' ms', burst: '', adapt: '' }, models = () => canvas.of(...MODEL).filter((c) => !c.my.lacks.length).map((c) => c.my);
@@ -394,18 +453,19 @@ function tip(html, e) { if (!html) { tipEl.hidden = true; return; } tipEl.innerH
 const settings = () => ({ lo: +$('lo').value, hi: +$('hi').value, kind: $('kind').value, density: $('density').value / 100, gsr: $('gsr').checked, eeg_lo: +$('eeg_lo').value, eeg_hi: +$('eeg_hi').value, reref: $('reref').checked, offset: +$('offset').value || 0, group: $('group').value ? $('group').value + ($('line').value ? `@${$('line').value}` : '') : null });
 // Trials can start at a moment inside them, such as a go cue, if the file has any for this table
 function lines(group, at) { const of = (S.info.neu?.lines || []).filter((q) => group.startsWith(`${q.table}/`)); $('line').replaceChildren(new Option('Their start', ''), ...of.map((q) => new Option(q.label[0].toUpperCase() + q.label.slice(1), q.id))); $('line').value = of.some((q) => q.id === at) ? at : ''; $('line-row').hidden = !of.length; }
-let lastGood = null;
+let turn = 0;
 async function analyse(first) {
-  const p = settings(); note('');
+  const p = settings(), mine = ++turn, info = S.info; note('');
   if (!(p.lo >= 0 && p.hi > p.lo && p.eeg_lo > 0 && p.eeg_hi > p.eeg_lo)) return note('Each “to” frequency must be higher than its “from” frequency.');
   document.body.classList.add('busy');
   try {
-    S.res = await engine.call('analyze', p); lastGood = p; S.version++; S.found = new Map(); S.win = null; S.eegWin = first ? null : S.eegWin;
-    S.rmax = p.kind === 'partial' && S.res.fmri ? Math.max(0.05, Math.ceil([...S.res.fmri.fc].reduce((m, r) => (r < 0.999 ? Math.max(m, Math.abs(r)) : m), 0) * 20) / 20) : 0.8;
+    const recs = {}; for (const k of [info.neu && 'neu', info.fmri && 'fmri', info.eeg && 'eeg', info.together && 'coupling'].filter(Boolean)) { recs[k] = await S.runs.load(k, p); if (info !== S.info || mine !== turn) return; if (recs[k].error && k !== 'coupling') throw new Error(recs[k].error); }
+    const base = { ...p, group: recs.neu?.group ?? null }; if (recs.neu) S.runs.alias(recs.neu, base);
+    S.base = base; S.recs = recs; S.res = { settings: base, fmri: recs.fmri?.data, eeg: recs.eeg?.data, neu: recs.neu?.data, coupling: recs.coupling?.data ?? undefined, coupling_error: recs.coupling?.error };
     if (S.res.eeg) S.band = Math.min(S.band, S.res.eeg.bands.length - 1);
     if (first) { if (S.res.neu) firstNeuron(); $('band').replaceChildren(...(S.res.eeg?.bands || []).map((b, i) => el('button', { type: 'button', textContent: b.name, title: `${b.lo} to ${b.hi} Hz`, onclick: () => all.band(i) }))); known = []; const lost = canvas.load(kindOf(S.info), print(S.info)); if (lost) say(`${lost === 1 ? 'One module' : `${lost} modules`} had a choice made in another recording, so ${lost === 1 ? 'it follows' : 'they follow'} the side panel again.`); }
-    refresh(); tick(); want(); wantModel();
-  } catch (e) { note(e.message); } finally { document.body.classList.remove('busy'); }
+    refresh(); tick(); want(); wantRuns(); wantModel();
+  } catch (e) { note(e.message); } finally { if (mine === turn) document.body.classList.remove('busy'); }
 }
 const later = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => analyse(false), 250); }; })();
 
@@ -413,7 +473,7 @@ const kindOf = (i) => (i.neu && (i.fmri || i.eeg) ? 'mixed' : i.neu ? 'neurons' 
 // Start on a neuron with something to show: the most selective one, or the busiest
 function firstNeuron() { const r = S.res.neu, t = r.tuning; let b = 0, m = -1; r.rate.forEach((v, u) => { const k = t?.p && t.q[u] < 0.05 ? 1000 + t.select[u] * Math.log(v + 1) : v; if (k > m) { m = k; b = u; } }); S.unit = b; S.mate = -1; S.touched = false; S.hand = null; }
 async function show(info) {
-  S.info = info; S.t = 0; stop(); if (canvas.big) canvas.enlarge(canvas.big); S.eegScale = 0; S.win = S.eegWin = S.res = null; S.found = new Map();
+  S.info = info; S.t = 0; stop(); if (canvas.big) canvas.enlarge(canvas.big); S.base = S.recs = S.res = null; S.runs.clear();
   S.duration = Math.max(info.fmri ? info.fmri.volumes * info.fmri.tr : 0, info.eeg?.seconds || 0, info.neu?.duration || 0); $('time').max = S.duration; $('time').step = S.duration > 600 ? 1 : 0.1;
   const opts = (names) => names.map((n, i) => new Option(n, i));
   $('offset-row').hidden = !info.together;
@@ -446,20 +506,29 @@ function savePng(card) {
   lines.forEach((s, i) => g.fillText(s, 12 * k, c.height + (34 + 16 * (i + 1)) * k));
   o.toBlob((b) => save(`neurobridge_${card.id}.png`, b, 'image/png'));
 }
+// Every different set of results the cards use, the side panel's first: { settings, words, recs }. kinds: which parts of the settings matter.
+function sets(parts) {
+  const out = [{ settings: S.base, words: [], recs: S.recs }]; for (const c of live()) { if (isTool(c.q.id) || c.my.hold || !partsOf(c).some((k) => parts.includes(k))) continue; const recs = c.my.recs; if (!out.some((o) => parts.every((k) => o.recs[k] === recs[k]))) out.push({ settings: c.my.settings, words: through(c.my, parts.includes('neu') ? ['time'] : [...(parts.includes('fmri') ? ['fmri'] : []), ...(parts.includes('eeg') ? ['eeg'] : []), 'time']), recs }); }
+  return out;
+}
+const slug = (words) => words.join('_').replace(/:/g, '.').replace(/[^\w.]+/g, '-');
 function script(whole = true) {
-  const py = (x) => (x === null ? 'None' : typeof x === 'boolean' ? (x ? 'True' : 'False') : JSON.stringify(x)), args = Object.entries(lastGood).map(([k, x]) => `    ${k}=${py(x)},`).join('\n');
+  const py = (x) => (x === null || x === undefined ? 'None' : typeof x === 'boolean' ? (x ? 'True' : 'False') : JSON.stringify(x)), args = Object.entries(S.base).map(([k, x]) => `    ${k}=${py(x)},`).join('\n');
   const o = S.opened, load = S.info.simulated ? (S.info.neu ? 's.load_sample("neurons")' : 's.load_sample()') : `files = [${o.names.map((n) => JSON.stringify(n)).join(', ')}]   # put the right folder in front of each name\ns.open([(f, f if f.endswith(".nwb") else open(f, "rb").read()) for f in files], tr=${o.tr ?? 'None'}, fs=${o.fs ?? 'None'}, table=${py(o.table)}, together=${py(o.together)})`;
-  const t = [...(S.info.fmri ? ['connectivity', 'regions', 'signals'] : []), ...(S.info.eeg ? ['eeg_power'] : []), ...(S.res.coupling ? ['coupling'] : []), ...(S.info.neu ? ['neurons', ...(S.res.neu.trials ? ['tuning'] : [])] : [])];
+  const tables = (r, parts) => [...(parts.includes('fmri') && r.fmri?.data ? ['connectivity', 'regions', 'signals'] : []), ...(parts.includes('eeg') && r.eeg?.data ? ['eeg_power'] : []), ...(parts.includes('coupling') && r.coupling?.data ? ['coupling'] : []), ...(parts.includes('neu') && r.neu?.data ? ['neurons', ...(r.neu.data.trials ? ['tuning'] : [])] : [])];
   if (!whole) return load;
-  return `"""Repeats this NeuroBridge analysis. Needs Python 3 and NumPy${S.info.neu && !S.info.simulated ? ' (and h5py for .nwb files)' : ''}.\nRun it from the "python" folder of https://github.com/rama-llama/Syntient"""\nfrom neurobridge import Session\n\ns = Session()\n${load}\nr = s.analyze(\n${args}\n)\n${moduleNotes()}for name in ${JSON.stringify(t)}:\n    with open(name + ".csv", "w") as f:\n        f.write(s.table(name)["text"])\n    print("Saved", name + ".csv")\n${sureScript()}`;
+  const own = (x) => Object.entries(x).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(S.base[k])).map(([k, v]) => `${JSON.stringify(k)}: ${py(v)}`).join(', '), more = [['fmri', 'eeg', 'coupling'], ['neu']].flatMap((parts) => sets(parts).slice(1).map((q) => ({ ...q, names: tables(q.recs, parts.filter((k) => q.recs[k] !== S.recs[k])) }))).filter((q) => q.names.length);
+  return `"""Repeats this NeuroBridge analysis. Needs Python 3 and NumPy${S.info.neu && !S.info.simulated ? ' (and h5py for .nwb files)' : ''}.\nRun it from the "python" folder of https://github.com/rama-llama/Syntient"""\nfrom neurobridge import Session\n\ns = Session()\n${load}\nsettings = dict(\n${args}\n)\nr = s.analyze(**settings)\n${moduleNotes()}for name in ${JSON.stringify(tables(S.recs, ['fmri', 'eeg', 'coupling', 'neu']))}:\n    with open(name + ".csv", "w") as f:\n        f.write(s.table(name)["text"])\n    print("Saved", name + ".csv")\n${more.length ? `\n# The same again for modules with a filter or a stretch of time plugged in\nfor label, change, names in [${more.map((q) => `(${JSON.stringify(slug(q.words))}, {${own(q.settings)}}, ${JSON.stringify(q.names)})`).join(',\n                             ')}]:\n    for name in names:\n        with open(f"{name}_{label}.csv", "w") as f:\n            f.write(s.table(name, {**settings, **change})["text"])\n        print("Saved", f"{name}_{label}.csv")\n` : ''}${sureScript(own)}`;
 }
 // What each card shows, so the script says which neuron, region or electrode every picture was about
 function moduleNotes() { const c = [...canvas.cards.values()]; return c.length ? `\n# Modules on the canvas, and what each one looks at:\n${c.map((k) => `#   ${k.name}${looking(k) ? `. ${looking(k)}` : ''}`.replace(/[\r\n]+/g, ' ')).join('\n')}\n${cableNotes(c)}` : ''; }
 function cableNotes(c) { const l = c.flatMap((k) => plugsOf(k).filter((p) => canvas.wires.flows(k.id, p)).map((p) => { const f = canvas.source(canvas.wires.origin(k.id, p)); return `#   ${f.name} -> ${k.name}: ${f.my ? carries(f, p.kind) : p.name}`.replace(/[\r\n]+/g, ' '); })); return l.length ? `#\n# Cables, from where the data comes to where it goes:\n${l.join('\n')}\n` : ''; }
 // The numbers behind "How sure?" for every neuron the cards look at
-function sureScript() {
-  const units = [...new Set(live().filter((c) => takes(c).includes('unit')).map((c) => c.my.unit))]; if (!units.length) units.push(S.unit);
-  const o = []; if (S.info.neu) o.push(...units.map((u) => `(${JSON.stringify(S.info.neu.names[u])}, s.neuron_sure(${u}, ${S.res.neu.trials ? JSON.stringify(S.res.settings.group) : 'None'}))`), '("population", s.population_sure())'); if (S.info.fmri) o.push('("network", s.network_sure())'); if (S.info.eeg) o.push('("eeg", s.eeg_sure())'); if (windowed().length) o.push(`("links in the 60 seconds around ${S.t.toFixed(1)} s", s.window_fc(${S.t}, 60))`);
+function sureScript(own) {
+  const o = [], add = (t) => { if (!o.includes(t)) o.push(t); }, name = (t, words) => JSON.stringify([t, ...words].join(', ')), change = (q) => `{**settings, ${own(q.settings)}}`, group = S.res.neu?.trials ? JSON.stringify(S.res.settings.group) : 'None';
+  if (S.info.neu) { for (const c of live().filter((k) => !k.my.hold && takes(k).includes('unit'))) { const t = c.my.stretch, u = c.my.unit; add(`(${name(S.info.neu.names[u], t ? [spanWords(t)] : [])}, s.neuron_sure(${u}, ${t && !c.my.res.neu.trials ? 'None' : group}${t ? `, stretch=${JSON.stringify(t)}` : ''}))`); } if (!o.length) add(`(${name(S.info.neu.names[S.unit], [])}, s.neuron_sure(${S.unit}, ${group}))`); add('("population", s.population_sure())'); }
+  for (const [part, call] of [['fmri', 'network'], ['eeg', 'eeg']]) if (S.info[part]) sets([part]).forEach((q, k) => add(`(${name(call, q.words)}, s.${call}_sure(${k ? change(q) : ''}))`));
+  for (const c of windowed()) add(`(${name(`links in the 60 seconds around ${S.t.toFixed(1)} s`, through(c.my, ['fmri', 'time']))}, s.window_fc(${S.t}, 60${c.my.recs.fmri === S.recs.fmri ? '' : `, ${change({ settings: c.my.settings })}`}))`);
   return `\n# How sure are we? Lists too long to read are left out here, but they are in the results.\nfor name, found in [${o.join(',\n                    ')}]:\n    for k, v in found.items():\n        if len(str(v)) < 400:\n            print(name, k, v)\n`;
 }
 function modelScript(o) {
@@ -485,14 +554,16 @@ print("Saved model_spikes.csv")
 }
 function exportMenu() {
   const m = $('export-list'); m.replaceChildren(); const add = (t, d, fn) => m.append(el('button', { type: 'button', onclick: async () => { $('export-menu').open = false; try { await fn(); } catch (e) { note(e.message); } } }, el('b', { textContent: t }), el('span', { textContent: d })));
-  const csv = (w) => async () => save(`${w}.csv`, (await engine.call('table', { what: w })).text, 'text/csv'), i = S.info;
+  const i = S.info; if (!S.res) return;
+  // One entry for each different set of results the cards use, named after its filter or stretch of time
+  const each = (parts, t, d, w) => sets(parts).filter((q) => parts.every((k) => q.recs[k]?.data) && (w !== 'tuning' || q.recs.neu.data.trials)).forEach((q) => add(q.words.length ? `${t}, ${q.words.join(', ')}` : t, d, async () => save(`${w}${q.words.length ? `_${slug(q.words)}` : ''}.csv`, (await engine.call('table', { what: w, settings: given(q.settings) })).text, 'text/csv')));
   add('Python script', 'repeats this exact analysis', async () => save('neurobridge_analysis.py', script(), 'text/x-python'));
   add('How sure we are', 'the answer under each view on the canvas (.csv)', async () => { const on = [...canvas.cards.values()].map((c) => ({ q: c.q, my: c.my, name: c.name, on: looking(c) })); if (!on.length) throw new Error('Add a view first. This lists how sure we are of each one.'); save('how_sure.csv', H.csv(on), 'text/csv'); });
-  if (i.fmri) { add('Connections', 'region by region table (.csv)', csv('connectivity')); add('Regions', 'positions and network measures (.csv)', csv('regions')); add('Region signals', 'filtered fMRI over time (.csv)', csv('signals')); }
-  if (i.eeg) add('EEG power', 'average per electrode and rhythm (.csv)', csv('eeg_power'));
+  if (i.fmri) { each(['fmri'], 'Connections', 'region by region table (.csv)', 'connectivity'); each(['fmri'], 'Regions', 'positions and network measures (.csv)', 'regions'); each(['fmri'], 'Region signals', 'filtered fMRI over time (.csv)', 'signals'); }
+  if (i.eeg) each(['eeg'], 'EEG power', 'average per electrode and rhythm (.csv)', 'eeg_power');
   if (i.neu) {
-    add('Neurons', 'rate, quality and preference of each one (.csv)', csv('neurons')); if (i.neu.groups.length) add('Tuning', 'rate per condition, with intervals (.csv)', csv('tuning'));
-    add('Possible connections', 'every pair tested, with p values (.csv)', async () => save('connections.csv', 'from,to,change,delay_ms,change_per_spike,p,q_fdr\n' + U.linkData().all.map((r) => [r.a, r.b].map((u) => `"${i.neu.names[u].replace(/"/g, '""')}"`).join() + `,${r.up ? 'more' : 'fewer'},${r.delay},${r.gain.toPrecision(4)},${r.p.toPrecision(4)},${r.q.toPrecision(4)}`).join('\n') + '\n', 'text/csv'));
+    each(['neu'], 'Neurons', 'rate, quality and preference of each one (.csv)', 'neurons'); if (i.neu.groups.length) each(['neu'], 'Tuning', 'rate per condition, with intervals (.csv)', 'tuning');
+    sets(['neu']).forEach((q) => add(['Possible connections', ...q.words].join(', '), 'every pair tested, with p values (.csv)', async () => save(`connections${q.words.length ? `_${slug(q.words)}` : ''}.csv`, 'from,to,change,delay_ms,change_per_spike,p,q_fdr\n' + U.linkData(q.words.length ? { res: { neu: q.recs.neu.data }, stretch: q.settings.stretch } : S).all.map((r) => [r.a, r.b].map((u) => `"${i.neu.names[u].replace(/"/g, '""')}"`).join() + `,${r.up ? 'more' : 'fewer'},${r.delay},${r.gain.toPrecision(4)},${r.p.toPrecision(4)},${r.q.toPrecision(4)}`).join('\n') + '\n', 'text/csv')));
   }
   // One pair for each different model on the canvas
   const done = i.neu && S.res?.neu ? [...new Set((models().length ? models() : [S]).map((my) => W.result(my)))].filter((o) => o?.p) : [];
@@ -501,7 +572,7 @@ function exportMenu() {
     add('Model scorecard', `each check for ${what} (.csv)`, async () => save('model_scorecard.csv', W.scoreCsv(name, o), 'text/csv'));
     add('Model neuron in Python', `runs the model of ${what} again`, async () => save('neurobridge_model.py', modelScript(o), 'text/x-python'));
   }
-  if (i.together) add('fMRI and EEG links', 'every electrode, rhythm and region (.csv)', csv('coupling'));
+  if (i.together) each(['fmri', 'eeg', 'coupling'], 'fMRI and EEG links', 'every electrode, rhythm and region (.csv)', 'coupling');
 }
 
 // --------------------------------------------------------------------- play
@@ -552,7 +623,7 @@ function closeGallery() { if ($('gallery').hidden) return; $('gallery').hidden =
 function gallery() {
   if ($('gallery').hidden || !S.info) return; const word = $('find').value.trim().toLowerCase(), box = $('gallery-list'), focus = document.activeElement?.dataset?.id, top = box.scrollTop; box.replaceChildren();
   for (const [k, name] of KINDS) {
-    const list = VIEWS.filter((q) => q.kind === k && loaded(k) && (!word || `${q.title} ${q.ask} ${q.help}`.toLowerCase().includes(word))); if (!list.length) continue;
+    const list = VIEWS.filter((q) => q.kind === k && loaded(k) && loaded(q.of || k) && (!word || `${q.title} ${q.ask} ${q.help}`.toLowerCase().includes(word))); if (!list.length) continue;
     box.append(el('h3', { textContent: name }), el('ul', {}, ...list.map((q) => {
       const n = canvas.of(q.id).length, why = q.lack(), b = el('button', { type: 'button', disabled: !!why, title: n ? `Add another ${q.title}` : '', className: n ? 'on' : '', onclick: () => { canvas.add(q.id, where); where = null; } });
       b.dataset.id = q.id; b.style.setProperty('--tone', q.color); b.innerHTML = `<svg viewBox="0 0 40 28" aria-hidden="true">${SKETCH[q.id] || ''}</svg><span><b>${esc(q.title)}</b><small>${esc(why || q.ask)}</small></span><i>${n ? `<span class="visually-hidden">On the canvas: </span>×${n}` : why ? '' : '<span aria-hidden="true">+</span>'}</i>`; return el('li', {}, b);
@@ -561,8 +632,8 @@ function gallery() {
   if (!box.children.length) box.append(el('p', { className: 'side-note', textContent: 'Nothing matches. Try a simpler word.' })); box.scrollTop = top; if (focus) box.querySelector(`[data-id="${focus}"]`)?.focus();
 }
 let sayTimer; function say(t, label, fn) { const s = $('said'); s.replaceChildren(el('span', { textContent: t })); if (fn) s.append(el('button', { type: 'button', textContent: label, onclick: () => { s.classList.remove('up'); fn(); } })); s.classList.toggle('up', !!fn); clearTimeout(sayTimer); sayTimer = setTimeout(() => s.classList.remove('up'), 6000); }
-canvas = createCanvas({ root: $('views'), over: $('over'), say, views: VIEWS, make, changed, openGallery, picks, picture(c) { const was = c.sharp; c.sharp = Math.max(1, was); c.v.draw(); savePng(c); c.sharp = was; c.v.draw(); }, data, sources, carries, hint: tip, mine(card) {
-  const up = (port) => { const f = card.item.from?.[port]; return f && f !== 'off' ? canvas.cards.get(f)?.my || null : null; }, act = acts(card), my = choices(S, () => card.item.set, act, up, () => card.item.from); act.card = card;
+canvas = createCanvas({ root: $('views'), over: $('over'), say, views: VIEWS, make, changed, openGallery, picks, picture(c) { const was = c.sharp; c.sharp = Math.max(1, was); c.v.draw(); savePng(c); c.sharp = was; c.v.draw(); }, data, sources, carries, used: (c) => (S.res && !isTool(c.q.id) ? through(c.my, uses(c)) : []), hint: tip, mine(card) {
+  const up = (port) => { const f = card.item.from?.[port]; return f && f !== 'off' ? canvas.cards.get(f)?.my || null : null; }, act = acts(card), my = choices(S, () => card.item.set, act, up, () => card.item.from, card.item.view); act.card = card; Object.defineProperty(my, 'hold', { get: () => holdOf(card) });
   return Object.defineProperty(my, 'lacks', { get: () => plugsOf({ q: card.q, my }).filter((p) => p.need && !my.on(p.id)).map((p) => p.name) });   // inputs it can't do without, and nothing reaches
 },  sure: (c) => (S.res && c.q.ok() ? H.verdict(c.q.id, c.my) : null) });
 
@@ -594,7 +665,7 @@ $('dock-add').onclick = () => openGallery(); $('dock-undo').onclick = () => canv
 const cover = (t, m) => { $('cover-title').textContent = t; $('cover-text').textContent = m; $('cover').hidden = false; };
 const ready = (async () => {
   const [{ engine: en, native }] = await Promise.all([startEngine((m) => { $('cover-text').textContent = m; }), loadPairs(), loadModel(), Promise.all(['', 'bold '].map((b) => document.fonts?.load(b + P.FONT))).catch(() => {})]);
-  engine = en; $('engine-note').textContent = native ? 'Analysis is running in Python on this computer.' : 'Analysis is running in Python inside this page.';
+  engine = en; S.runs = createRuns((n, a) => engine.call(n, a)); $('engine-note').textContent = native ? 'Analysis is running in Python on this computer.' : 'Analysis is running in Python inside this page.';
 })();
 ready.catch((e) => console.error(e));
 const failed = (e) => { cover('The workbench couldn’t start', e.message); $('cover').classList.add('stopped'); };

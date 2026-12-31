@@ -1,12 +1,19 @@
 """One workspace: loaded recordings, settings, and results."""
 import json
 import re
+from types import SimpleNamespace
 import numpy as np
 from . import connect, layout, model, neurons, readers, sample, signal, sure
 
 BANDS = [("Delta", 1, 4), ("Theta", 4, 8), ("Alpha", 8, 13), ("Beta", 13, 30), ("Gamma", 30, 45)]
 DEFAULTS = dict(lo=0.01, hi=0.1, gsr=False, kind="correlation", density=0.1,
-                eeg_lo=1.0, eeg_hi=40.0, reref=True, offset=0.0, group=None)
+                eeg_lo=1.0, eeg_hi=40.0, reref=True, offset=0.0, group=None, cut=False, stretch=None)
+# Which settings each part of the analysis rests on. A part is worked out once for each set of them, and kept.
+# cut: everything uses the filtered EEG, not only the recording view. stretch: [from, to] in seconds, or None for all of it.
+PARTS = dict(fmri=("lo", "hi", "gsr", "kind", "density", "stretch"), eeg=("eeg_lo", "eeg_hi", "reref", "cut", "offset", "stretch"),
+             neu=("group", "stretch"), coupling=("lo", "hi", "gsr", "eeg_lo", "eeg_hi", "reref", "cut", "offset", "stretch"))
+KEEP = 5         # how many of each part to hold on to
+LEFT = 0.5       # a rhythm counts as filtered out when less than this share of its range is left
 TICK = 1e-5     # spike times are sent as whole numbers of this many seconds
 _YEO = {"vis": "Visual", "sommot": "Motor", "dorsattn": "Dorsal attention", "salventattn": "Salience",
         "limbic": "Limbic", "cont": "Control", "default": "Default"}
@@ -18,6 +25,7 @@ class Session:
         self.simulated = self.together = False
         self.notes = []
         self.results = {}
+        self._parts = {}
         self._waiting = None      # a trial table that arrived before its spikes
 
     # ---------------------------------------------------------------- loading
@@ -39,6 +47,7 @@ class Session:
         if self.simulated:
             self.__init__()
         self.notes, self._waiting = [], None
+        self._parts.clear()
         rebuilt = False
         for name, raw in files:
             low = name.lower()
@@ -324,34 +333,75 @@ class Session:
 
     # ---------------------------------------------------------------- analyse
     def analyze(self, **settings):
-        p = {**DEFAULTS, **settings}
+        """Everything the recording allows, with one set of settings."""
+        self.results = self._all({**DEFAULTS, **settings})
+        return self.results
+
+    def _all(self, p):
         out = dict(settings=p)
         if self.fmri:
-            out["fmri"] = self._fmri(p)
+            out["fmri"] = self._part("fmri", p).out
         if self.eeg:
-            out["eeg"] = self._eeg(p)
+            out["eeg"] = self._part("eeg", p).out
         if self.neu:
-            out["neu"] = self._neurons(p)
+            n = self._part("neu", p)
+            out["neu"], p["group"] = n.out, n.group
         if self.together:
             try:
-                out["coupling"] = self._couple(p)
+                out["coupling"] = self._part("coupling", p).out
             except ValueError as e:
                 out["coupling_error"] = str(e)
-        self.results = out
         return out
+
+    def part(self, what, **settings):
+        """One part of the analysis: fmri, eeg, neu or coupling. The page asks for only the parts a change affects."""
+        if what not in PARTS:
+            raise ValueError("Unknown part.")
+        q = self._part(what, {**DEFAULTS, **settings})
+        return dict(out=q.out, group=getattr(q, "group", None))
+
+    def _part(self, what, p):
+        p = {**p, "stretch": tuple(float(v) for v in p["stretch"]) if p.get("stretch") else None}
+        key = (what,) + tuple(p[k] for k in PARTS[what])
+        q = self._parts.pop(key, None) or SimpleNamespace(**getattr(self, "_" + what)(p))
+        self._parts[key] = q                                     # the latest used go last, and the oldest are let go
+        for k in [k for k in self._parts if k[0] == what][:-KEEP]:
+            del self._parts[k]
+        return q
+
+    def _used(self, settings):
+        return {**DEFAULTS, **(settings if settings is not None else self.results["settings"])}
+
+    def _images(self, stretch, least=20):
+        """First and last image of a stretch of time."""
+        n, tr = self.fmri["ts"].shape[1], self.fmri["tr"]
+        if not stretch:
+            return 0, n
+        a, b = (int(np.clip(round(v / tr), 0, n)) for v in stretch)
+        if b - a < least:
+            raise ValueError(f"This stretch holds only {max(b - a, 0)} images, which is too few. Choose a longer one.")
+        return a, b
+
+    def _band(self, n, tr, p):
+        try:
+            return signal.dct_band(n, tr, p["lo"], min(p["hi"], 0.5 / tr))
+        except ValueError:
+            if p["stretch"]:
+                raise ValueError("That frequency range leaves too little signal in this stretch. Widen the range, or choose a longer stretch.")
+            raise
 
     def _fmri(self, p):
         f = self.fmri
-        x = signal.detrend(f["ts"].astype(float))
+        first, last = self._images(p["stretch"])
+        x = signal.detrend(f["ts"][:, first:last].astype(float))
         dof_lost = 0
         if p["gsr"]:
             g = x.mean(0)
             x = x - np.outer(x @ g / (g @ g), g)
             dof_lost = 1
-        self._basis, k = signal.dct_band(x.shape[1], f["tr"], p["lo"], min(p["hi"], 0.5 / f["tr"]))
-        z = signal.zscore(signal.project(x, self._basis))
-        self._bold = z
-        neff = connect.independent(x @ self._basis) - dof_lost
+        basis, k = self._band(x.shape[1], f["tr"], p)
+        z = signal.zscore(signal.project(x, basis))
+        neff = connect.independent(x @ basis) - dof_lost
         shrink = None
         if p["kind"] == "partial":
             r, shrink = connect.partial_corr(z)
@@ -367,52 +417,69 @@ class Session:
             net = np.array([int(np.flatnonzero(big == c)[0]) if c in big else len(big) for c in com])
             nets = [f"Group {i + 1}" for i in range(len(big))] + (["Ungrouped"] if (net == len(big)).any() else [])
         order = np.lexsort((f["xyz"][:, 1], f["xyz"][:, 0] > 0, net))
-        return dict(ts=z, tr=f["tr"], fc=r, shrink=shrink, waves=k, neff=neff.astype(np.float32) if p["kind"] != "partial" else None,
-                    neff_mid=float(np.median(neff)) if p["kind"] != "partial" else None,
-                    adjacency=a.astype(np.uint8), net=net, nets=nets, detected=f["net"] is None, order=order,
-                    strength=(np.where(np.eye(len(r)), 0, r)).sum(1) / (len(r) - 1),
-                    degree=g["degree"], clustering=g["clustering"], betweenness=g["betweenness"],
-                    efficiency=g["efficiency"], modularity=q, communities=int(com.max() + 1))
+        out = dict(ts=z, tr=f["tr"], t0=first * f["tr"], fc=r, shrink=shrink, waves=k, all_waves=x.shape[1] - 1, neff=neff.astype(np.float32) if p["kind"] != "partial" else None,
+                   neff_mid=float(np.median(neff)) if p["kind"] != "partial" else None,
+                   adjacency=a.astype(np.uint8), net=net, nets=nets, detected=f["net"] is None, order=order,
+                   strength=(np.where(np.eye(len(r)), 0, r)).sum(1) / (len(r) - 1),
+                   degree=g["degree"], clustering=g["clustering"], betweenness=g["betweenness"],
+                   efficiency=g["efficiency"], modularity=q, communities=int(com.max() + 1))
+        return dict(out=out, basis=basis, bold=z)
 
     def _eeg(self, p):
         e = self.eeg
+        fs = e["fs"]
         x = e["x"] - e["x"].mean(0) if p["reref"] else e["x"]
-        self._ref = x
-        self._clean = signal.bandpass_fir(x, e["fs"], p["eeg_lo"], p["eeg_hi"])
-        f, psd = signal.welch(x, e["fs"])
-        keep = (f > 0) & (f <= min(50, e["fs"] / 2))
-        dur = x.shape[1] / e["fs"]
+        clean = signal.bandpass_fir(x, fs, p["eeg_lo"], p["eeg_hi"])
+        if p["cut"]:
+            x = clean
+        begin, t0, images = p["offset"] if self.together else 0.0, 0.0, None
         if self.together:
-            step, start = self.fmri["tr"], p["offset"]
-            n = min(self.fmri["ts"].shape[1], int((dur - start) / step) + 1)
+            first, last = self._images(p["stretch"])
+            images, t0 = last - first, first * self.fmri["tr"]
+        elif p["stretch"]:
+            t0 = p["stretch"][0]
+        if p["stretch"]:            # the filter runs over the whole recording first, so its edges stay outside the stretch
+            a, z = begin + t0, begin + (t0 + images * self.fmri["tr"] if self.together else min(p["stretch"][1], x.shape[1] / fs))
+            i, j = (int(np.clip(round(v * fs), 0, x.shape[1])) for v in (a, z))
+            if j - i < 8 * fs:
+                raise ValueError("This stretch holds under 8 seconds of EEG, which is too little. Choose a longer one.")
+            x, begin = x[:, i:j], a - i / fs
+        f, psd = signal.welch(x, fs)
+        keep = (f > 0) & (f <= min(50, fs / 2))
+        dur = x.shape[1] / fs
+        if self.together:
+            step, start = self.fmri["tr"], begin
+            n = min(images, int((dur - start) / step) + 1)
         else:
             step, start = max(1.0, dur / 1200), 0.0
             n = int(dur / step)
         times = start + np.arange(max(n, 1)) * step
-        sf, spec = signal.spectrogram(x, e["fs"], times)
-        self._spec, self._sf = spec, sf
+        sf, spec = signal.spectrogram(x, fs, times)
         df = sf[1] - sf[0]
-        bands = [b for b in BANDS if b[1] < e["fs"] / 2 - 1]
+        bands = [b for b in BANDS if b[1] < fs / 2 - 1]
         power = np.stack([spec[:, :, (sf >= lo) & (sf < hi)].sum(-1) * df for _, lo, hi in bands])
-        self._power = power
-        return dict(f=f[keep], psd=psd[:, keep], sf=sf, spec=np.log10(np.maximum(spec, 1e-8)), times=np.arange(len(times)) * step,
-                    step=step, bands=[dict(name=b[0], lo=b[1], hi=b[2]) for b in bands], power=power)
+        left = [max(0.0, min(hi, p["eeg_hi"]) - max(lo, p["eeg_lo"])) / (hi - lo) if p["cut"] else 1.0 for _, lo, hi in bands]     # how much of each rhythm the filter lets through
+        out = dict(f=f[keep], psd=psd[:, keep], sf=sf, spec=np.log10(np.maximum(spec, 1e-8)), times=np.arange(len(times)) * step, t0=t0,
+                   step=step, bands=[dict(name=b[0], lo=b[1], hi=b[2], left=q) for b, q in zip(bands, left)], power=power)
+        return dict(out=out, ref=x, clean=clean, spec=spec, sf=sf, power=power)
 
-    def _couple(self, p):
+    def _coupling(self, p):
         """Does EEG power, delayed by the blood response, track fMRI?"""
         tr = self.fmri["tr"]
-        n = self._power.shape[2]
+        eeg = self._part("eeg", p)
+        n = eeg.power.shape[2]
         if n < 40:
             raise ValueError("The recordings overlap for fewer than 40 volumes, which is too short to compare them.")
-        logp = signal.zscore(np.log(np.maximum(self._power, 1e-12)))
+        first, _ = self._images(p["stretch"])
+        logp = signal.zscore(np.log(np.maximum(eeg.power, 1e-12)))
         h = signal.hrf(tr)
         nb, nc, _ = logp.shape
         flat = logp.reshape(nb * nc, n)
         lead = np.repeat(flat[:, :1] * 0, len(h), 1)
         pred = np.stack([np.convolve(v, h)[len(lead[0]):len(lead[0]) + n] for v in np.hstack([lead, flat])])
-        x = signal.detrend(self.fmri["ts"][:, :n].astype(float))
+        x = signal.detrend(self.fmri["ts"][:, first:first + n].astype(float))
         lost = 0
-        basis, k = signal.dct_band(n, tr, p["lo"], min(p["hi"], 0.5 / tr))
+        basis, k = self._band(n, tr, p)
         if p["gsr"]:
             g = x.mean(0)
             x = x - np.outer(x @ g / (g @ g), g)
@@ -421,75 +488,95 @@ class Session:
         neff = connect.independent(pred, waves) - lost
         bold, pred = waves @ basis.T, pred @ basis.T
         r = connect.cross_corr(pred, bold)
-        q = connect.fdr(connect.fisher_p(r, neff))
         shape = (nb, nc, len(bold))
-        return dict(r=r.reshape(shape), q=q.reshape(shape), neff=neff.reshape(shape).astype(np.float32),
-                    predicted=signal.zscore(pred).reshape(nb, nc, n), volumes=n)
+        r, neff = r.reshape(shape), neff.reshape(shape)
+        q = np.ones(shape)
+        kept = [i for i, b in enumerate(eeg.out["bands"]) if b["left"] >= LEFT]       # a rhythm the filter took out can't be compared with anything
+        if kept:
+            q[kept] = connect.fdr(connect.fisher_p(r[kept], neff[kept]))
+        for i in set(range(nb)) - set(kept):
+            r[i], neff[i] = 0, np.nan
+        out = dict(r=r, q=q, neff=neff.astype(np.float32),
+                   predicted=signal.zscore(pred).reshape(nb, nc, n), volumes=n)
+        return dict(out=out)
 
-    def _neurons(self, p):
-        rec = self.neu
-        ids = [g["id"] for g in neurons.groupings(rec)]
+    def _neu(self, p):
+        whole = self.neu
+        ids = [g["id"] for g in neurons.groupings(whole)]
         table, _, at = (p["group"] or "").partition("@")
+        group = p["group"]
         if table not in ids:
-            p["group"], at = ids[0] if ids else None, ""
-        if at and not any(q["id"] == at and p["group"].startswith(q["table"] + "/") for q in neurons.lineups(rec)):
-            p["group"] = table
+            group, at = ids[0] if ids else None, ""
+        if at and not any(q["id"] == at and group.startswith(q["table"] + "/") for q in neurons.lineups(whole)):
+            group = table
+        rec, t0 = whole, 0.0
+        if p["stretch"]:
+            rec, t0 = neurons.stretch(whole, *p["stretch"]), p["stretch"][0]
         m = [neurons.metrics(u, rec["duration"]) for u in rec["units"]]
         bins = int(np.clip(rec["duration"] / 0.25, 50, 1500))
         rate = neurons.smooth(neurons.binned(rec, bins), 2.0)
         sd = rate.std(1, keepdims=True)
         lo, hi = sure.rates(rec["units"], rec["duration"])
-        out = dict(pop=((rate - rate.mean(1, keepdims=True)) / np.maximum(sd, 1e-9)).astype(np.float32), step=rec["duration"] / bins,
+        out = dict(pop=((rate - rate.mean(1, keepdims=True)) / np.maximum(sd, 1e-9)).astype(np.float32), step=rec["duration"] / bins, t0=t0, duration=rec["duration"],
                    **{k: [q[k] for q in m] for k in ("rate", "short", "cv", "lv", "width")}, rate_lo=lo, rate_hi=hi, trials=None, tuning=None)
-        if p["group"]:
-            out["trials"] = neurons.events(rec, p["group"])
-            out["tuning"] = neurons.tuning(rec, p["group"])
-        return out
+        if group and neurons.enough(rec, group):
+            out["trials"] = neurons.events(rec, group)
+            out["tuning"] = neurons.tuning(rec, group)
+            if t0:
+                out["trials"] = {**out["trials"], "start": out["trials"]["start"] + t0, "stop": out["trials"]["stop"] + t0}      # on the recording's own clock again
+        return dict(out=out, rec=rec, group=group)
 
     # ------------------------------------------------------------- on request
-    def neuron_response(self, unit, group, step=0.02):
-        return neurons.response(self.neu, unit, group, step)
+    def _rec(self, group, stretch):
+        return self._part("neu", {**DEFAULTS, "group": group, "stretch": stretch}).rec if stretch else self.neu
+
+    def neuron_response(self, unit, group, step=0.02, stretch=None):
+        return neurons.response(self._rec(group, stretch), unit, group, step)
 
     def model_drive(self, unit, group):
         return model.drive(self.neu, unit, group)
 
-    def population_path(self, group):
-        return neurons.population_path(self.neu, group)
+    def population_path(self, group, stretch=None):
+        return neurons.population_path(self._rec(group, stretch), group)
 
-    # How sure are we? See sure.py
-    def neuron_sure(self, unit, group=None):
-        return sure.neuron(self.neu, unit, group)
+    # How sure are we? See sure.py. settings: which set of results it's about. Left out, it's the last analysis.
+    def neuron_sure(self, unit, group=None, stretch=None):
+        return sure.neuron(self._rec(group, stretch), unit, group)
 
-    def population_sure(self):
-        return dict(together=sure.together(self.results["neu"]["pop"], np.random.default_rng(0)))
+    def population_sure(self, settings=None):
+        return dict(together=sure.together(self._part("neu", self._used(settings)).out["pop"], np.random.default_rng(0)))
 
-    def network_sure(self):
-        f, p = self.results["fmri"], self.results["settings"]
-        return sure.network(self._bold, self._basis, p["kind"], p["density"], f["neff"], f["net"], f["detected"])
+    def network_sure(self, settings=None):
+        p = self._used(settings)
+        q = self._part("fmri", p)
+        return sure.network(q.bold, q.basis, p["kind"], p["density"], q.out["neff"], q.out["net"], q.out["detected"])
 
-    def eeg_sure(self):
-        bands = [(b["name"], b["lo"], b["hi"]) for b in self.results["eeg"]["bands"]]
-        return dict(spectrum=sure.spectrum(self._ref, self.eeg["fs"], bands), change=sure.comes_and_goes(self._spec, self._sf, bands),
-                    strongest=sure.strongest(self._power))
+    def eeg_sure(self, settings=None):
+        p = self._used(settings)
+        q = self._part("eeg", p)
+        bands = [(b["name"], b["lo"], b["hi"]) for b in q.out["bands"]]
+        return dict(spectrum=sure.spectrum(q.ref, self.eeg["fs"], bands, passed=(p["eeg_lo"], p["eeg_hi"]) if p["cut"] else None),
+                    change=sure.comes_and_goes(q.spec, q.sf, bands), strongest=sure.strongest(q.power))
 
-    def eeg_window(self, start, seconds=10.0):
-        e = self.eeg
+    def eeg_window(self, start, seconds=10.0, settings=None):
+        e, clean = self.eeg, self._part("eeg", self._used(settings)).clean
         n = int(seconds * e["fs"])
-        i = int(np.clip(start * e["fs"], 0, max(self._clean.shape[1] - n, 0)))
-        return dict(start=i / e["fs"], fs=e["fs"], x=self._clean[:, i:i + n])
+        i = int(np.clip(start * e["fs"], 0, max(clean.shape[1] - n, 0)))
+        return dict(start=i / e["fs"], fs=e["fs"], x=clean[:, i:i + n])
 
-    def window_fc(self, t, seconds=60.0):
+    def window_fc(self, t, seconds=60.0, settings=None):
         """Connectivity in a short window around time t."""
-        z, tr = self._bold, self.fmri["tr"]
+        q, tr = self._part("fmri", self._used(settings)), self.fmri["tr"]
+        z, t0 = q.bold, q.out["t0"]
         w = max(int(round(seconds / tr)), 8)
-        i = int(np.clip(round(t / tr) - w // 2, 0, max(z.shape[1] - w, 0)))
-        return dict(fc=connect.corr(z[:, i:i + w]), start=i * tr, end=min(i + w, z.shape[1]) * tr)
+        i = int(np.clip(round((t - t0) / tr) - w // 2, 0, max(z.shape[1] - w, 0)))
+        return dict(fc=connect.corr(z[:, i:i + w]), start=t0 + i * tr, end=t0 + min(i + w, z.shape[1]) * tr)
 
     # ----------------------------------------------------------------- export
-    def table(self, what):
+    def table(self, what, settings=None):
         import csv
         import io
-        r, out = self.results, io.StringIO()
+        r, out = self.results if settings is None else self._all(self._used(settings)), io.StringIO()
         w = csv.writer(out, lineterminator="\n")
         fmt = lambda v: f"{v:.6g}"
         if what == "connectivity":
@@ -507,7 +594,7 @@ class Session:
             f = r["fmri"]
             w.writerow(["time"] + self.fmri["names"])
             for i, row in enumerate(f["ts"].T):
-                w.writerow([fmt(i * f["tr"])] + [fmt(v) for v in row])
+                w.writerow([fmt(f["t0"] + i * f["tr"])] + [fmt(v) for v in row])
         elif what == "coupling":
             c = r["coupling"]
             w.writerow(["band", "electrode", "region", "r", "q_fdr"])

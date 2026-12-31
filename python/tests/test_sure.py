@@ -147,6 +147,17 @@ class Group(unittest.TestCase):
 
 
 class Network(unittest.TestCase):
+    def test_short_stretches_of_slow_noise(self):
+        rng, i = np.random.default_rng(21), np.triu_indices(80, 1)
+        for seconds, lo, hi in ((120, 0.01, 0.1), (180, 0.01, 0.04)):
+            basis, _ = signal.dct_band(seconds // 2, 2.0, lo, hi)
+            passed = []
+            for kind in ("even", "slow", "blood"):
+                for _ in range(20):
+                    c = signal.detrend(scans(rng, kind, 80)[:, 60:60 + seconds // 2]) @ basis
+                    passed.append((connect.fisher_p(connect.corr(c @ basis.T)[i], connect.independent(c)[i]) < 0.05).mean())
+            self.assertLess(np.mean(passed), 0.065)
+
     def test_slow_noise_is_not_mistaken_for_links(self):
         """The old count (one sample per wave) let 11 to 16% through here instead of 5%, and nearly every scan showed a false link."""
         rng = np.random.default_rng(12)
@@ -176,7 +187,8 @@ class Network(unittest.TestCase):
         one, any_ = [], []
         for _ in range(25):
             s.fmri["ts"] = scans(rng, "slow", 100) + 1000
-            c = s._couple(s.analyze()["settings"])
+            s._parts.clear()          # results are kept until a file is opened
+            c = s.analyze()["coupling"]
             one.append((connect.fisher_p(c["r"], c["neff"]) < 0.05).mean())
             any_.append((c["q"] < 0.05).any())
         self.assertAlmostEqual(np.mean(one), 0.05, delta=0.015)
@@ -232,6 +244,24 @@ class Network(unittest.TestCase):
 
 
 class Eeg(unittest.TestCase):
+    def test_a_filter_does_not_make_rhythms(self):
+        """A filtered slope looks like a bump. Without allowing for the filter's edges, nearly every electrode showed a false peak."""
+        rng, bad, plain = np.random.default_rng(8), [], []
+        for slope in (0.0, 1.0, 2.0):
+            for lo, hi in ((1, 40), (4, 30)):
+                x = signal.bandpass_fir(pink(rng, 30, slope), FS, lo, hi)
+                for passed, out in (((lo, hi), bad), (None, plain)):
+                    p = [q["p"] for q in sure.spectrum(x, FS, BANDS, passed=passed)["peaks"] if q]
+                    out.append((np.min(p, 0) < 0.05).mean())
+        self.assertLess(np.mean(bad), 0.05)
+        self.assertGreater(np.mean(plain), 0.5)
+        s = Session()
+        s.load_sample()
+        o = s.eeg["names"].index("O1")
+        q = s.eeg_sure(dict(eeg_lo=4, eeg_hi=30, cut=True))["spectrum"]["peaks"]
+        self.assertLess(q[2]["p"][o], 0.01)                                  # the alpha that's really there is still found
+        self.assertIsNone(s.eeg_sure(dict(eeg_lo=8, eeg_hi=13, cut=True))["spectrum"]["peaks"][2])
+
     def test_false_alarms_and_intervals(self):
         for slope in (0.0, 1.0, 2.0):
             rng = np.random.default_rng(int(slope))

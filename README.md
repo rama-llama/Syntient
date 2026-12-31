@@ -22,9 +22,13 @@ Each view is a module you can put anywhere:
 **Cables** show where each module's data comes from. An open recording is a module too, with an output for each kind of data it holds.
 
 - **Pass a choice on.** Drag from a module's right side to another module, for example from Spike raster to Tuning curve. The second now uses the neuron chosen in the first, and is worked out again whenever that changes. Regions, electrodes, the second neuron and the model's settings travel the same way.
-- **What a cable carries.** The recording's data, plus the choice made in the module it comes from. It doesn't carry a module's results, such as a tuning curve's numbers.
+- **What a cable carries.** The recording's data, with any filter it came through, plus the choice made in the module it comes from. A stretch of time only applies to the modules it's plugged into. A cable doesn't carry a module's results, such as a tuning curve's numbers.
+- **Filter the data.** Add an **fMRI filter** or **EEG filter**, set its range, and plug it into a view. That view, and anything it feeds, is worked out again from what gets through. Two filters can feed two copies of a view side by side. The side panel's EEG range only changes the EEG recording view, but an EEG filter changes everything after it.
+- **Use part of the recording.** Add a **Time stretch**, choose a start and an end, and plug it into another module's time input. Views that draw the whole recording along a time axis don't take one.
+- **Send a type of trial.** Click a condition in Tuning curve, then run a cable to the trial type input of Response to trials or Model next to recording.
+- A module that gets filtered or shortened data says so under its title, in saved pictures, in "How sure?" exports, in table names and in the Python script.
 - **Unplug** by pulling a cable's end off and dropping it on empty space. The module then says what's missing, or leaves that part out. A model with no trials plugged in is fitted without them.
-- **If two things can't connect**, the page says why before you let go: the wrong kind of data, a loop, or two outputs.
+- **If two things can't connect**, the page says why before you let go: the wrong kind of data, a loop, two outputs, or a filter into a filter.
 - **By keyboard or touch**, press a port to choose from a list. On a phone, press the line under a module's title.
 - **Cables** at the bottom right shows all of them, only the selected module's, or none.
 - Connections are saved with the layout and listed in the exported Python script.
@@ -81,6 +85,8 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
   - Groups, hubs and average connection: the slow waves are redrawn up to 100 times and the network rebuilt.
   - EEG: peaks are tested like rhythms. Change over time is compared with the wobble a steady signal shows. The strongest electrode is compared with every other one.
 
+  - Filters and stretches: every check uses only the data that got through. A filtered slope looks like a bump, so a rhythm is only checked when the frequencies beside it are clear of the filter's edges. Without that, 90 to 100% of electrodes showed a false rhythm. With it, 0 to 2.5% did. With less data, short stretches and narrow filters kept false alarms at 4 to 8% of single fMRI pairs, about 5% of EEG and fMRI links, and 4% of neuron pairs.
+
   Measured on made-up data: 95% intervals held the truth 94 to 98% of the time. With nothing real to find, checks raised a false alarm about 5% of the time or less, except drift, at 6 to 8% for neurons with quick ups and downs, and rhythm, at about 6% for bursty neurons. For fMRI this held in four kinds of noise, even or slow: 5% of single pairs passed p < 0.05, and 2 to 9% of scans showed any false link after adjusting (about 1% for EEG links). The share of links expected to come back was within about 5 percentage points of what a second made-up scan showed. Average-connection intervals are a little tight, holding the truth about 93% of the time (88% for partial correlation). The rhythm check finds 7 of the 11 rhythms planted in the sample.
 
 - fMRI: linear detrend, cosine-basis band-pass, optional whole-brain average removal, Pearson or Ledoit-Wolf partial correlation.
@@ -95,6 +101,9 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - "How sure?" covers noise within this recording. It can't cover other people, other days, sorting mistakes or a badly placed atlas.
 - A possible connection is a pattern in timing, not proof of a synapse. Weak suppression is often missed.
 
+- Trying many filters or stretches and keeping the best one makes luck look real. The page says so, but doesn't correct for it.
+- If an EEG file was already filtered before you opened it, the edges of that filter can look like a rhythm in Power spectrum.
+- Model views always use the whole recording, up to its first 10 minutes.
 - Files often mark neurons as mixed, or trials as bad. The page tells you, but doesn't remove them.
 - Averages assume the neuron was watched the whole time. A note says so if the file shows it wasn't.
 
@@ -136,7 +145,7 @@ These public recordings were opened to test the Workbench. They aren't part of t
 ```
 python/neurobridge/    analysis engine (NumPy, plus h5py for .nwb)
 python/tests/          checks against SciPy, scikit-learn, NetworkX and known answers
-assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), cables.js (what can connect to what), wires.js (drawing and moving cables), choices.js (what each module has chosen), neurons.js and panels.js (views),
+assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), cables.js (what can connect to what), wires.js (drawing and moving cables), runs.js (results kept for each set of settings), choices.js (what each module has chosen), neurons.js and panels.js (views),
                        sure.js (the "How sure?" line), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
 assets/css/theme.css   every color, font and corner, for dark and light
 wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm
