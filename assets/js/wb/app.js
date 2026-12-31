@@ -1,39 +1,40 @@
-import { startEngine } from './engine.js?v=26';
-import { Brain3D } from './brain3d.js?v=26';
-import * as P from './panels.js?v=26';
-import * as U from './neurons.js?v=26';
-import * as W from './model-views.js?v=26';
-import * as X from './event-views.js?v=26';
-import * as C from './compare-view.js?v=26';
-import * as Q from './clean-view.js?v=26';
-import * as L from './lfp-view.js?v=26';
-import * as M from './lab-view.js?v=26';
-import * as O from './own-view.js?v=26';
-import * as Z from './numbers.js?v=26';
-import * as D from './learn-view.js?v=26';
-import * as J from './tools.js?v=26';
-import { svgContext } from './svg.js?v=26';
-import { zip } from './zip.js?v=26';
-import { RUN, STARTERS } from './lab.js?v=26';
-import * as H from './sure.js?v=26';
-import { loadModel } from './model.js?v=26';
-import { loadPairs } from './pairs.js?v=26';
-import { createCanvas } from './canvas.js?v=26';
-import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=26';
-import { KIND, inputs } from './cables.js?v=26';
-import { createRuns } from './runs.js?v=26';
-import { closeMenu, el, phone } from './menus.js?v=26';
-import { SKETCH } from './sketches.js?v=26';
-import { closePanel, panelKind, syncPanel } from './panel.js?v=26';
-import { INK, lookPanel } from './look-panel.js?v=26';
-import { tunePanel } from './tune-panel.js?v=26';
-import * as T_ from './tune.js?v=26';
-import { themes } from './theme-panel.js?v=26';
-import { KEYS, createKeys } from './keys.js?v=26';
-import { openKeys } from './keys-panel.js?v=26';
-import { createCommands } from './commands.js?v=26';
-import * as Y from './spaces.js?v=26';
-import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=26';
+import { startEngine } from './engine.js?v=27';
+import { Brain3D } from './brain3d.js?v=27';
+import * as P from './panels.js?v=27';
+import * as U from './neurons.js?v=27';
+import * as W from './model-views.js?v=27';
+import * as X from './event-views.js?v=27';
+import * as C from './compare-view.js?v=27';
+import * as Q from './clean-view.js?v=27';
+import * as L from './lfp-view.js?v=27';
+import * as M from './lab-view.js?v=27';
+import * as O from './own-view.js?v=27';
+import * as Z from './numbers.js?v=27';
+import * as D from './learn-view.js?v=27';
+import * as J from './tools.js?v=27';
+import { svgContext } from './svg.js?v=27';
+import { zip } from './zip.js?v=27';
+import { connect as explainConnect, explainPanel } from './explain-view.js?v=27';
+import { RUN, STARTERS } from './lab.js?v=27';
+import * as H from './sure.js?v=27';
+import { loadModel } from './model.js?v=27';
+import { loadPairs } from './pairs.js?v=27';
+import { createCanvas } from './canvas.js?v=27';
+import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=27';
+import { KIND, inputs } from './cables.js?v=27';
+import { createRuns } from './runs.js?v=27';
+import { closeMenu, el, phone } from './menus.js?v=27';
+import { SKETCH } from './sketches.js?v=27';
+import { closePanel, panelKind, syncPanel } from './panel.js?v=27';
+import { INK, lookPanel } from './look-panel.js?v=27';
+import { tunePanel } from './tune-panel.js?v=27';
+import * as T_ from './tune.js?v=27';
+import { themes } from './theme-panel.js?v=27';
+import { KEYS, createKeys } from './keys.js?v=27';
+import { openKeys } from './keys-panel.js?v=27';
+import { createCommands } from './commands.js?v=27';
+import * as Y from './spaces.js?v=27';
+import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=27';
 
 const $ = (id) => document.getElementById(id);
 const { esc, num, clock } = P;
@@ -67,7 +68,7 @@ function acts(card) {
     pair(a, b) { if (up('unit')) up('unit').pair(a, b); else if (own('unit') || own('mate')) set({ unit: a, mate: b }); else { S.mate = b; if (S.unit === a) all.mate(b); else { all.unit(a); all.mate(b); } } },
   };
 }
-P.connect(S); U.connect(S); W.connect(S); X.connect(S); C.connect(S); Q.connect(S); L.connect(S); M.connect(S); O.connect(S); Z.connect(S); D.connect(S); H.connect(S);
+P.connect(S); U.connect(S); W.connect(S); X.connect(S); C.connect(S); Q.connect(S); L.connect(S); M.connect(S); O.connect(S); Z.connect(S); D.connect(S); explainConnect(S); H.connect(S);
 const has = (...ids) => canvas.has(...ids);
 // Something sensible to compare with: a neuron this one seems linked to, or else its neighbour
 function pickMate() { if (!S.info.neu || S.mate >= 0 || !has('pair')) return; const found = U.linkData(S).found; if (!S.touched && found.length) { S.unit = found[0].a; S.mate = found[0].b; refresh(); want(); wantModel(); return; } const f = found.find((r) => r.a === S.unit || r.b === S.unit), o = U.order(Object.assign(Object.create(S), { sort: 'depth' })), k = o.indexOf(S.unit); S.mate = f ? (f.a === S.unit ? f.b : f.a) : o[k + 1] ?? o[k - 1] ?? -1; }
@@ -413,7 +414,7 @@ function make(card, body, head, sub) {
   card.limits = []; const tell = (list) => { if (list.join() === card.limits.join()) return; card.limits = list; limits.textContent = list.join(' '); limits.hidden = !list.length; };
   if (q.custom) v = q.custom(card, body, head);
   else {
-    const p = Object.create(q.p), c = el('canvas', { className: 'fill' }), wrap = el('div', { className: 'canvas-wrap' }, c), foot = el('div', { className: 'foot' }); p.my = my;
+    const p = card.p = Object.create(q.p), c = el('canvas', { className: 'fill' }), wrap = el('div', { className: 'canvas-wrap' }, c), foot = el('div', { className: 'foot' }); p.my = my;
     c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${card.name}. ${q.ask}`); body.append(wrap); if (q.foot) body.append(foot);
     const bar = q.bar?.(my); if (bar) head.append(bar);
     const draw = () => { const d = p.px = (devicePixelRatio || 1) * card.sharp, W = c.clientWidth, H = c.clientHeight; if (!W || !H || !S.res || my.hold) return; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); tell(P.styled(my, () => p.draw(g, W, H))); };
@@ -430,10 +431,10 @@ function make(card, body, head, sub) {
     v = { full() { if (!q.ok()) return; bar?.sync(); if (q.foot) foot.replaceChildren(q.foot(my, p)); draw(); }, draw, time: q.id === 'slices' ? () => { if (my.map === 'now') draw(); } : q.id === 'scalp' ? () => { if (my.scalp === 'now') draw(); } : q.id === 'matrix' || !q.clock ? undefined : draw, png: () => c, svg: () => { const W = c.clientWidth, H = c.clientHeight, g = svgContext(W, H, c.getContext('2d')); p.px = 2; P.styled(my, () => p.draw(g, W, H)); return g; }, gone: () => size.disconnect() };
   }
   // With nothing plugged into an input it needs, or results that aren't ready, a card says so. It never shows an old answer
-  const none = el('div', { className: 'unplugged', hidden: true }, el('p')), idle = () => !!my.hold; body.append(limits, tuned, note, none); const { full, draw, time, png } = v, own = (fn) => { const list = P.styled(my, fn); if (q.custom) tell(list); };
+  const none = el('div', { className: 'unplugged', hidden: true }, el('p')), idle = () => !!my.hold; body.append(limits, tuned, note, none); const { full, draw, time, png } = v, own = (fn) => { P.drawn.box = null; const list = P.styled(my, fn); if (P.drawn.box) card.plot = P.drawn.box; if (q.custom) tell(list); };
   // The module's own colors, for its words and legends. Its ports and cables keep the color of their data
   function dress() { const s = my.style || {}; for (const [k, name] of Object.entries(INK)) if (s.colors?.[k]) body.style.setProperty(name, s.colors[k]); else body.style.removeProperty(name); note.textContent = s.note || ''; note.hidden = !s.note; card.sec.classList.toggle('no-legend', s.legend === false); card.sec.classList.toggle('mark-only', s.sure === 'mark'); const w = T_.words(q.id, my.own.tune); tuned.hidden = !w.length; tuned.replaceChildren(...(w.length ? [`Changed: ${w.join('; ')}. `, el('button', { type: 'button', textContent: 'Reset', title: 'Back to the usual settings', onclick: () => canvas.choose(card.id, { tune: null }) })] : [])); }
-  v.full = () => { if (!S.res) return; v.always?.(); const why = isTool(q.id) ? null : my.hold; none.hidden = !why; card.sec.classList.toggle('idle', !!why); if (why) none.firstChild.textContent = why.text; dress(); if (!why) own(full); else tell([]); sub.textContent = why?.level === 'off' ? '' : detail(card, false); };
+  v.full = () => { if (!S.res) return; v.always?.(); const why = isTool(q.id) ? null : my.hold; none.hidden = !why; card.sec.classList.toggle('idle', !!why); if (why) none.firstChild.textContent = why.text; dress(); if (!why) own(full); else tell([]); sub.textContent = why?.level === 'off' ? '' : detail(card, false); if (panelKind() === 'explain' && whyPanel.at === card.id) requestAnimationFrame(syncPanel); };
   if (draw) v.draw = () => { if (!idle()) own(draw); }; if (time) v.time = () => { if (!idle()) own(time); }; if (png) v.png = () => { if (idle()) throw new Error('There’s no picture yet. The module says why.'); return png(); }; return v;
 }
 
@@ -489,7 +490,7 @@ function changed(fresh) {
   document.body.classList.toggle('plain', !$('side').querySelector(':scope > :is(section, details):not([hidden])')); showTab(); document.querySelector('.wb-time').hidden = !on.some(({ q }) => q.clock);
   const pairs = uses.has('mate'); if (pairs !== S.showMate) { S.showMate = pairs; if (S.res) canvas.of('raster').forEach((c) => c.v.full()); } if (S.res) pickMate(); if (S.res) wantRuns();
   canvas.cards.forEach(({ sec }) => { if (!sec.dataset.seen) { sec.dataset.seen = '1'; watch.observe(sec); } }); start(); gallery(); viewBar();
-  if (!S.res) return; fresh.forEach((id) => canvas.cards.get(id)?.v.full()); sidebar(); want(); wantModel(); wantEeg(); wantLfp(); wantWindow(); wantLab(); wantOwn(); if (['look', 'tune'].includes(panelKind())) syncPanel();
+  if (!S.res) return; fresh.forEach((id) => canvas.cards.get(id)?.v.full()); sidebar(); want(); wantModel(); wantEeg(); wantLfp(); wantWindow(); wantLab(); wantOwn(); if (['look', 'tune', 'explain'].includes(panelKind())) syncPanel();
 }
 // The bottom bar: a button for each view opened for this recording, to take it off the canvas or bring it back
 let known = [];
@@ -622,7 +623,7 @@ function labelData(info) {
   $('data-label').innerHTML = `${info.simulated ? `<span class="sim">${info.lab ? 'Simulation lab' : 'Simulated sample'}.</span> ` : ''}<span>${parts.length ? `${parts.join('. ')}. ` : ''}Everything runs on this computer.</span>`;
 }
 async function show(info) {
-  if (['look', 'tune'].includes(panelKind())) closePanel(false); S.info = info; S.t = 0; stop(); if (canvas.big) canvas.enlarge(canvas.big); S.base = S.recs = S.res = null; S.runs.clear();
+  if (['look', 'tune', 'explain'].includes(panelKind())) closePanel(false); S.info = info; S.t = 0; stop(); if (canvas.big) canvas.enlarge(canvas.big); S.base = S.recs = S.res = null; S.runs.clear();
   S.duration = Math.max(info.fmri ? info.fmri.volumes * info.fmri.tr : 0, info.eeg?.seconds || 0, info.neu?.duration || 0); $('time').max = S.duration; $('time').step = S.duration > 600 ? 1 : 0.1;
   $('offset-row').hidden = !info.together;
   $('region').replaceChildren(...(info.fmri ? opts(info.fmri.names) : [])); $('elec').replaceChildren(...(info.eeg ? opts(info.eeg.names) : []));
@@ -818,7 +819,7 @@ function gallery() {
 }
 let sayTimer; function say(t, label, fn) { const s = $('said'); s.replaceChildren(el('span', { textContent: t })); if (fn) s.append(el('button', { type: 'button', textContent: label, onclick: () => { s.classList.remove('up'); fn(); } })); s.classList.toggle('up', !!fn); clearTimeout(sayTimer); sayTimer = setTimeout(() => s.classList.remove('up'), 6000); }
 const keys = createKeys();
-canvas = createCanvas({ keys, root: $('views'), over: $('over'), say, views: VIEWS, make, changed, openGallery, picks, looks: (c) => { closeGallery(); look.open(c); }, tunes: { has: (c) => T_.has(c.q.id) && Object.values(T_.TUNE[c.q.id]).some((t) => relevant(c, t)), open: (c) => { closeGallery(); tune.open(c); } }, picture(c) { const was = c.sharp; c.sharp = Math.max(1, was); c.v.draw(); savePng(c); c.sharp = was; c.v.draw(); }, drawing(c) { try { saveSvg(c); } catch (e) { say(e.message); } }, data, sources, carries, used: (c) => (S.res && !isTool(c.q.id) ? through(c.my, uses(c)) : []), hint: tip, mine(card) {
+canvas = createCanvas({ keys, root: $('views'), over: $('over'), say, views: VIEWS, make, changed, openGallery, picks, explains: (c) => { closeGallery(); whyPanel.open(c); }, looks: (c) => { closeGallery(); look.open(c); }, tunes: { has: (c) => T_.has(c.q.id) && Object.values(T_.TUNE[c.q.id]).some((t) => relevant(c, t)), open: (c) => { closeGallery(); tune.open(c); } }, picture(c) { const was = c.sharp; c.sharp = Math.max(1, was); c.v.draw(); savePng(c); c.sharp = was; c.v.draw(); }, drawing(c) { try { saveSvg(c); } catch (e) { say(e.message); } }, data, sources, carries, used: (c) => (S.res && !isTool(c.q.id) ? through(c.my, uses(c)) : []), hint: tip, mine(card) {
   const up = (port) => { const f = card.item.from?.[port]; return f && f !== 'off' ? canvas.cards.get(f)?.my || null : null; }, act = acts(card), my = choices(S, () => card.item.set, act, up, () => card.item.from, card.item.view); act.card = card; Object.defineProperty(my, 'hold', { get: () => holdOf(card) });
   return Object.defineProperty(my, 'lacks', { get: () => plugsOf({ q: card.q, my }).filter((p) => p.need && !my.on(p.id)).map((p) => p.name) });   // inputs it can't do without, and nothing reaches
 },  sure: (c) => (S.res && c.q.ok() ? H.verdict(c.q.id, c.my) : null) });
@@ -828,6 +829,7 @@ function relevant(c, t) { return !t.when || (t.when === 'now' ? c.my.conn === 'n
 // A new theme only repaints. Nothing is worked out again.
 document.fonts?.addEventListener?.('loadingdone', () => refresh());      // drawn with a standard font until these arrive
 P.refreshInk(); addEventListener('themechange', () => { P.refreshInk(); refresh(); canvas.wires.update(); syncPanel(); });
+const whyPanel = explainPanel({ canvas, say, phone, verdict: (c) => (c.my && S.res ? H.verdict(c.q.id, c.my) : null), title: (id) => VIEWS.find((q) => q.id === id).title, can: (id) => { const q = VIEWS.find((k) => k.id === id); return !loaded(q.kind) || !loaded(q.of || q.kind) ? 'This recording has nothing for it.' : q.lack(); }, add: (id) => { canvas.add(id); } });
 const look = lookPanel({ canvas, say, reach: P.rmax }), tune = tunePanel({ canvas, relevant });
 const themed = themes({ menu: document.querySelector('.theme-menu'), did: canvas.did, say, before() { sheet(); closeGallery(); }, room: () => canvas.see(), back: () => canvas.settle() });
 $('unit').onchange = (e) => all.unit(+e.target.value); $('mate').onchange = (e) => all.mate(+e.target.value);

@@ -1,8 +1,8 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
 // They read the recording, results and time from the shared state S, and what their card has chosen from this.my (see choices.js).
-import { css, rgb, netCss, readTheme, theme, withMaps } from './color.js?v=26';
-import { result } from './choices.js?v=26';
-import { niceTicks } from '../plot.js?v=26';
+import { css, rgb, netCss, readTheme, theme, withMaps } from './color.js?v=27';
+import { result } from './choices.js?v=27';
+import { niceTicks } from '../plot.js?v=27';
 
 let S;
 export function connect(state) { S = state; }
@@ -70,7 +70,10 @@ export function raster(cache, key, w, h, paint) {
 }
 export function text(g, s, x, y, o = {}) { g.font = o.font || FONT; g.fillStyle = o.color || ink.t2; g.textAlign = o.align || 'left'; g.textBaseline = o.base || 'middle'; if (o.max) while (s.length > 2 && g.measureText(s).width > o.max) s = s.slice(0, -2) + '…'; g.fillText(s, x, y); }
 export function line(g, pts, color, w = LINE) { if (pen.width && w > 1) w *= pen.width / LINE; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = color; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); }
+// Where the last drawing put its axes, for "Show me" in the explanations
+export const drawn = { box: null };
 export function axes(g, b, xs, ys, fx, fy, xl, X, Y) {
+  drawn.box = b;
   g.lineWidth = 1; g.strokeStyle = ink.grid;
   for (const y of ys) { const p = Math.round(Y(y)) + 0.5; if (pen.grid !== false) { g.beginPath(); g.moveTo(b.l, p); g.lineTo(b.r, p); g.stroke(); } text(g, fy(y), b.l - 6, p, { align: 'right' }); }
   g.strokeStyle = ink.axis; g.beginPath(); g.moveTo(b.l, b.b + .5); g.lineTo(b.r, b.b + .5); g.stroke();
