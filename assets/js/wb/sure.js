@@ -8,6 +8,7 @@ import * as X from './event-views.js?v=21';
 import * as C from './compare-view.js?v=21';
 import * as Q from './clean-view.js?v=21';
 import * as L from './lfp-view.js?v=21';
+import * as M from './lab-view.js?v=21';
 import { TUNE, beyond, say as sayValue, words as tuneWords } from './tune.js?v=21';
 import { result } from './choices.js?v=21';
 
@@ -164,6 +165,7 @@ VERDICT.phases = (my) => {
   const q = L.got(my); if (!q) return WAIT; if (q.few) return answer('rough', `Only ${plural(q.spikes, 'spike')}, which is too few.`, 'At least 50 are needed.'); const k = L.at(my, q), yes = L.passes(my, q, k), leak = L.leaky(my, q, k), d = Math.round(q.phase[k] * 180 / Math.PI), s = Math.round(q.turn[k] * 180 / Math.PI), hz = `${num(q.f[k], 0)} Hz`;
   return answer(!yes ? 'none' : leak || s > 60 ? 'no' : 'yes', !yes ? `At ${hz}, ${me(my)} has no favourite moment beyond chance (adjusted p ${pval(q.p[k])}).` : leak ? `At ${hz} there is a favourite moment, but ${L.close(my) ? 'its own spikes may leak into this electrode' : 'waves this fast can be made of spikes instead'}.` : `At ${hz} it fires most ${L.where(q.phase[k])}: ${String(d).replace('-', '−')}°, give or take ${s}°.`, `0° is the top of the wave and 180° the bottom. The dashed line is what an even spread gives. The shaded range is a 95% interval for the average moment. The exact angle depends on where the electrode sits and what it’s compared with, so don’t compare angles between recordings.${CLOSE(my)}${yes ? DRIVE(q) : ` ${WARN}`}`);
 };
+for (const id of ['cell', 'pop', 'input', 'synapse']) VERDICT[id] = (my) => M.verdict(my, answer);
 // ----------------------------------------------------------------- events
 const ms = (t) => `${Math.round(t * 1000)} ms`, FLIP = 'If nothing happened, each trial is as likely to go up as down, so trials were flipped at random 500 times. Points that touch, across moments and neighbouring electrodes, are judged together, so every electrode and moment is covered at once. On made-up EEG with nothing in it, this raised a false alarm 4 to 7% of the time.', EDGE = 'The test says that something changed, not exactly when it began or which electrodes it stops at.', many = (n) => (n > 1 ? `p is adjusted for the ${n} kinds of event. ` : '');
 VERDICT.happened = (my) => { const e = my.res.ev, by = +my.settings.ev_offset || 0; return answer('raw', `${plural(e.start.length, 'event')}${e.labels.length > 1 ? `: ${e.labels.map((l, i) => `${l} ${e.count[i]}`).slice(0, 6).join(', ')}${e.labels.length > 6 ? ' and more' : ''}` : ''}.`, `${by ? `Every time was moved ${ms(Math.abs(by))} ${by > 0 ? 'later' : 'earlier'} than the file says. ` : 'Times are as the file gives them. '}A trigger can be sent before or after the picture or sound really happens, and nothing in the file shows that. ${e.runs ? 'Events of one kind often came in a row, so slow drift can look like a difference between kinds. ' : ''}${e.rare ? `Left out, with fewer than 5 events: ${e.rare}.` : ''}`); };
@@ -219,6 +221,8 @@ export function verdict(id, my) {
     const out = beyond(id, my.own.tune), said = Object.keys(my.tuned).map((k) => TUNE[id][k]).filter((t) => !out.some((o) => o.label === t.label)).map((t) => `${t.label}: ${t.measured[0].toLowerCase()}${t.measured.slice(1)}`);
     v = { ...v, level: out.length ? 'rough' : v.level, why: `Changed here: ${list.join('; ')}. ${out.map((t) => `${sayValue(t, t.value)} is outside the range that was measured (${sayValue(t, t.tested[0])} to ${sayValue(t, t.tested[1])}), so nobody knows how often this is wrong. ${t.bad || ''}`).join(' ')} ${said.length ? `In the measured range: ${said.join(' ')} ` : ''}If you try several settings and keep the one that looks best, luck looks real. ${v.why}`.replace(/ +/g, ' ') };
   }
+  // From the simulation lab: it says what a model does. If its time step is too big, nothing resting on it can be trusted
+  if (S.info.lab && v && !h && !M.isPart(id) && !['wait', 'set'].includes(v.level)) { const bad = S.lab?.notes[0]; v = { ...v, level: bad ? 'rough' : v.level, say: bad ? `${bad} ${v.say}` : v.say, why: `${v.why} These spikes come from the simulation on this canvas, so this says what the model does, not what a brain does.` }; }
   return v && { ...v, mark: LEVEL[v.level][0], name: LEVEL[v.level][1] };
 }
 export const covered = Object.keys(VERDICT);

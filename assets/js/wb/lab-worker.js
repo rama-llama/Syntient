@@ -8,6 +8,6 @@ onmessage = async ({ data: { id, plan } }) => {
   try {
     await ready; const notes = stepNotes(plan), run = begin(plan), slice = Math.max(20, Math.round(run.steps / 200)); let told = performance.now();
     while (run.more(slice)) { if (performance.now() - told > 60) { told = performance.now(); postMessage({ id, done: run.done }); await breathe(); if (mine !== turn) return; } }
-    const r = run.result(); postMessage({ id, notes, ...r }, [...r.groups.flatMap((g) => [g.step.buffer, g.who.buffer, g.volts.buffer]), ...r.weights.map((w) => w.buffer)]);
+    const r = run.result(); postMessage({ id, notes, ...r }, [...r.groups.flatMap((g) => [g.step.buffer, g.who.buffer, g.volts.buffer]), ...r.given.map((w) => w.buffer), ...r.weights.map((w) => w.buffer)]);
   } catch (e) { if (mine === turn) postMessage({ id, error: e.message || 'The simulation stopped unexpectedly.' }); }
 };

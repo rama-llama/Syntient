@@ -668,3 +668,22 @@ dialog .side-note { margin: 12px 0 0; }
   .corner { width: 32px; height: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { .said { transition: none; } .cover i { animation: none; background: var(--main); } }
+
+/* The simulation lab */
+:is([data-view=cell], [data-view=pop], [data-view=input], [data-view=synapse]) .vb { grid-template-rows: auto auto minmax(0, 1fr); }
+.lab-top + .side-note { padding: 0 14px; }
+.lab-top + .side-note:empty { display: none; }
+.lab-top ~ .canvas-wrap, .lab-values { grid-row: 3; }
+.lab-top ~ .foot { grid-row: 4; }
+.lab-top ~ .canvas-wrap[hidden], .lab-top ~ .foot[hidden], .lab-values[hidden] { display: none; }
+.lab-top ~ .unplugged { top: auto; bottom: 0; height: calc(100% - 78px); }
+.lab-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 10px 14px 4px; }
+.lab-top label { display: grid; gap: 4px; min-width: 0; }
+.lab-top label > span { color: var(--text-2); font-size: calc(13px * var(--text)); }
+.lab-top input { width: 84px; }
+.lab-values label { display: grid; grid-template-columns: minmax(0, 1fr) 92px 74px; gap: 2px 8px; align-items: center; padding: 5px 0; }
+.lab-values label.moved { border-left: 3px solid var(--neu); padding-left: 9px; }
+.lab-values em { color: var(--text-2); font-style: normal; font-size: calc(13px * var(--text)); }
+.lab-values small { grid-column: 1 / -1; color: var(--text-2); }
+.lab-values small:empty { display: none; }
+.lab-values .btn { margin-top: 8px; }

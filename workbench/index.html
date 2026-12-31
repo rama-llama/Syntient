@@ -33,6 +33,7 @@
         <button type="button" id="s-neurons"><b>Simulated neurons</b><span>48 neurons on a probe</span></button>
         <button type="button" id="s-scan"><b>Simulated fMRI and EEG</b><span>recorded together</span></button>
         <button type="button" id="s-messy"><b>Simulated messy EEG</b><span>with blinks and noise, to practice cleaning</span></button>
+        <button type="button" id="s-lab"><b>Simulation lab</b><span>build neurons and networks yourself</span></button>
       </div></details>
       <details class="menu" id="arrange-menu" hidden><summary class="btn">Arrange</summary><div class="menu-body">
         <button type="button" id="tidy"><b>Tidy up</b><span>pack modules close together</span></button>
@@ -54,6 +55,12 @@
       </section>
       <section id="sel-chan" hidden><h2><label for="chan">LFP channel</label></h2><select id="chan"></select><p class="side-note" id="chan-note"></p></section>
       <section id="sel-mate" hidden><h2><label for="mate">Second neuron</label></h2><select id="mate"></select></section>
+      <section id="set-lab" hidden>
+        <h2>Simulation</h2>
+        <label for="lab_seconds">How long</label><select id="lab_seconds"><option value="2">2 seconds</option><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="20">20 seconds</option><option value="40">40 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option></select>
+        <label for="lab_dt">Time step</label><select id="lab_dt"><option value="0.01">0.01 ms</option><option value="0.025">0.025 ms</option><option value="0.05">0.05 ms</option><option value="0.1" selected>0.1 ms</option><option value="0.2">0.2 ms</option><option value="0.5">0.5 ms</option><option value="1">1 ms</option></select>
+        <label for="lab_seed">Luck <span class="side-note">the same number gives the same run</span></label><div class="pair"><input type="number" id="lab_seed" min="1" max="9999" step="1" value="1"><button type="button" class="btn" id="lab-again">Try another</button></div>
+      </section>
       <section id="sel-model" hidden>
         <h2>Model neuron</h2>
         <label class="tick"><input type="checkbox" id="m-lif" checked> Builds up and leaks</label>

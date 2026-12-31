@@ -57,14 +57,14 @@ const order = (a, b) => a.id.localeCompare(b.id, 'en', { numeric: true });
 // items: the modules on the canvas. nameOf(item): what it's called. Gives the plan, and which group each module became
 export function planOf(items, nameOf, { seconds = RUN.seconds.value, dt = RUN.dt.value, seed = RUN.seed.value } = {}) {
   const at = {}, mine = items.filter((i) => isPart(i.view)).sort(order), find = (id) => mine.find((i) => i.id === id), all = (i) => { const lab = i.set.lab, k = kindOf(i.view, lab), q = numbers(i.view, k); return Object.fromEntries(Object.keys(q).map((n) => [n, lab?.set?.[n] ?? q[n].value])); };
-  const cells = mine.filter((i) => ['cell', 'pop'].includes(i.view)), groups = cells.map((i, k) => { at[i.id] = k; return { name: nameOf(i), model: kindOf(i.view, i.set.lab), n: countOf(i.view, i.set.lab), set: all(i), record: true }; }), drives = [], synapses = [], from = [];
+  const cells = mine.filter((i) => ['cell', 'pop'].includes(i.view)), groups = cells.map((i, k) => { at[i.id] = k; return { name: nameOf(i), model: kindOf(i.view, i.set.lab), n: countOf(i.view, i.set.lab), set: all(i), record: true }; }), drives = [], synapses = [], from = [], fed = [];
   const recorder = items.find((i) => i.view === 'from-neu'), wanted = RECORDS.map((r) => recorder?.from?.[r]).filter((f) => f && f !== 'off' && f in at); if (wanted.length) groups.forEach((g, k) => { g.record = wanted.some((f) => at[f] === k); });
   for (const i of cells) for (const port of INS.pop) {
     const u = find(i.from?.[port]); if (!u) continue; const stream = streamOf(`${u.id}>${i.id}.${port}`);
-    if (u.view === 'input') drives.push({ kind: kindOf('input', u.set.lab), to: at[i.id], name: nameOf(u), stream: streamOf(kindOf('input', u.set.lab) === 'steps' ? u.id : `${u.id}>${i.id}.${port}`), set: all(u) });
+    if (u.view === 'input') { drives.push({ kind: kindOf('input', u.set.lab), to: at[i.id], name: nameOf(u), stream: streamOf(kindOf('input', u.set.lab) === 'steps' ? u.id : `${u.id}>${i.id}.${port}`), set: all(u) }); fed.push(u.id); }
     else if (u.view === 'synapse') { const s = find(u.from?.pre); if (s && s.id in at) { synapses.push({ pre: at[s.id], post: at[i.id], stream, set: all(u) }); from.push(u.id); } }
   }
-  return { plan: { seconds, dt, seed, groups, drives, synapses }, at, from };
+  return { plan: { seconds, dt, seed, groups, drives, synapses }, at, from, fed };          // from, fed: which module each synapse and input is
 }
 const COST = { lif: 13, adex: 19, izh: 6, hh: 110 };
 // Why a plan can't be run, in plain words, or ''. It's said before anything starts
@@ -89,13 +89,13 @@ export const TRACE = 0.5;      // the first neuron's voltage is kept every half 
 // Sets a plan up and gives a function that runs some more of it. keep: also the voltages and strengths
 export function begin(plan, keep = true) {
   const { dt, seconds, seed } = plan, steps = rounded(seconds * 1000 / dt), models = Object.keys(CELL), kinds = Object.keys(DRIVE), every = keep ? Math.max(1, Math.round(TRACE / dt)) : 0, kept = keep ? Math.ceil(steps / every) : 0, check = (i) => { if (i < 0) throw new Error('There isn’t enough memory for a simulation this big. Make it shorter or smaller.'); };
-  wasm.reset(); wasm.begin(dt, seed); const room = plan.groups.map((g) => Math.min(4e6, Math.max(2000, Math.ceil(g.n * seconds * 250))));
+  wasm.reset(); wasm.begin(dt, seed); const room = plan.groups.map((g) => Math.min(4e6, Math.max(2000, Math.ceil(g.n * seconds * 500))));
   plan.groups.forEach((g, k) => { const q = values(full(CELL[g.model].set, g.set)); check(wasm.group(models.indexOf(g.model), g.n, put(q), q.length, room[k], every, kept)); });
-  plan.drives.forEach((d) => { const set = full(DRIVE[d.kind].set, d.set), q = values(set); let now = 0; if (d.kind === 'steps') { const a = new Float64Array(steps).fill(set.base), m = Math.max(1, Math.floor(set.levels)); for (const [t, k] of stepsOf({ ...d, set }, seconds)) a.fill(set.base + (set.top - set.base) * (k + 1) / m, rounded(t / dt), rounded((t + set.on) / dt)); now = put(a); } check(wasm.drive(kinds.indexOf(d.kind), d.to, d.stream, put(q), q.length, now)); });
+  plan.drives.forEach((d) => { const set = full(DRIVE[d.kind].set, d.set), q = values(set); let now = 0; if (d.kind === 'steps') { const a = new Float64Array(steps).fill(set.base), m = Math.max(1, Math.floor(set.levels)); for (const [t, k] of stepsOf({ ...d, set }, seconds)) a.fill(set.base + (set.top - set.base) * (k + 1) / m, rounded(t / dt), rounded((t + set.on) / dt)); now = put(a); } check(wasm.drive(kinds.indexOf(d.kind), d.to, d.stream, put(q), q.length, now, every, kept)); });
   plan.synapses.forEach((s) => { const q = values(full(SYNAPSE, s.set)); check(wasm.synapse(s.pre, s.post, s.stream, put(q), q.length)); });
   let at = 0; const ints = (k, i) => new Int32Array(wasm.memory.buffer, wasm[k](i), Math.min(wasm.spikes(i), room[i])).slice();
   return { steps, get done() { return at / steps; }, more(n) { n = Math.min(n, steps - at); if (n > 0) at = wasm.run(n); return at < steps; },
-    result: () => ({ every: every * dt, groups: plan.groups.map((_, k) => ({ step: ints('steps', k), who: ints('who', k), full: wasm.spikes(k) > room[k], volts: keep ? new Float32Array(wasm.memory.buffer, wasm.volts(k), kept).slice() : null })), weights: plan.synapses.map((_, k) => (keep ? Float32Array.from(new Float64Array(wasm.memory.buffer, wasm.weights(k), wasm.links(k))) : null)) }) };
+    result: () => ({ every: every * dt, groups: plan.groups.map((_, k) => ({ step: ints('steps', k), who: ints('who', k), full: wasm.spikes(k) > room[k], volts: keep ? new Float32Array(wasm.memory.buffer, wasm.volts(k), kept).slice() : null })), given: plan.drives.map((_, k) => (keep ? new Float32Array(wasm.memory.buffer, wasm.given(k), kept).slice() : null)), weights: plan.synapses.map((_, k) => (keep ? Float32Array.from(new Float64Array(wasm.memory.buffer, wasm.weights(k), wasm.links(k))) : null)) }) };
 }
 export function runAll(plan, keep) { const r = begin(plan, keep); while (r.more(1e6)); return r.result(); }
 
@@ -117,3 +117,17 @@ export function stepNotes(plan) {
   for (const [list, what] of [[plan.synapses, 'A synapse'], [plan.drives.filter((d) => 'tau' in d.set), 'An input']]) for (const s of list) if (s.set.tau < plan.dt * 5) { out.push(`${what} fades in ${s.set.tau} ms, which is under five time steps. Use a smaller step.`); break; }
   return [...new Set(out)];
 }
+
+// ------------------------------------------------------------ ready to start
+// Sets of modules already connected, for the empty canvas: a name, its modules, and how many seconds to run if not the usual.
+// `as` names one so others can plug into it
+const S_ = (kind, title, set, n) => ({ lab: { kind, ...(n && { n }), ...(set && { set }) }, ...(title && { style: { title } }) });
+export const STARTERS = [
+  ['One neuron', [{ view: 'input', as: 'i', set: S_('steady') }, { view: 'cell', from: { drive1: 'i' }, set: S_('adex', null, { C: 100, gL: 10, a: 2, b: 40 }) }, 'gaps']],
+  ['Steps and a tuning curve', [{ view: 'input', as: 'i', set: S_('steps') }, { view: 'input', as: 'n', set: S_('noisy', 'Background', { mean: 60, sd: 60 }) }, { view: 'pop', from: { drive1: 'i', drive2: 'n' }, set: S_('lif', null, null, 20) }, 'response', 'tuning']],
+  ['Balanced network', [{ view: 'input', as: 'i', set: S_('noisy', null, { mean: 240, sd: 60 }) }, { view: 'pop', as: 'e', from: { drive1: 'i', syn1: 'ex', syn2: 'in' }, set: S_('lif', 'Excitatory', null, 320) }, { view: 'pop', as: 'h', from: { drive1: 'i', syn1: 'ex', syn2: 'in' }, set: S_('lif', 'Inhibitory', null, 80) }, { view: 'synapse', as: 'ex', from: { pre: 'e' }, set: S_('excite', 'Excites', { weight: 0.8 }) }, { view: 'synapse', as: 'in', from: { pre: 'h' }, set: S_('inhibit', 'Inhibits', { weight: 7 }) }, 'raster', 'gaps']],
+  // Without the inhibition there is no rhythm, and the longer the inhibition lasts the slower it is (tests check both)
+  ['A rhythm made by inhibition', [{ view: 'input', as: 'i', set: S_('noisy', 'Drives the excitatory', { mean: 500, sd: 80 }) }, { view: 'input', as: 'j', set: S_('noisy', 'Drives the inhibitory', { mean: 130, sd: 40 }) }, { view: 'pop', as: 'e', from: { drive1: 'i', syn1: 'in' }, set: S_('lif', 'Excitatory', null, 160) }, { view: 'pop', as: 'h', from: { drive1: 'j', syn1: 'ex' }, set: S_('lif', 'Inhibitory', { C: 100, ref: 6 }, 40) }, { view: 'synapse', as: 'ex', from: { pre: 'e' }, set: S_('excite', 'Excites', { weight: 0.6, p: 0.5, tau: 2 }) }, { view: 'synapse', as: 'in', from: { pre: 'h' }, set: S_('inhibit', 'Inhibits', { weight: 5, p: 0.5, tau: 5 }) }, 'raster', 'rhythm']],
+  // Needs time: the connections drift apart until most are weak or strong
+  ['A synapse that learns', [{ view: 'input', as: 'i', set: S_('spikes', 'Random spikes', { rate: 1500, weight: 0.6 }) }, { view: 'pop', as: 'a', from: { drive1: 'i' }, set: S_('lif', 'First group', null, 60) }, { view: 'synapse', as: 's', from: { pre: 'a' }, set: S_('learns', null, { p: 1, weight: 0.5, most: 1 }) }, { view: 'cell', from: { syn1: 's' }, set: S_('lif', 'Listener') }, 'raster'], 60],
+];

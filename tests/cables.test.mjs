@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as K from '../assets/js/wb/cables.js';
+import { INS } from '../assets/js/wb/lab.js';
 import * as L from '../assets/js/wb/layout.js';
 import { choices } from '../assets/js/wb/choices.js';
 import { createRuns, keyOf } from '../assets/js/wb/runs.js';
@@ -19,7 +20,15 @@ test('cables: a view has inputs only for what it uses with the settings it has',
 });
 test('cables: every view on the canvas has rules', () => {
   const app = fs.readFileSync(new URL('../assets/js/wb/app.js', import.meta.url), 'utf8'), views = [...app.matchAll(/^  \{ id: '(\w+)', kind: (\w+)/gm)]; assert.ok(views.length >= 28);
-  for (const [, v, kind] of views) { assert.ok(K.GIVES[v], `${v} has no outputs listed`); if (v === 'stretch') { assert.deepEqual(K.inputs(v, SCAN), []); continue; } const first = K.inputs(v, ['NEU', 'MOD', 'LFP'].includes(kind) ? NEU : SCAN)[0]; assert.equal(first.kind, { NEU: 'spikes', LFP: 'spikes', MOD: 'spikes', F: 'fmri', E: 'eeg', BOTH: 'fmri', TOOL: { bold: 'fmri', waves: 'eeg', clean: 'eeg' }[v], EV: { happened: 'events', erp: 'eeg', erpmap: 'eeg', evpower: 'eeg', active: 'fmri', evshape: 'fmri' }[v], VS: { compare: 'fmri', changed: 'versus' }[v] }[kind], v); if (kind === 'EV') assert.ok(K.inputs(v, SCAN).some((p) => p.id === 'events' && p.need), v); assert.ok(first.need); }
+  for (const [, v, kind] of views) { assert.ok(K.GIVES[v], `${v} has no outputs listed`); if (v === 'stretch') { assert.deepEqual(K.inputs(v, SCAN), []); continue; } if (kind === 'LAB') { assert.deepEqual(K.inputs(v, NEU).map((p) => p.id), INS[v]); continue; } const first = K.inputs(v, ['NEU', 'MOD', 'LFP'].includes(kind) ? NEU : SCAN)[0]; assert.equal(first.kind, { NEU: 'spikes', LFP: 'spikes', MOD: 'spikes', F: 'fmri', E: 'eeg', BOTH: 'fmri', TOOL: { bold: 'fmri', waves: 'eeg', clean: 'eeg' }[v], EV: { happened: 'events', erp: 'eeg', erpmap: 'eeg', evpower: 'eeg', active: 'fmri', evshape: 'fmri' }[v], VS: { compare: 'fmri', changed: 'versus' }[v] }[kind], v); if (kind === 'EV') assert.ok(K.inputs(v, SCAN).some((p) => p.id === 'events' && p.need), v); assert.ok(first.need); }
+});
+test('cables: the parts of a simulation', () => {
+  const lab = { ...NEU, lab: true }, items = [card('from-neu', { rec1: 'pop' }), card('pop', { drive1: 'input', syn1: 'synapse' }), card('input'), card('synapse', { pre: 'pop' }), card('raster')], w = { items, name: (id) => `<${id}>`, ins: (id) => K.inputs(id, lab) }, no = (f, k, t, p) => K.refuse(w, { id: f, kind: k }, { id: t, port: p });
+  assert.equal(no('synapse', 'synapse', 'pop', 'syn2'), ''); assert.equal(no('pop', 'cells', 'synapse', 'pre'), ''); assert.equal(no('pop', 'cells', 'from-neu', 'rec2'), '');          // a group can reach itself, through a synapse
+  assert.match(no('pop', 'cells', 'pop', 'syn1'), /can’t feed itself/); assert.match(no('raster', 'spikes', 'from-neu', 'rec1'), /recorder takes neurons/); assert.match(no('input', 'current', 'pop', 'syn1'), /takes synapse/); assert.match(no('input', 'current', 'raster', 'spikes'), /uses spikes/);
+  const two = { ...w, items: [...items, card('pop-2')], ins: (id) => K.inputs(id.replace('-2', ''), lab) }; assert.match(K.refuse(two, { id: 'pop', kind: 'cells' }, { id: 'pop-2', port: 'syn1' }), /through a synapse/);
+  assert.deepEqual(K.untangle(items).map((i) => i.from), items.map((i) => i.from)); const bad = [card('raster', { drive1: 'input' }), card('input', { pre: 'pop' }), card('pop'), card('from-neu', { spikes: 'raster', rec1: 'raster' })]; assert.ok(K.untangle(bad).every((i) => !i.from));
+  assert.deepEqual(K.inputs('from-neu', NEU), []);
 });
 test('cables: what can’t connect says why, in plain words', () => {
   const items = [card('from-neu'), card('raster'), card('tuning', { spikes: 'raster' }), card('gaps', { spikes: 'tuning' }), card('pair', { spikes: 'raster' }), card('score')], w = world(items), no = (f, k, t, p) => K.refuse(w, { id: f, kind: k }, { id: t, port: p });

@@ -17,6 +17,7 @@ export const LOOK = {
   spectro: { map: 'amt' }, scalp: { map: 'both', legend: 1 }, traces: { colors: [['eeg', 'Chosen electrode']] }, psd: { logx: 1, flat: 1, colors: [['eeg', 'Chosen electrode']], line: 1, grid: 1, legend: 1 },
   bold: {}, waves: {}, stretch: {},
   clean: {}, lfpraw: { colors: [['neu', 'Spikes'], ['eeg', 'Chosen channel']] }, around: { colors: [['eeg', 'Average wave']], line: 1, grid: 1, xl: 1 }, follows: { colors: [['neu', 'Neuron']], line: 1, grid: 1 }, phases: { colors: [['neu', 'Spikes'], ['eeg', 'Wave']], grid: 1 },
+  cell: { colors: [['neu', 'Voltage']], line: 1, grid: 1 }, pop: { colors: [['neu', 'Voltage']], line: 1, grid: 1 }, input: { colors: [['trial', 'Input']], line: 1, grid: 1 }, synapse: { colors: [['model', 'Synapse']], line: 1, grid: 1 },
   compare: { map: 'both', line: 1, grid: 1 }, changed: {},
   happened: {}, erp: { colors: [['eeg', 'Chosen kind']], line: 1, grid: 1, xl: 1 }, erpmap: { map: 'div' }, evpower: { map: 'div' }, active: {}, evshape: { form: ['lines', 'bars'], colors: [['fmri', 'Chosen kind']], line: 1, grid: 1, xl: 1 },
 };

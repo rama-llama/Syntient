@@ -81,7 +81,7 @@ export function restore(raw, known) {
   for (const [g, name] of Object.entries(names).slice(0, MOST)) if (/^g\d{1,6}$/.test(g) && typeof name === 'string') groups[g] = text(name);
   for (const i of raw.items) {
     if (!i || (!isSource(i) && items.filter((o) => !isSource(o)).length >= MOST) || !known.includes(i.view) || (isSource(i) && items.some((o) => o.view === i.view)) || ![i.x, i.y, i.w, i.h].every(Number.isFinite)) continue;
-    const from = isSource(i) ? null : cleanFrom(i.from), id = typeof i.id === 'string' && (i.id === i.view || (i.id.startsWith(`${i.view}-`) && /^\d{1,4}$/.test(i.id.slice(i.view.length + 1)))) && !items.some((o) => o.id === i.id) ? i.id : newId(items, i.view);
+    const from = cleanFrom(i.from), id = typeof i.id === 'string' && (i.id === i.view || (i.id.startsWith(`${i.view}-`) && /^\d{1,4}$/.test(i.id.slice(i.view.length + 1)))) && !items.some((o) => o.id === i.id) ? i.id : newId(items, i.view);
     items.push({ id, view: i.view, x: clamp(Math.round(i.x), -FAR, FAR), y: clamp(Math.round(i.y), -FAR, FAR), w: clamp(Math.round(i.w), MIN_W, 4000), h: clamp(Math.round(i.h), MIN_H, 4000), z: Number.isFinite(i.z) ? clamp(Math.round(i.z), 0, 1e6) : 0, set: clean(i.set), ...(from && { from }), ...(i.locked === true && { locked: true }), ...(i.shut === true && { shut: true }), ...(Object.hasOwn(groups, i.group) && { group: i.group }) });
   }
   const v = raw.look, look = v && [v.x, v.y, v.z].every(Number.isFinite) ? { x: clamp(v.x, -FAR * 2, FAR * 2), y: clamp(v.y, -FAR * 2, FAR * 2), z: clamp(v.z, 0.2, 2) } : null;

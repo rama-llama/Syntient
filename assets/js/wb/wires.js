@@ -17,7 +17,7 @@ export function createWires({ plane, root, cards, get, data, carries, used, plug
   const item = (id) => cards.get(id)?.item, name = (id) => cards.get(id)?.name || '', ins = (id) => { const i = item(id); return i ? K.inputs(i.view, data(), i.set) : []; }, outs = (id) => K.outputs(item(id).view, data()).filter((k) => K.isSource(item(id)) || cards.get(id).my.on(k)), world = () => ({ items: get(), name, ins });
   // Which module an input is plugged into: a card, the recording, or null
   const origin = (id, p) => { const f = K.link(item(id), p.id); if (f === 'off') return null; if (f && cards.has(f)) return f; const s = K.sourceOf(p.kind); return s && cards.has(s) ? s : null; };
-  const reached = (id, p) => !!cards.get(id).my?.on(p.id), flows = (id, p) => reached(id, p) && !!origin(id, p);
+  const reached = (id, p) => (K.isSource(item(id)) ? !!K.link(item(id), p.id) : !!cards.get(id).my?.on(p.id)), flows = (id, p) => reached(id, p) && !!origin(id, p);
   const says = (id, kind) => (K.isSource(item(id)) ? name(id) : `${name(id)} (${carries(cards.get(id), kind)})`);
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -116,12 +116,12 @@ export function createWires({ plane, root, cards, get, data, carries, used, plug
       end(ok, on) {
         loose?.g.remove(); clear(); root.classList.remove('wiring'); plane.querySelectorAll('.can, .held').forEach((n) => n.classList.remove('can', 'held')); hint(null); pulled = null; draw(); if (!ok || !on) return;
         const to = goal && (K.isSource(item(goal.from)) ? null : goal.from), same = goal && held && goal.to === c.id && goal.port === p.id;
-        if (goal) return same ? undefined : plug([[goal.to, goal.port, to], ...(held ? [[c.id, p.id, K.FREE[p.kind] ? null : 'off']] : [])]);   // the end that was pulled out leaves its old input empty
-        if (why) return say(why); if (held) return plug([[c.id, p.id, K.FREE[p.kind] ? null : 'off']]); say('Drop a cable on a module to connect it.');
+        if (goal) return same ? undefined : plug([[goal.to, goal.port, to], ...(held ? [[c.id, p.id, K.FREE[p.kind] || K.KIND[p.kind].part ? null : 'off']] : [])]);   // the end that was pulled out leaves its old input empty
+        if (why) return say(why); if (held) return plug([[c.id, p.id, K.FREE[p.kind] || K.KIND[p.kind].part ? null : 'off']]); say('Drop a cable on a module to connect it.');
       } });
   }
   // What a connection will do, in a few words
-  const effect = ({ from, to, port }) => { const q = ins(to).find((k) => k.id === port), kind = K.isSource(item(from)) ? q.kind : K.flowKind(port, item(from).view), p = { ...q, kind }; if (q.kind === 'either') return `${q.name} is now ${carries(cards.get(from), kind)}`; return K.isSource(item(from)) ? `${name(to)} gets its ${low(p.name)} from ${name(from)}` : K.isTool(from) ? `${name(to)} will use ${cards.get(from).my.whole && p.kind === 'time' ? 'the whole recording, until a shorter stretch is chosen' : `only ${carries(cards.get(from), p.kind)}`}` : `${name(to)} will use ${carries(cards.get(from), p.kind)}, as chosen in ${name(from)}`; };
+  const effect = ({ from, to, port }) => { if (K.KIND[K.PORT[port].kind].part) return `${name(from)} now goes into ${name(to)}`; const q = ins(to).find((k) => k.id === port), kind = K.isSource(item(from)) ? q.kind : K.flowKind(port, item(from).view), p = { ...q, kind }; if (q.kind === 'either') return `${q.name} is now ${carries(cards.get(from), kind)}`; return K.isSource(item(from)) ? `${name(to)} gets its ${low(p.name)} from ${name(from)}` : K.isTool(from) ? `${name(to)} will use ${cards.get(from).my.whole && p.kind === 'time' ? 'the whole recording, until a shorter stretch is chosen' : `only ${carries(cards.get(from), p.kind)}`}` : `${name(to)} will use ${carries(cards.get(from), p.kind)}, as chosen in ${name(from)}`; };
 
   const choose = (at) => menu({ at, title: 'Cables', wide: 260, items: () => [{ note: 'Show cables' }, ...SHOW.map(([k, t]) => ({ t, on: show === k, do: () => { show = k; try { localStorage.setItem(KEY, k); } catch { /* still works, just isn't remembered */ } root.dataset.cables = k; say(k === 'all' ? 'All cables shown' : k === 'none' ? 'Cables hidden. The connections still work.' : 'Select a module to see its cables.'); } })), '-', { note: 'Drag from a port to connect. Pull a cable off to unplug it. Pressing a port lists every choice.' }] });
   return { update, draw, choose, sources: (c) => sources(c), effect, origin, flows };
