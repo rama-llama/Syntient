@@ -69,7 +69,7 @@ def one_recording(p, URL):
     # 1. Blank to begin with; nothing but what's asked for
     g = page()
     g.goto(URL)
-    expect(g.locator(".choice")).to_have_count(3)
+    expect(g.locator(".choice b")).to_have_text(["Neurons", "fMRI and EEG", "Your own files", "Build a simulation"])
     g.click(".choice >> nth=0")
     expect(g.locator(".start h2")).to_have_text("Your canvas is empty")
     assert ids(g) == [] and g.locator("#side").is_hidden() and g.locator(".wb-time").is_hidden()

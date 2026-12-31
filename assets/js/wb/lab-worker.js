@@ -1,5 +1,5 @@
 // Runs simulations off the main thread, a slice at a time, so the page stays smooth and a newer one can take over.
-import { begin, loadLab, stepNotes } from './lab.js?v=21';
+import { begin, loadLab, stepNotes } from './lab.js?v=22';
 
 const ready = loadLab(); let turn = 0;
 const breathe = () => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); });

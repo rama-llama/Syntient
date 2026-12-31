@@ -53,7 +53,7 @@ typedef struct {
   i32 *step, *who;                      /* every spike */
   float *trace; i32 every;
 } Group;
-typedef struct { i32 kind, to; u64 key; double q[8], keep, kick, lam, none, c, s, X, Y; double *x; const double *now; } Drive;
+typedef struct { i32 kind, to; u64 key; double q[8], keep, kick, lam, none, c, s, X, Y; double *x; const double *now; float *trace; i32 every; } Drive;
 typedef struct {
   i32 pre, post, late, change, ring, links;
   double q[16], keep, kp, kd;
@@ -82,10 +82,11 @@ EXPORT("group") i32 group(i32 model, i32 n, const double *q, i32 nq, i32 most, i
   for (i32 i = 0; i < n; i++) { g->v[i] = model == HH ? -65.0 : model == IZH ? q[2] : q[2]; if (model == HH) { g->m[i] = 0.0529; g->h[i] = 0.5961; g->k[i] = 0.3177; } }
   return ng++;
 }
-/* now: for steps, the current at every step */
-EXPORT("drive") i32 drive(i32 kind, i32 to, u32 stream, const double *q, i32 nq, const double *now) {
+/* now: for steps, the current at every step. every, kept: as for a group, what the first neuron is given */
+EXPORT("drive") i32 drive(i32 kind, i32 to, u32 stream, const double *q, i32 nq, const double *now, i32 every, i32 kept) {
   if (nd == MOST_LINKS) return -1;
-  Drive *d = &D[nd]; *d = (Drive){ .kind = kind, .to = to, .key = key(seed, stream), .now = now };
+  Drive *d = &D[nd]; *d = (Drive){ .kind = kind, .to = to, .key = key(seed, stream), .now = now, .every = every };
+  if (every) { d->trace = room((u32)kept * 4); if (failed) return -1; }
   for (i32 i = 0; i < nq; i++) d->q[i] = q[i];
   if (kind == 1 || kind == 2) { d->x = doubles(G[to].n); if (failed) return -1; d->keep = ex(-dt / q[2]); }
   if (kind == 1) d->kick = __builtin_sqrt(1.0 - d->keep * d->keep) * q[1];
@@ -132,6 +133,7 @@ static void feed(Drive *d, i32 t) {
   else if (d->kind == 3) for (i32 i = 0; i < n; i++) g->I[i] += d->now[t];
   else { const double x = q[0] + q[1] * d->Y, X = d->X, Y = d->Y; for (i32 i = 0; i < n; i++) g->I[i] += x; d->X = X * d->c - Y * d->s; d->Y = Y * d->c + X * d->s; }
 }
+static float given(const Drive *d, i32 t) { return (float)(d->kind == 0 ? d->q[0] : d->kind == 1 ? d->q[0] + d->x[0] : d->kind == 2 ? d->x[0] : d->kind == 3 ? d->now[t] : d->q[0] + d->q[1] * d->Y); }
 static void pass(Synapse *s, i32 t) {
   const double *q = s->q; Group *post = &G[s->post]; const i32 a = G[s->pre].n, b = post->n;
   for (i32 j = 0; j < b; j++) s->g[j] *= s->keep;
@@ -198,7 +200,7 @@ static void move(Group *p, i32 t) {
 /* Runs this many more steps. Gives the time reached, in steps. */
 EXPORT("run") i32 run(i32 steps) {
   for (const i32 end = now_ + steps; now_ < end; now_++) {
-    for (i32 k = 0; k < nd; k++) feed(&D[k], now_);
+    for (i32 k = 0; k < nd; k++) { feed(&D[k], now_); if (D[k].every && now_ % D[k].every == 0) D[k].trace[now_ / D[k].every] = given(&D[k], now_); }
     for (i32 k = 0; k < ns; k++) pass(&S[k], now_);
     for (i32 k = 0; k < ng; k++) move(&G[k], now_);
     for (i32 k = 0; k < ns; k++) send(&S[k], now_);
@@ -209,6 +211,7 @@ EXPORT("spikes") i32 spikes(i32 g) { return G[g].spikes; }
 EXPORT("steps") i32 *steps_(i32 g) { return G[g].step; }
 EXPORT("who") i32 *who(i32 g) { return G[g].who; }
 EXPORT("volts") float *volts(i32 g) { return G[g].trace; }
+EXPORT("given") float *given_(i32 d) { return D[d].trace; }
 EXPORT("links") i32 links(i32 s) { return S[s].links; }
 EXPORT("weights") double *weights(i32 s) { return S[s].W; }
 EXPORT("random") double random_(u32 stream, i32 i, i32 k) { return (double)(bits(key(seed, stream), (u64)i, (u64)k) >> 32); }
