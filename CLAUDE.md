@@ -6,11 +6,14 @@ NeuroBridge is a free, open neuroscience site with two parts: a **Workbench** fo
 
 ## How to work here
 
-- **Everything shows on the test site.** Commit finished, tested work to `main` and push. GitHub Pages publishes it at https://rama-llama.github.io/Syntient/ in a minute or two. Check the live page afterwards.
+- **Follow `docs/build-plan.md`.** It holds the owner's rules, the checklist, decisions, and the exact next step. After any interruption, read it (the newest copy is on the item's branch), check for uncommitted work, and carry on without asking.
+- **Don't stop for approval** of plans or designs. Make a sensible choice, follow the Patchbay look, and record it in the plan.
+- **One item at a time, on its own branch.** Commit and push after every small edit, with the plan updated. Run the related tests between edits. Merge into `main` only when the item is finished and all five suites pass. Never weaken or skip a test to get there.
+- **Everything finished shows on the test site.** GitHub Pages publishes `main` at https://rama-llama.github.io/Syntient/ in a minute or two. Check the live page afterwards.
 - **Except accounts.** Sign-in work stays on the `accounts` branch and never goes on GitHub Pages, which isn't meant for handling passwords.
 - **Firebase Hosting is for the final version only.** Don't publish there, or publish database rules, without a clear yes.
-- **Ask before installing or downloading software**, and say what it is for.
-- **Use data legally.** Check a dataset's license before using it, and credit it.
+- **Installing:** official sources only, checked for safety first, with a license that allows commercial use. List it in `docs/third-party.md`. Never copy code without a clear license.
+- **No new recordings or datasets** without the owner's yes. Test on made-up data. Leave `recordings/` alone.
 - **Secret keys** are pasted by the owner straight into Firebase. Never ask for them in chat or put them in files.
 - **One repo.** No separate one for the final version.
 - When a feature is done, say what it is, how to try it, and what is still unproven. Use plain, short language.
@@ -132,17 +135,6 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 
 ## What's next
 
-One step at a time. For each: show the owner a short plan with risks, wait for an OK, build, run all five suites, push, check the live page, update this file, say how to try it and what's unproven, then wait again.
-
-Done: neuron recordings, a check on real ones, model neuron, "How sure are we?", Patchbay 1 (look and themes), 2a (free canvas), 2b (cables), 3a (themes and looks).
-
-1. **Rest of Patchbay**
-   - **3b Analysis settings** ← next. Measure "How sure?" again for each
-   - 3c Command bar, keyboard shortcuts, movable panels and saved workspaces (proposed, the owner hasn't confirmed the order)
-   - 4 Build your own modules and charts. Plan it with the owner before coding
-   - Show the owner designs for settings panels and the command bar before building them
-2. Compare two conditions. Reuse `sure.py` for the interval on the difference
-3. "Explain this view"
-4. Machine learning on any view's data
+`docs/build-plan.md`: twelve items, in order, with a checklist. The owner approved all of them on 2026-12-31.
 
 After that: finishing accounts and the final version on Firebase. Still undecided: whether the pages take the README's new name (Syntient), the support address, and a license for the code.
