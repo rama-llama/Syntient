@@ -68,6 +68,14 @@ Each view is a module you can put anywhere:
 - Up to 1,000 neurons and 400,000 connections. 1,000 neurons for 10 seconds took 1.4 seconds in Chrome on the laptop it was built on. The recorder keeps up to 300 neurons.
 - It says when the time step is too big, and by how much. **Luck** sets the random numbers, so the same number gives the same run.
 
+**Your own modules.** Add **Your own module** and write a few lines of Python, or start from one of six examples. What goes in becomes ports on its left: spikes, trials, an fMRI or EEG signal, or numbers from another module. What comes out becomes ports on its right. NumPy and Python's own library are there. Errors say which line.
+
+- **Chart** draws the numbers behind another module, yours or a built-in one: lines, dots, bars, how values spread, or a heat map. While a Chart is on the canvas, modules with numbers to give show a port for them. Most views have one. The ones that don't are the 3D brain and slices, population path, two neurons, possible connections, spike shape and types, raw EEG and LFP, preferred phase, and the model neuron.
+- Results are marked **Custom, not checked by us**, in the module, in anything it feeds, and in exports.
+- Code runs closed in: it sees only what's plugged in, and can't reach the internet, your files, your saved data or the page. It gets 5 to 60 seconds, 1 GB of memory and 200,000 rows. Stop works at once.
+- A workspace someone sends you can hold code. None of it runs until you press Run on it. Read it first: it can't do harm outside its box, but its answers can be wrong.
+- It needs an internet connection the first time, to fetch Python, even if you run NeuroBridge on your computer.
+
 **Workspace** keeps several named canvases for each kind of recording, each with its modules, cables, settings and panels.
 
 - **Export** saves one as a small file to share. It holds the layout and settings only: no recording data, file names, folders, or names of trials and events. Titles or notes that look like a file name or a web address are left out, and it tells you.
@@ -158,6 +166,7 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - Simulation lab: conductance-based networks, stepped forward with exponential Euler (plain Euler for Izhikevich). Published values are the usual ones: Brette & Gerstner (2005), Izhikevich (2007) and Hodgkin & Huxley (1952). Short-term change follows Tsodyks & Markram, and learning uses pairs of spikes. The time step is judged by running each neuron alone at that step and at one eighth of it: over 5% difference in how often it fires is too much.
 
   The page runs `wasm/lab.c`. `python/neurobridge/lab.py` does the same sums slowly, and the tests check that both give exactly the same spikes. It was also checked against the leaky neuron's formula, SciPy's own solution of the two adapting neurons, the squid axon's known firing rate, and the steady state of a tiring synapse. The balanced network fires irregularly (variation near 1) with almost no link between neurons (0.02). The rhythm slows from 43 to 29 Hz when inhibition lasts twice as long, and disappears without inhibition.
+- Your own modules run in `workbench/sandbox.html`, a frame with no origin of its own, behind two walls. The browser's: no saved data, no page, and no network. The frame fetches Python, checks every file's SHA-256, shuts the network off, and only then makes a fresh worker for each run. Ours: while the code runs, Python's WebAssembly may only call for time, files and memory, so there's no way from Python into JavaScript. If the browser doesn't enforce the first wall, nothing starts. `tests/e2e/hostile_part.py` attacks each wall by itself: 20 ways of calling out, 15 tricks for getting from Python to the browser, forged answers, endless loops, and memory and file bombs.
 - Compare: every difference is B minus A with a 95% interval. Numbers for each neuron, region or electrode use Welch's t, adjusted for everything compared. Curves and maps shuffle the labels 400 times and judge touching points together. When one kind of trial comes in runs, each run counts once, or whole runs are shuffled, and with too few runs the page gives no verdict. Two correlations are compared on Fisher's z, counting independent samples in each stretch, with Zou's (2007) interval for the difference.
 
   Measured on made-up data with nothing different (`python/measure/compare.py`): false alarms were 1 to 6% for rates, one neuron's response, EEG after events and spectra, 0 to 6% for scalp maps, links and activation. In runs they were 1 to 6%, but a real EEG difference was found only 40 to 48% of the time there, because runs leave fewer ways to shuffle. Two single stretches of a neuron that slowly drifts gave a false difference up to 100% of the time, which is why they are never called clear.
@@ -184,6 +193,7 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - Cleanup was only tested on made-up EEG. Notching out the power line also removes any brain signal within 1 Hz of it. Trigger pulses, sweating, electrode pops and scanner artifacts aren't looked for.
 - LFP was only tested on made-up recordings, where spikes leak into nearby electrodes in a simple way. The 100 µm rule comes from there. A real neuron may leak further. A link between spikes and waves can also come from trials that move both, or from far away.
 - A simulation shows what a model does, not what a brain does. The lab's neurons are points, without branches, and it doesn't make brain waves (LFP). Learning from spike timing depends on many choices that brains may make differently.
+- The sandbox was attacked in Chrome only, by us. Nobody outside has tried to break it yet.
 - The nearest electrode isn't the source of a region's activity. There is no source localization yet.
 - The brain surface is a drawing. Region positions are real, the folds aren't.
 - The sample is simulated. This is a research tool and isn't for diagnosis.
@@ -279,6 +289,7 @@ python3 python/tests/test_compare.py   # comparing two conditions
 python3 python/tests/test_clean.py     # EEG cleanup on recordings with a known answer
 python3 python/tests/test_lfp.py       # reading LFP, and spikes that do and don't follow it
 python3 python/tests/test_lab.py       # the simulation lab against formulas, SciPy and the fast version
+python3 python/tests/test_custom.py    # what wraps people's own code
 python3 tests/all.py                   # all of these at once, side by side
 ```
 

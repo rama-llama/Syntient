@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Runs code people wrote or were given. Assume it's hostile. This page only works inside a sandboxed frame, where it has no
+     origin: no saved data, no cookies, no way to touch the page around it.
+
+     Two locks. This first one lets the frame fetch Python's own files, from one folder, and nothing else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src https://cdn.jsdelivr.net/pyodide/v314.0.8/full/">
+<title>NeuroBridge sandbox</title>
+</head>
+<body>
+<script>
+'use strict';
+(() => {
+  // Opened any other way it would have the site's own origin, so it does nothing at all
+  if (self.origin !== 'null' || parent === self) return;
+  const BASE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/', FILES = {          // every file must match its fingerprint (SHA-256)
+    'pyodide.mjs': '1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70', 'pyodide.asm.mjs': '22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972',
+    'pyodide.asm.wasm': 'e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329', 'python_stdlib.zip': '2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28',
+    'pyodide-lock.json': '5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010', 'numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl': 'a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf' };
+  const MEMORY = 1024, MOST = 32 * 1048576;           // megabytes a run may use, and bytes it may send back
+  const LOADER = 'O=o(async e=>await import(e),"loadScript")';
+
+  // ------------------------------------------------- what runs in the worker
+  function inside() {
+    const { parse, stringify } = JSON, send = self.postMessage.bind(self), MOST = 32 * 1048576, FILES = 2000, DISK = 256 * 1048576; let py = null, sealed = false;
+    // While someone's code runs, Python may only make these calls out of its own world: time, files, memory, and calling its own
+    // functions. Everything else is refused here, below Python, where no trick in Python can reach: above all, every way into JavaScript
+    const ALLOW = /^(invoke_\w+|_PyEM_TrampolineCall_JS|__syscall_\w+|fd_\w+|clock_\w+|random_get|environ_\w+|emscripten_(date_now|get_now|resize_heap|get_heap_max)|_(tzset|timegm|mktime|localtime|gmtime|munmap|mmap|msync)_js|_try_fcntl64|_emscripten_get_progname|_Py_CheckEmscriptenSignals_Helper|_Py_emscripten_runtime|get_async_js_call_done_callback|throw_no_gil)$/;
+    let guarded = 0; const native = new Set(), script = new Set();          // names compiled code offers to other compiled code, and names Python's main part takes from JavaScript. The second always win
+    const offered = (one) => { const x = one.instance || one; for (const [k, v] of Object.entries(x.exports)) if (typeof v === 'function' && !script.has(k)) native.add(k); return one; };
+    const guard = (imports) => { if (!imports) return imports; const main = !!imports.wasi_snapshot_preview1 && !script.size, out = {}; if (main) for (const m of ['env', 'wasi_snapshot_preview1']) for (const [k, f] of Object.entries(imports[m])) if (typeof f === 'function') script.add(k); for (const [m, all] of Object.entries(imports)) { if (!['env', 'wasi_snapshot_preview1'].includes(m)) { out[m] = all; continue; } out[m] = new Proxy(all, { get(t, k) { const f = t[k]; if (typeof f !== 'function' || ALLOW.test(String(k)) || native.has(String(k))) return f; guarded++; return (...a) => { if (sealed && !native.has(String(k))) throw new Error(`sealed: ${String(k)}`); return f(...a); }; } }); } return out; };
+    async function open(d) {                          // tries every way out before anyone's code is let in
+      const tries = { fetch: () => fetch(d.base + 'pyodide.mjs', { mode: 'no-cors', cache: 'no-store' }), load: () => import(d.base + 'pyodide.mjs?x'), script: () => { const x = new XMLHttpRequest(); x.open('GET', d.base + 'pyodide.mjs', false); x.send(); }, socket: () => new Promise((ok, no) => { const w = new WebSocket('wss://cdn.jsdelivr.net/'); w.onopen = ok; w.onerror = w.onclose = no; setTimeout(ok, 4000); }), eval: () => (0, eval)('1'), code: () => new Function('return 1')() }, out = [];
+      await Promise.all(Object.entries(tries).map(async ([k, f]) => { try { await f(); out.push(k); } catch { /* shut, as it should be */ } })); return out;
+    }
+    async function start(d) {
+      const ways = await open(d); if (ways.length) return send({ open: ways });
+      // Python's files come from the frame, not the network
+      const name = (u) => String(u?.url || u).split('/').pop(); self.fetch = async (u) => { const b = d.files[name(u)]; if (!b) throw new TypeError('There is no network here.'); return new Response(b, { headers: { 'Content-Type': name(u).endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } }); };
+      const grow = WebAssembly.Memory.prototype.grow, most = d.memory * 16; WebAssembly.Memory.prototype.grow = function (n) { if (this.buffer.byteLength / 65536 + n > most) throw new RangeError('over the limit'); return grow.call(this, n); };
+      // Python itself, and every compiled part of NumPy, goes through the guard
+      const make = WebAssembly.instantiate, stream = WebAssembly.instantiateStreaming, One = WebAssembly.Instance; WebAssembly.instantiate = (b, i) => make.call(WebAssembly, b, guard(i)).then(offered); WebAssembly.instantiateStreaming = (r, i) => stream.call(WebAssembly, r, guard(i)).then(offered); WebAssembly.Instance = new Proxy(One, { construct: (T, [m, i]) => offered(new T(m, guard(i))) });
+      const link = (b) => URL.createObjectURL(new Blob([b], { type: 'text/javascript' })); self.__asm = link(d.files['pyodide.asm.mjs']); const text = new TextDecoder().decode(d.files['pyodide.mjs']).replace(d.loader, () => 'O=o(async e=>await import(globalThis.__asm),"loadScript")');
+      const { loadPyodide } = await import(link(text)); py = await loadPyodide({ indexURL: d.base, stdin: () => null }); await py.loadPackage('numpy', { messageCallback() {} });
+      if (guarded < 100) return send({ broke: 'the guard isn’t in place' });
+      py.FS.writeFile('/custom.py', d.wrap); py.runPython('import sys\nsys.path.insert(0, "/")\nimport custom, json, numpy.random, numpy.linalg, numpy.fft, numpy.polynomial, numpy.ma, math, statistics, random, itertools, collections, functools, datetime, time, re, fractions, decimal, heapq, bisect, textwrap, dataclasses, enum, typing, csv\ncustom.shut()');
+      send({ ready: true });
+    }
+    function go(d) {
+      const FS = py.FS, parts = []; let at = 0; const text = stringify(d.inputs, (k, v) => { if (!ArrayBuffer.isView(v)) return v; parts.push(v); at += v.length; return { $n: [at - v.length, v.length] }; }), all = new Float64Array(at); let to = 0; for (const v of parts) { all.set(v, to); to += v.length; }
+      FS.writeFile('/in.json', stringify({ inputs: text, code: d.code, outs: d.outs })); FS.writeFile('/in.bin', new Uint8Array(all.buffer));
+      // Files live in the browser's memory, so there's a limit to how many, and how big
+      let files = 0, disk = 0; const node = FS.createNode; FS.createNode = (...a) => { if (++files > FILES) throw new FS.ErrnoError(51); return node.apply(FS, a); }; const M = FS.filesystems.MEMFS, wider = M.expandFileStorage; M.expandFileStorage = (n, c) => { disk += Math.max(0, c - (n.contents?.length || 0)); if (disk > DISK) throw new FS.ErrnoError(51); return wider.call(M, n, c); };
+      for (let o = self; o; o = Object.getPrototypeOf(o)) for (const k of ['postMessage', 'Worker', 'importScripts', 'reportError', 'fetch', 'console', 'BroadcastChannel', 'MessageChannel', 'Blob', 'createImageBitmap', 'XMLHttpRequest', 'WebSocket', 'WebTransport', 'EventSource', 'indexedDB', 'caches']) { try { delete o[k]; } catch { /* not there */ } }
+      const quiet = () => {}; self.console = { log: quiet, warn: quiet, error: quiet, info: quiet, debug: quiet, trace: quiet, assert: quiet };
+      // Python opens /seal just before their code starts. From then on the bridge is shut for good, so even coming back from here fails, as it should: the answer is in a file
+      const file = FS.open; FS.open = (path, ...a) => { if (path === '/seal') sealed = true; return file.call(FS, path, ...a); }; FS.writeFile('/seal', '1'); sealed = false; let why = null; try { py.runPython('custom.main()'); } catch (e) { why = e; }
+      if (!sealed) throw new Error('the seal didn’t close'); if (!FS.analyzePath('/out.bin').exists) throw why || new Error('nothing came back'); const back = FS.readFile('/out.json', { encoding: 'utf8' }), raw = FS.readFile('/out.bin'); if (back.length > MOST || raw.length > MOST) throw new Error('too big');
+      const nums = new Float64Array(raw.slice().buffer), moved = []; let left = MOST; send({ done: parse(back, (k, v) => { if (!v || !Array.isArray(v.$n)) return v; const a = nums.slice(v.$n[0], v.$n[0] + v.$n[1]); if ((left -= a.byteLength + 8) < 0) throw new Error('too big'); if (k === 'number') return a[0]; moved.push(a.buffer); return a; }) }, moved);
+    }
+    self.onmessage = async ({ data: d }) => { try { if (d.boot) await start(d.boot); else if (d.run) { self.onmessage = null; go(d.run); } } catch (e) { send({ broke: String(e?.message || e).slice(0, 600) }); } };
+  }
+
+  // ------------------------------------------------------------- the frame
+  let port = null, files = null, wrap = '', next = null, now = null; const say = (m, t) => port.postMessage(m, t || []);
+  const hex = (b) => [...new Uint8Array(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
+  async function gather() {
+    const all = await Promise.all(Object.entries(FILES).map(async ([name, print]) => { const r = await fetch(BASE + name); if (!r.ok) throw new Error(`Python couldn’t be downloaded (${r.status}).`); const b = await r.arrayBuffer(); if (hex(await crypto.subtle.digest('SHA-256', b)) !== print) throw new Error('A downloaded file isn’t the one that was checked, so nothing was started.'); return [name, b]; })); files = Object.fromEntries(all);
+    if (!new TextDecoder().decode(files['pyodide.mjs']).includes(LOADER)) throw new Error('Python’s loader has changed.');
+  }
+  // The second lock, on top of the first: from here on there's no network, for this frame or any worker it makes
+  async function lock() {
+    const m = document.createElement('meta'); m.httpEquiv = 'Content-Security-Policy'; m.content = "default-src 'none'; script-src 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src 'none'"; document.head.append(m);
+    try { await fetch(BASE + 'pyodide.mjs', { cache: 'no-store' }); } catch { return; } throw new Error('This browser didn’t shut the network off, so no code was started.');
+  }
+  // One worker for each run, thrown away after it. The next is made ready beforehand
+  function make() {
+    const url = URL.createObjectURL(new Blob([`(${inside})()`], { type: 'text/javascript' })), w = { worker: new Worker(url), ready: false, count: 0, job: null };
+    w.up = new Promise((ok, no) => { w.fail = no; w.worker.onmessage = ({ data: d }) => {
+      if (++w.count > 50) return w.job ? end(w, { error: { line: null, says: 'It sent too much. It was stopped.' } }) : void w.worker.terminate();
+      if (!w.job) { if (d?.ready === true) { w.ready = true; ok(); } else no(new Error(Array.isArray(d?.open) ? 'This browser didn’t shut the network off, so no code was started.' : `Python couldn’t start in the sandbox. ${typeof d?.broke === 'string' ? d.broke : ''}`)); return; }
+      if (typeof d?.broke === 'string') return end(w, { error: { line: null, says: /sealed/.test(d.broke) ? 'It tried to use the browser, which custom modules can’t do. It was stopped.' : /memory|allocat|over the limit/i.test(d.broke) ? 'It ran out of memory.' : 'It stopped unexpectedly.' }, why: d.broke });
+      const r = small(d?.done); end(w, r || { error: { line: null, says: 'What it gave back was too big, or made no sense.' } });
+    }; w.worker.onerror = (e) => { e.preventDefault(); if (w.job) end(w, { error: { line: null, says: 'It stopped unexpectedly. It may have run out of memory.' } }); else no(new Error(`Python couldn’t start in the sandbox. ${e.message || ''}`)); }; });
+    w.up.catch(() => {}); const slow = setTimeout(() => { if (!w.ready) { w.worker.terminate(); w.fail(new Error('Python took too long to start in the sandbox.')); } }, 40000); w.up.then(() => clearTimeout(slow), () => clearTimeout(slow)); w.worker.postMessage({ boot: { files, base: BASE, wrap, loader: LOADER, memory: MEMORY } }); return w;
+  }
+  // Only plain data of a sensible size goes on to the page, which checks it all again
+  function small(r) { let left = MOST; const ok = (v, d) => { if (v === null || typeof v === 'boolean') return true; if (typeof v === 'number') return (left -= 8) > 0; if (typeof v === 'string') return (left -= v.length * 2) > 0; if (v instanceof Float64Array) return (left -= v.byteLength) > 0; if (d > 5) return false; if (Array.isArray(v)) return v.every((x) => ok(x, d + 1)); return Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every((x) => ok(x, d + 1)); }; try { return r && typeof r === 'object' && ok(r, 0) ? r : null; } catch { return null; } }
+  function end(w, r) { if (!w.job) return; clearTimeout(w.timer); const id = w.job; w.job = null; w.worker.terminate(); if (now === w) now = null; say({ id, ms: performance.now() - w.from, ...r }); next ??= make(); }
+  async function run({ id, code, inputs, outs, seconds }) {
+    const w = next || make(); next = null; try { await w.up; } catch (e) { say({ id, error: { line: null, says: e.message } }); return; } if (stopped.delete(id)) { next ??= w; return say({ id, stopped: true }); }
+    now = w; w.job = id; w.count = 0; w.from = performance.now(); w.timer = setTimeout(() => end(w, { error: { line: null, says: `It took longer than ${seconds} seconds, so it was stopped. It may be going round in circles.` } }), seconds * 1000); w.worker.postMessage({ run: { code, inputs, outs } }); say({ id, started: true });
+  }
+  const stopped = new Set();
+  function take({ data: d }) { if (d.run) run(d.run); else if (d.stop) { if (now?.job === d.stop) end(now, { stopped: true }); else stopped.add(d.stop); } }
+  addEventListener('message', async function hello(e) {
+    if (e.source !== parent || e.data !== 'open' && e.data?.open !== true || !e.ports[0]) return; removeEventListener('message', hello); port = e.ports[0]; wrap = String(e.data.wrap);
+    try { await gather(); await lock(); next = make(); await next.up; port.onmessage = take; say({ ready: true }); } catch (err) { say({ fatal: err.message }); }
+  });
+})();
+</script>
+</body>
+</html>

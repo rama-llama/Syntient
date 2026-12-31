@@ -1,18 +1,19 @@
 // How sure are we? One plain answer for every view. The statistics come from python/neurobridge/sure.py;
 // this file turns them into words.
 //   level: yes (the data settle it), no (they don't), none (looked, found nothing), raw (as recorded), set (a filter or a stretch of time: a choice, not a result), rough (no number possible), off (an input it needs has no cable)
-import { ci, clock, num, pval, samples, scalpValues } from './panels.js?v=22';
-import * as U from './neurons.js?v=22';
-import * as W from './model-views.js?v=22';
-import * as X from './event-views.js?v=22';
-import * as C from './compare-view.js?v=22';
-import * as Q from './clean-view.js?v=22';
-import * as L from './lfp-view.js?v=22';
-import * as M from './lab-view.js?v=22';
-import { TUNE, beyond, say as sayValue, words as tuneWords } from './tune.js?v=22';
-import { result } from './choices.js?v=22';
+import { ci, clock, num, pval, samples, scalpValues } from './panels.js?v=23';
+import * as U from './neurons.js?v=23';
+import * as W from './model-views.js?v=23';
+import * as X from './event-views.js?v=23';
+import * as C from './compare-view.js?v=23';
+import * as Q from './clean-view.js?v=23';
+import * as L from './lfp-view.js?v=23';
+import * as M from './lab-view.js?v=23';
+import * as O from './own-view.js?v=23';
+import { TUNE, beyond, say as sayValue, words as tuneWords } from './tune.js?v=23';
+import { result } from './choices.js?v=23';
 
-export const LEVEL = { yes: ['✓', 'Clear'], no: ['~', 'Not clear'], none: ['○', 'Nothing found'], raw: ['●', 'As recorded'], set: ['◆', 'Your choice'], rough: ['?', 'Rough guide'], wait: ['…', 'Working it out'], off: ['–', 'Not connected'] };
+export const LEVEL = { yes: ['✓', 'Clear'], no: ['~', 'Not clear'], none: ['○', 'Nothing found'], raw: ['●', 'As recorded'], set: ['◆', 'Your choice'], rough: ['?', 'Rough guide'], wait: ['…', 'Working it out'], off: ['–', 'Not connected'], own: ['✎', 'Custom, not checked by us'] };
 // S is shared by every card. my is what one card has chosen: its neuron, region, electrode and settings.
 let S;
 export function connect(state) { S = state; }
@@ -34,6 +35,7 @@ export function needs(id, my) {
   if (['around', 'follows', 'phases'].includes(id) && S.info.neu?.lfp) out.push([L.key(my), 'spikes_and_waves', { unit: my.unit, chan: L.chanOf(my), ...when, ...my.sends('arg') }]);
   if (id === 'clean') { const m = Q.plan(my); out.push([Q.looksKey(my), 'cleanup', { line: m.line, bad: m.bad }], [Q.effectKey(my), 'cleanup_effect', { mend: m, start: Q.startOf(), seconds: 5 }]); }
   if (id === 'compare' || id === 'changed') { const c = C.from(my), q = c && C.ask(c); if (q) out.push([q.key, 'compare', { ...q.args, ...(c.recs[q.part] && { settings: Object.fromEntries(Object.entries(c.recs[q.part].settings).filter(([k, v]) => v !== null && k !== 'stretch')) }) }]); }
+  if (id === 'custom' && r.eeg && O.wants(my)) out.push([O.eegKey(my), 'series', { elec: my.elec, ...sent('eeg') }]);
   if (r.glm && id === 'evshape' && my.region >= 0) out.push([`shape|${my.region}`, 'glm_shape', { region: my.region, ...sent('glm') }]);
   return out;
 }
@@ -166,6 +168,7 @@ VERDICT.phases = (my) => {
   return answer(!yes ? 'none' : leak || s > 60 ? 'no' : 'yes', !yes ? `At ${hz}, ${me(my)} has no favourite moment beyond chance (adjusted p ${pval(q.p[k])}).` : leak ? `At ${hz} there is a favourite moment, but ${L.close(my) ? 'its own spikes may leak into this electrode' : 'waves this fast can be made of spikes instead'}.` : `At ${hz} it fires most ${L.where(q.phase[k])}: ${String(d).replace('-', '−')}°, give or take ${s}°.`, `0° is the top of the wave and 180° the bottom. The dashed line is what an even spread gives. The shaded range is a 95% interval for the average moment. The exact angle depends on where the electrode sits and what it’s compared with, so don’t compare angles between recordings.${CLOSE(my)}${yes ? DRIVE(q) : ` ${WARN}`}`);
 };
 for (const id of ['cell', 'pop', 'input', 'synapse']) VERDICT[id] = (my) => M.verdict(my, answer);
+for (const id of ['custom', 'chart']) VERDICT[id] = (my) => O.verdict(id, my, answer);
 // ----------------------------------------------------------------- events
 const ms = (t) => `${Math.round(t * 1000)} ms`, FLIP = 'If nothing happened, each trial is as likely to go up as down, so trials were flipped at random 500 times. Points that touch, across moments and neighbouring electrodes, are judged together, so every electrode and moment is covered at once. On made-up EEG with nothing in it, this raised a false alarm 4 to 7% of the time.', EDGE = 'The test says that something changed, not exactly when it began or which electrodes it stops at.', many = (n) => (n > 1 ? `p is adjusted for the ${n} kinds of event. ` : '');
 VERDICT.happened = (my) => { const e = my.res.ev, by = +my.settings.ev_offset || 0; return answer('raw', `${plural(e.start.length, 'event')}${e.labels.length > 1 ? `: ${e.labels.map((l, i) => `${l} ${e.count[i]}`).slice(0, 6).join(', ')}${e.labels.length > 6 ? ' and more' : ''}` : ''}.`, `${by ? `Every time was moved ${ms(Math.abs(by))} ${by > 0 ? 'later' : 'earlier'} than the file says. ` : 'Times are as the file gives them. '}A trigger can be sent before or after the picture or sound really happens, and nothing in the file shows that. ${e.runs ? 'Events of one kind often came in a row, so slow drift can look like a difference between kinds. ' : ''}${e.rare ? `Left out, with fewer than 5 events: ${e.rare}.` : ''}`); };
@@ -222,7 +225,7 @@ export function verdict(id, my) {
     v = { ...v, level: out.length ? 'rough' : v.level, why: `Changed here: ${list.join('; ')}. ${out.map((t) => `${sayValue(t, t.value)} is outside the range that was measured (${sayValue(t, t.tested[0])} to ${sayValue(t, t.tested[1])}), so nobody knows how often this is wrong. ${t.bad || ''}`).join(' ')} ${said.length ? `In the measured range: ${said.join(' ')} ` : ''}If you try several settings and keep the one that looks best, luck looks real. ${v.why}`.replace(/ +/g, ' ') };
   }
   // From the simulation lab: it says what a model does. If its time step is too big, nothing resting on it can be trusted
-  if (S.info.lab && v && !h && !M.isPart(id) && !['wait', 'set'].includes(v.level)) { const bad = S.lab?.notes[0]; v = { ...v, level: bad ? 'rough' : v.level, say: bad ? `${bad} ${v.say}` : v.say, why: `${v.why} These spikes come from the simulation on this canvas, so this says what the model does, not what a brain does.` }; }
+  if (S.info.lab && v && !h && !M.isPart(id) && !['wait', 'set', 'own', 'off'].includes(v.level)) { const bad = S.lab?.notes[0]; v = { ...v, level: bad ? 'rough' : v.level, say: bad ? `${bad} ${v.say}` : v.say, why: `${v.why} These spikes come from the simulation on this canvas, so this says what the model does, not what a brain does.` }; }
   return v && { ...v, mark: LEVEL[v.level][0], name: LEVEL[v.level][1] };
 }
 export const covered = Object.keys(VERDICT);

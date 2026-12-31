@@ -1,10 +1,10 @@
 // Workspaces: several named canvases for each kind of recording, and sharing one as a file. Pure rules: nothing here touches the page.
 // A workspace is where the modules are, how they're connected and set, the side panel's settings, and where the panels sit.
 // A file never holds recording data, file names or folder paths, and nothing in one is ever run.
-import { clean, untie } from './choices.js?v=22';
-import { cleanFrom, isSource } from './cables.js?v=22';
-import { RUN } from './lab.js?v=22';
-import { restore } from './layout.js?v=22';
+import { clean, untie } from './choices.js?v=23';
+import { cleanFrom, isSource } from './cables.js?v=23';
+import { RUN } from './lab.js?v=23';
+import { restore } from './layout.js?v=23';
 
 export const MOST = 20, KINDS = { neurons: 'neuron recordings', 'fmri+eeg': 'fMRI and EEG recordings', fmri: 'fMRI recordings', eeg: 'EEG recordings', mixed: 'neurons with a scan or EEG', lab: 'the simulation lab' };
 const num = (a, b) => (v) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b, flag = (v) => typeof v === 'boolean', one = (...all) => (v) => all.includes(v);
@@ -28,7 +28,8 @@ const ITEM = ['id', 'view', 'x', 'y', 'w', 'h', 'z', 'locked', 'shut', 'group', 
 // A workspace as a file. names: what the open files are called, so they can be kept out. left: how many pieces of text were left out
 export function toFile({ name, kind, layout, settings, panels }, names = []) {
   let left = 0; const keep = (t) => { if (suspect(t) || private_(t, names)) { left++; return false; } return true; };
-  const items = layout.items.map((i) => { const set = untie(clean(i.set)); if (set.style) { for (const k of WORDS) if (set.style[k] && !keep(set.style[k])) delete set.style[k]; if (!Object.keys(set.style).length) delete set.style; } const out = {}; for (const k of ITEM) if (k !== 'set' && i[k] !== undefined && i[k] !== null) out[k] = i[k]; return Object.keys(set).length ? { ...out, set } : out; });
+  // Someone's own code goes along as it is, unless it names a file that's open here
+  const items = layout.items.map((i) => { const set = untie(clean(i.set)); if (set.code && names.some((n) => { const b = n.split(/[/\\]/).pop().replace(/(\.\w{1,5})+$/, ''); return b.length > 2 && set.code.code.toLowerCase().includes(b.toLowerCase()); })) { left++; delete set.code; } if (set.style) { for (const k of WORDS) if (set.style[k] && !keep(set.style[k])) delete set.style[k]; if (!Object.keys(set.style).length) delete set.style; } const out = {}; for (const k of ITEM) if (k !== 'set' && i[k] !== undefined && i[k] !== null) out[k] = i[k]; return Object.keys(set).length ? { ...out, set } : out; });
   const groups = Object.fromEntries(Object.entries(layout.groups || {}).map(([g, n]) => [g, keep(n) ? n : `Group ${g.slice(1)}`])), title = cleanName(name);
   return { text: JSON.stringify({ neurobridge: 'workspace', version: 1, name: title && keep(title) ? title : 'Workspace', for: kind, items, groups, stack: layout.stack || [], settings: cleanSettings(settings), panels: cleanPanels(panels) }, null, 1), left };
 }
@@ -52,7 +53,7 @@ export function fromFile(text, known) {
   for (const [n, i] of raw.items.entries()) { const o = layout.items[n], { set, ...rest } = i, { set: _, ...got } = o || {}; if (!o || !equal(rest, Object.fromEntries(Object.keys(rest).map((k) => [k, got[k]])))) no(`Not opened: the place, size or cables of module ${n + 1} make no sense.`); }
   if (!Array.isArray(raw.stack ?? []) || !equal(layout.stack, raw.stack ?? [])) no('Not opened: the order of its modules makes no sense.');
   for (const [part, rules, what] of [['settings', SETTINGS, 'a setting'], ['panels', PANELS, 'a panel']]) { const v = raw[part] ?? {}; if (!plain(v)) no(`Not opened: its ${part} make no sense.`); const bad = Object.entries(v).find(([k, x]) => !Object.hasOwn(rules, k) || !rules[k](x)); if (bad) no(`Not opened: ${what} makes no sense, “${bad[0].slice(0, 30)}”.`); }
-  return { name: cleanName(raw.name) || 'Workspace', kind: raw.for, layout, settings: cleanSettings(raw.settings), panels: cleanPanels(raw.panels), modules: layout.items.filter((i) => !isSource(i)).length, cables: layout.items.reduce((s, i) => s + Object.values(i.from || {}).filter((f) => f !== 'off').length, 0) };
+  return { name: cleanName(raw.name) || 'Workspace', kind: raw.for, layout, settings: cleanSettings(raw.settings), panels: cleanPanels(raw.panels), code: layout.items.filter((i) => i.set.code).length, modules: layout.items.filter((i) => !isSource(i)).length, cables: layout.items.reduce((s, i) => s + Object.values(i.from || {}).filter((f) => f !== 'off').length, 0) };
 }
 
 // ------------------------------------------------------------ keeping them

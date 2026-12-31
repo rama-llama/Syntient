@@ -1,11 +1,11 @@
 // The canvas: an empty space people add cards to, then move, resize, group and zoom as they like.
 // A card is one view with its own id, place and choices, so the same view can be open twice. The rules for moving things are in layout.js.
-import * as L from './layout.js?v=22';
-import { QUIET, clean, untie } from './choices.js?v=22';
-import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=22';
-import { FREE, SOURCE, below, isSource, isTool, link, recopy, relink, untangle } from './cables.js?v=22';
-import { PORT, PORT_OF } from './choices.js?v=22';
-import { createWires } from './wires.js?v=22';
+import * as L from './layout.js?v=23';
+import { QUIET, clean, untie } from './choices.js?v=23';
+import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=23';
+import { FREE, SOURCE, below, isSource, isTool, link, recopy, relink, untangle } from './cables.js?v=23';
+import { PORT, PORT_OF } from './choices.js?v=23';
+import { createWires } from './wires.js?v=23';
 
 const STORE = 'neurobridge.canvas.v2', OLD = 'neurobridge.canvas.v1', SNAP = 'neurobridge.snap', STEPS = [0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2], EDGE = 16;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -185,7 +185,7 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
   }
   // Reconnects inputs: each is [card, input, where from], with null for the recording and 'off' for nothing. The views and "How sure?" are worked out again.
   function plug(list) {
-    const before = shot(), ids = list.map(([id]) => id); for (const [id, port, to] of list) items = items.map((i) => (i.id === id ? relink(i, port, to) : i)); if (shot() === before) return; commit(before); redraw(ids); changed([]);
+    const before = shot(), ids = list.map(([id]) => id); for (const [id, port, to, pick] of list) items = items.map((i) => (i.id === id ? relink(i, port, to, pick) : i)); if (shot() === before) return; commit(before); redraw(ids); changed([]);
     const [id, port, to] = list[0], c = cards.get(id), w = !to && PORT[port].kind && ['current', 'synapse', 'cells'].includes(PORT[port].kind) ? 'Unplugged' : to === 'off' ? `Unplugged. ${c.my.lacks?.length ? `${c.name} has nothing to show until it’s connected.` : `${c.name} leaves that part out.`}` : wires.effect({ from: wires.origin(id, { id: port, kind: PORT[port].kind }) || id, to: id, port }); say(`${FREE[port] && !to ? `${c.name} uses ${FREE[port]} again` : w}${list[1] && list[1][2] === 'off' ? `. That input of ${cards.get(list[1][0]).name} is empty now.` : ''}`, 'Undo', undo);
   }
   // How modules look: [[card, style or null]], as one step
