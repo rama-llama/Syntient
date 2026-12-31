@@ -1,9 +1,9 @@
 // Do spikes follow the brain's slower waves? The raw waves (the local field potential, LFP), the average wave around a spike,
 // which rhythms the spikes follow, and where in the wave they fire. The statistics are in python/neurobridge/lfp.py.
-import { niceTicks } from '../plot.js?v=19';
-import { BAND, axes, clock, cursor, ink, line, marker, num, pval, text, timeTicks, esc } from './panels.js?v=19';
-import { train } from './neurons.js?v=19';
-import { result } from './choices.js?v=19';
+import { niceTicks } from '../plot.js?v=20';
+import { BAND, axes, clock, cursor, ink, line, marker, num, pval, text, timeTicks, esc } from './panels.js?v=20';
+import { train } from './neurons.js?v=20';
+import { result } from './choices.js?v=20';
 
 let S;
 export function connect(state) { S = state; }

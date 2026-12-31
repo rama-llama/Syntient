@@ -1,7 +1,7 @@
 // The opening of lesson 1: input, leaky membrane and threshold, joined by cables, and the same three parts in Python.
 import { DEFAULTS, makeInput, simulate, analyticRate } from './lif.js';
-import { Plot } from './plot.js?v=19';
-import { loadPython } from './pylab.js?v=19';
+import { Plot } from './plot.js?v=20';
+import { loadPython } from './pylab.js?v=20';
 
 const T = 200, LEAD = 12;   // ms simulated, and ms drawn before the input starts
 
