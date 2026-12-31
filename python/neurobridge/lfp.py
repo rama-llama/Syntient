@@ -68,14 +68,26 @@ def read(g, electrodes, notes):
     m = np.arange(taps) - taps // 2
     low = np.sinc(0.8 * m / q) * np.hamming(taps)
     low /= low.sum()
-    out, piece, half = [], max(int(4e6 // nc), 4 * taps) // q * q, taps // 2
+    out, half = [], taps // 2 if q > 1 else 0
+    # Whole compressed blocks at a time, each unpacked once, and only those that hold a channel in use. Files with blocks of a million
+    # samples took minutes otherwise, because every small read unpacked a whole block again
+    rows, cols = d.chunks if d.ndim == 2 and d.chunks else (d.chunks[0] if d.chunks else 1, nc)
+    piece = max(int(4e6 // nc), 4 * taps)
+    piece = min(max(1, piece // rows) * rows, max(piece, int(2e8 // nc)))
+    parts = [use[use // cols == c] for c in np.unique(use // cols)]
+    tail, at = None, 0                                        # the samples the filter still needs, and where they start
     for a in range(0, keep, piece):
-        lo, hi = max(a - half, 0), min(a + piece + half, keep)
-        x = d[lo:hi] if d.ndim == 1 else d[lo:hi, :][:, use]
-        x = np.nan_to_num(np.asarray(x, np.float32).reshape(hi - lo, -1).T)
+        b = min(a + piece, keep)
+        x = d[a:b][:, None] if d.ndim == 1 else np.concatenate([d[a:b, c[0]:c[-1] + 1][:, c - c[0]] for c in parts], 1)
+        x = np.nan_to_num(np.asarray(x, np.float32).T)
         if q > 1:
-            pad = ((0, 0), (half - (a - lo), max(0, a + piece + half - hi)))
-            x = np.stack([np.convolve(v, low, "valid") for v in np.pad(x, pad, mode="edge")])[:, :min(piece, keep - a)][:, ::q]
+            x = np.pad(x, ((0, 0), (half, 0)), mode="edge") if tail is None else np.concatenate([tail, x], 1)
+            at = -half if tail is None else at
+            if b == keep:
+                x = np.pad(x, ((0, 0), (0, half)), mode="edge")
+            first = -(at + half) % q                          # the first sample out that lands on the new, slower clock
+            tail, at, y_ = x[:, -2 * half:].copy(), at + x.shape[1] - 2 * half, x
+            x = np.stack([np.convolve(v, low, "valid") for v in y_])[:, first::q]
         out.append(x.astype(np.float32))
     x = np.concatenate(out, 1)
     scale = float(d.attrs.get("conversion", 1.0)) * 1e6

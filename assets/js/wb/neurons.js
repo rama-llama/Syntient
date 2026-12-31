@@ -186,6 +186,7 @@ const windowOf = (my) => (my.view === 'pair' ? my.tune('window') : 10);
 export const pairTest = (a, b, my) => keep(pairc, `${R(my).v},${a},${b},${windowOf(my)}`, () => { const q = pairGrid(N(), windowOf(my) / 1e3), f = N().ticks[0], x = q.to(train(a, my), f), y = q.to(train(b, my), f); return { ...jitterTest(x, y, q.step, q.half, q.window, x.length > 30000 ? 200 : 1000, 1, Math.max(1, Math.round(5 / q.ms))), ms: q.ms, half: q.half }; });
 // Is this pair probably one neuron, listed twice? Then its share of matching spikes, or 0
 export const twin = (a, b) => (N().twins || []).find(([x, y]) => (x === a && y === b) || (x === b && y === a))?.[2] || 0;
+export const apart = (a, b) => !!(N().twins || []).find(([x, y]) => (x === a && y === b) || (x === b && y === a))?.[3];        // far from each other, so noise and not one neuron
 export const pair = {
   data() { return pairTest(this.my.unit, this.my.mate, this.my); },
   draw(g, w, h) {

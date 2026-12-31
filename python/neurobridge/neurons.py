@@ -90,6 +90,7 @@ def read_nwb(source):
                         d = e[k][()].astype(float)[pick]
                         if np.isfinite(d).all() and np.ptp(d) > 0:
                             depth = d
+        probe = _column(e["group_name"])[pick] if pick is not None and len(pick) == n and "group_name" in e and pick.max() < len(e["group_name"]) else None
         name = cols.get("unit_name")
         if name is None:
             ids = cols.get("id", np.arange(n))
@@ -117,7 +118,7 @@ def read_nwb(source):
         units = [dict(name=str(name[i]), spikes=np.sort(spikes[begin[i]:end[i]]),
                       area=_place(str(area[i])) if area is not None else "", depth=float(depth[i]) if depth is not None and np.isfinite(depth[i]) else None,
                       quality=_text(good[i]) if good is not None else "", wave_unit=scale,
-                      row=int(pick[i]) if pick is not None and len(pick) == n else None, wave=wave[i] if wave is not None else None, wave_sd=sd[i] if sd is not None else None, wave_fs=rate)
+                      row=int(pick[i]) if pick is not None and len(pick) == n else None, probe=str(probe[i]) if probe is not None else None, wave=wave[i] if wave is not None else None, wave_sd=sd[i] if sd is not None else None, wave_fs=rate)
                  for i in range(n)]
         mixed = sum(bool(re.search(r"mua|multi|noise", q["quality"].lower())) for q in units)
         if mixed:
@@ -192,8 +193,21 @@ def time_step(units):
     return None
 
 
+def _apart(a, b, um=200.0):
+    """Too far from each other for one neuron to reach both: this many micrometres along a probe, or on two probes in different brain areas.
+
+    Different groups alone prove nothing, because some files call each shank of one probe a group, and shanks can share a neuron."""
+    if a.get("depth") is not None and b.get("depth") is not None and abs(a["depth"] - b["depth"]) > um:
+        return True
+    return bool(a.get("probe") and b.get("probe") and a["probe"] != b["probe"] and a["area"] and b["area"] and a["area"] != b["area"])
+
+
 def listed_twice(units, within=0.00055, most=1500000):
-    """Pairs that are probably one neuron listed twice: too many spikes at the same moment. Returns [a, b, share of the quieter one's spikes]."""
+    """Pairs with too many spikes at the same moment. Returns [a, b, share of the quieter one's spikes, 1 if they're far apart].
+
+    Close together, or when the file doesn't say where they were, that's probably one neuron listed twice. Far apart it can't be: it's
+    usually electrical noise that every electrode picked up. In one public recording, 97% of 1,039 such pairs were far apart.
+    """
     n = len(units)
     if n < 2:
         return []
@@ -217,7 +231,7 @@ def listed_twice(units, within=0.00055, most=1500000):
     i, j = i[keep], j[keep]
     share = both[i * n + j] / np.minimum(per[i], per[j])
     luck = 2 * within * np.maximum(per[i], per[j]) / max(np.ptp(t) * min(1, most / sum(len(u["spikes"]) for u in units)), 1e-9)
-    out = [[int(a), int(b), float(min(p, 1))] for a, b, p, q in zip(i, j, share, luck) if p > 0.25 + 2 * q]
+    out = [[int(a), int(b), float(min(p, 1)), int(_apart(units[a], units[b]))] for a, b, p, q in zip(i, j, share, luck) if p > 0.25 + 2 * q]
     return sorted(out, key=lambda r: -r[2])
 
 
@@ -278,9 +292,13 @@ def finish(units, trials, notes):
     if step and step >= 5e-4:
         notes.append(f"Spike times in this file are rounded to {step * 1e3:g} ms, so finer timing can't be seen, and short gaps are only rough.")
     twins = listed_twice(units)
-    if twins:
-        name = lambda r: f"{units[r[0]]['name']} and {units[r[1]]['name']} ({r[2]:.0%})"
-        notes.append(f"{len(twins)} pair{'s' if len(twins) > 1 else ''} share so many spikes that they may be one neuron listed twice: " + ", ".join(name(r) for r in twins[:4]) + ("…" if len(twins) > 4 else "") + ".")
+    name = lambda r: f"{units[r[0]]['name']} and {units[r[1]]['name']} ({r[2]:.0%})"
+    some = lambda q: ", ".join(name(r) for r in q[:4]) + ("…" if len(q) > 4 else "") + "."
+    near, far = [r for r in twins if not r[3]], [r for r in twins if r[3]]
+    if near:
+        notes.append(f"{len(near)} pair{'s' if len(near) > 1 else ''} share so many spikes that they may be one neuron listed twice: " + some(near))
+    if far:
+        notes.append(f"{len(far)} pair{'s' if len(far) > 1 else ''} fire at the same moment but sit far apart, so they can't be one neuron. That usually means electrical noise reached both, so check them before relying on them: " + some(far))
     good = {}
     for k, t in trials.items():
         ok = np.isfinite(t["start_time"]) & np.isfinite(t["stop_time"]) & (t["stop_time"] > t["start_time"])

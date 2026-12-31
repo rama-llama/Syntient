@@ -3,4 +3,5 @@ __pycache__/
 .DS_Store
 # Downloaded recordings stay on this computer only
 /recordings/
+/test_data/
 *.nwb
