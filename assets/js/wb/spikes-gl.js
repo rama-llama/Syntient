@@ -35,12 +35,13 @@ export class SpikeArt {
   }
   first(t) { let a = 0, b = this.n; while (a < b) { const m = (a + b) >> 1; if (this.t[m] < t) a = m + 1; else b = m; } return a; }
   // look: Float32Array of [row, r, g, b] per neuron (colours 0 to 1)
-  draw(w, h, from, span, look, picked) {
+  // finer: how many times sharper than the screen, for saved pictures, so marks keep their width and strength
+  draw(w, h, from, span, look, picked, finer = 1) {
     const { g, c, u } = this; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(this.p); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
     g.bindTexture(g.TEXTURE_2D, this.tex); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, look.length / 4, 1, 0, g.RGBA, g.FLOAT, look);
-    const a = this.first(from), n = this.first(from + span) - a, crowd = n / (look.length / 4) / w * 2;
-    g.uniform1i(u.from, from); g.uniform1i(u.picked, picked); g.uniform1f(u.span, span); g.uniform1f(u.rows, look.length / 4); g.uniform1f(u.wide, crowd > 0.3 ? 1 : 1.6 * (devicePixelRatio || 1)); g.uniform2f(u.size, w, h);
+    const a = this.first(from), n = this.first(from + span) - a, crowd = n / (look.length / 4) / (w / finer) * 2;
+    g.uniform1i(u.from, from); g.uniform1i(u.picked, picked); g.uniform1f(u.span, span); g.uniform1f(u.rows, look.length / 4); g.uniform1f(u.wide, (crowd > 0.3 ? 1 : 1.6 * (devicePixelRatio || 1)) * finer); g.uniform2f(u.size, w, h);
     g.uniform1f(u.alpha, Math.max(0.22, Math.min(0.95, 0.95 / Math.max(1, crowd * 1.6))));
     g.bindBuffer(g.ARRAY_BUFFER, this.bufs[0]); g.vertexAttribIPointer(0, 1, g.INT, 0, a * 4); g.bindBuffer(g.ARRAY_BUFFER, this.bufs[1]); g.vertexAttribIPointer(1, 1, g.UNSIGNED_INT, 0, a * 4);
     g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); return c;

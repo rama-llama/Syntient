@@ -18,7 +18,7 @@ const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage
 // data(), carries(card, kind), used(card), hint(html, e): see wires.js.
 // looks(card): opens the panel for how a card looks.
 // sure(card): how sure we are of its answer: { level, mark, name, say, why }, or null. picks(card): the drop-downs at the top of its menu.
-export function createCanvas({ root, over, say, views, mine, make, changed, openGallery, sure, picks, picture, looks, tunes, keys, sources, data, carries, used, hint }) {
+export function createCanvas({ root, over, say, views, mine, make, changed, openGallery, sure, picks, picture, drawing, looks, tunes, keys, sources, data, carries, used, hint }) {
   const cards = new Map(), plane = el('div', { className: 'plane' }), byView = (v) => views.find((q) => q.id === v); root.append(plane);
   let items = [], groups = {}, stack = [], look = { x: EDGE, y: EDGE, z: 1 }, rest = null, key = null, print = null, picked = new Set(), big = null, snapping = localStorageGet(SNAP) !== 'false', busy = false, away = [];   // away: saved cards this recording can't show
   let past = [], future = [], merge = null, wires = null;
@@ -136,7 +136,7 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
     const id = c.id, i = c.item, s = phone(), list = picks(c), order = stacked(), k = order.indexOf(id), swap = (d) => { const before = shot(); [order[k], order[k + d]] = [order[k + d], order[k]]; stack = order; commit(before); c.sec.scrollIntoView({ block: 'nearest' }); };
     return [...list.map((pick) => ({ pick })), ...(list.length && !s ? ['-'] : []), ...(s ? [{ row: [{ t: 'Move up', off: !k, do: () => swap(-1) }, { t: 'Move down', off: k === order.length - 1, do: () => swap(1) }] }, '-'] : []),
       ...(tunes.has(c) ? [{ t: 'Settings', k: keys.label('tune'), do: () => tunes.open(c) }] : []), { t: 'Appearance', k: keys.label('look'), do: () => looks(c) }, { t: 'Connections', k: keys.label('links'), do: () => connections(c, c.sec.querySelector(s ? '.fed' : '.m')) }, { t: 'Duplicate', k: keys.label('copy'), do: () => copy([id]) }, { t: i.shut ? 'Open it up' : 'Collapse to its title', k: keys.label('shut'), do: () => flag([id], 'shut') }, ...(s ? [] : [{ t: i.locked ? 'Unlock' : 'Lock in place', k: keys.label('lock'), do: () => flag([id], 'locked') }]),
-      { t: big === id ? 'Back to its size' : 'Enlarge', k: keys.label('big'), do: () => enlarge(id) }, ...(c.v.png ? [{ t: 'Save picture', off: !!i.shut && big !== id, do: () => picture(c) }] : []), '-', ...(s ? [] : [{ t: 'Bring to front', do: () => front(id) }]), { t: 'Remove', k: keys.label('remove'), do: () => remove([id]) }];
+      { t: big === id ? 'Back to its size' : 'Enlarge', k: keys.label('big'), do: () => enlarge(id) }, ...(c.v.png ? [{ t: 'Save picture', off: !!i.shut && big !== id, do: () => picture(c) }, { t: 'Save as SVG', off: !!i.shut && big !== id, do: () => drawing(c) }] : []), '-', ...(s ? [] : [{ t: 'Bring to front', do: () => front(id) }]), { t: 'Remove', k: keys.label('remove'), do: () => remove([id]) }];
   }
 
   // -------------------------------------------------------- what people do

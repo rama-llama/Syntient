@@ -11,6 +11,9 @@ import * as M from './lab-view.js?v=25';
 import * as O from './own-view.js?v=25';
 import * as Z from './numbers.js?v=25';
 import * as D from './learn-view.js?v=25';
+import * as J from './tools.js?v=25';
+import { svgContext } from './svg.js?v=25';
+import { zip } from './zip.js?v=25';
 import { RUN, STARTERS } from './lab.js?v=25';
 import * as H from './sure.js?v=25';
 import { loadModel } from './model.js?v=25';
@@ -422,7 +425,7 @@ function make(card, body, head, sub) {
     c.onpointerleave = () => tip(null); c.onpointerdown = (e) => { if (e.button || e.shiftKey || idle()) return; down = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); if (!p.drag) p.click?.(...at(e)); };
     c.onpointerup = (e) => { if (down && !down.on && p.drag) p.click?.(...at(e)); down = null; }; c.onpointercancel = () => { down = null; };
     const size = new ResizeObserver(draw); size.observe(wrap);
-    v = { full() { if (!q.ok()) return; bar?.sync(); if (q.foot) foot.replaceChildren(q.foot(my, p)); draw(); }, draw, time: q.id === 'slices' ? () => { if (my.map === 'now') draw(); } : q.id === 'scalp' ? () => { if (my.scalp === 'now') draw(); } : q.id === 'matrix' || !q.clock ? undefined : draw, png: () => c, gone: () => size.disconnect() };
+    v = { full() { if (!q.ok()) return; bar?.sync(); if (q.foot) foot.replaceChildren(q.foot(my, p)); draw(); }, draw, time: q.id === 'slices' ? () => { if (my.map === 'now') draw(); } : q.id === 'scalp' ? () => { if (my.scalp === 'now') draw(); } : q.id === 'matrix' || !q.clock ? undefined : draw, png: () => c, svg: () => { const W = c.clientWidth, H = c.clientHeight, g = svgContext(W, H, c.getContext('2d')); p.px = 2; P.styled(my, () => p.draw(g, W, H)); return g; }, gone: () => size.disconnect() };
   }
   // With nothing plugged into an input it needs, or results that aren't ready, a card says so. It never shows an old answer
   const none = el('div', { className: 'unplugged', hidden: true }, el('p')), idle = () => !!my.hold; body.append(limits, tuned, note, none); const { full, draw, time, png } = v, own = (fn) => { const list = P.styled(my, fn); if (q.custom) tell(list); };
@@ -649,6 +652,24 @@ function savePng(card) {
   lines.forEach((s, i) => g.fillText(s, 12 * k, c.height + y + row * (i + 1)));
   o.toBlob((b) => save(`neurobridge_${card.id}.png`, b, 'image/png'));
 }
+// The same picture as shapes and words, which stay sharp at any size and can be changed in a drawing program
+function saveSvg(card) {
+  const { q, my, v } = card; v.png(); const own = my.style?.title, about = detail(card), cs = getComputedStyle(document.documentElement), color = (n) => cs.getPropertyValue(n).trim(), m = document.createElement('canvas').getContext('2d'), FACE = `${cs.getPropertyValue('--sans').trim()}`; let g = null; if (v.svg) g = v.svg(svgContext); else { const c = v.png(); g = svgContext(c.clientWidth, c.clientHeight, m); g.drawImage(c, 0, 0, c.clientWidth, c.clientHeight); }
+  const W = g.canvas.width, H = g.canvas.height, how = H_(q.id, my), wrap = (font, t) => { m.font = font; const out = []; let s = ''; for (const w of t.split(/\s+/)) { const n = s ? `${s} ${w}` : w; if (s && m.measureText(n).width > W - 24) { out.push(s); s = w; } else s = n; } return [...out, s]; }, big = `600 15px ${FACE}`, small = `13px ${FACE}`;
+  const head = wrap(big, `${own ? `${own} (${q.title})` : q.title}${about ? `, ${about}` : ''}${S.info.simulated ? ' (simulated data)' : ''}`), lines = [my.style?.note, card.limits.join(' '), T_.words(q.id, my.own.tune).length && `Changed: ${T_.words(q.id, my.own.tune).join('; ')}.`, how && how.level !== 'wait' && `How sure? ${how.name}. ${how.say}`].filter(Boolean).flatMap((t) => wrap(small, t)), y = 15 + 19 * head.length, full = Math.round(y + H + (lines.length && 10 + 16 * lines.length)), t = (s, x, b, f, c, w) => `<text x="${x}" y="${b}" font-family="${FACE.replace(/"/g, "'")}" font-size="${f}"${w ? ' font-weight="600"' : ''} fill="${c}">${P.esc(s)}</text>`;
+  const inner = g.done().replace('<svg ', `<svg x="0" y="${y}" `), text = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${full}" width="${W}" height="${full}">\n<rect width="${W}" height="${full}" fill="${color('--surface')}"/>\n<rect y="${y}" width="${W}" height="${H}" fill="${color('--plot')}"/>\n${head.map((s, i) => t(s, 12, 3 + 19 * (i + 1), 15, color('--ink'), true)).join('')}\n${inner}${lines.map((s, i) => t(s, 12, y + H + 16 * (i + 1), 13, color('--text-2'))).join('')}\n</svg>\n`;
+  save(`neurobridge_${card.id}.svg`, text, 'image/svg+xml'); return text;
+}
+const H_ = (id, my) => H.verdict(id, my);
+// ------------------------------------------------------------- other tools
+// The first module that uses this kind of data says which filters, cleanup and stretch of time to carry over, or else the side panel does
+const follows = (kind) => live().find((c) => !isTool(c.q.id) && c.q.kind !== LAB && !c.my.hold && plugsOf(c).some((p) => p.kind === kind && c.my.on(p.id)));
+async function toTool(which) {
+  const lab = S.info.lab, name = `${nowSpace()?.name || 'NeuroBridge'}`; if (which === 'brian2' || which === 'neuron') { const plan = S.lab.plan, T = S.res.neu?.trials, trials = T && lab ? Array.from(T.start, (t, i) => [t, +T.labels[T.cond[i]]]) : null, rates = S.lab.out.groups.map((g, i) => g.step.length / plan.groups[i].n / plan.seconds); return save(`neurobridge_${which}.py`, J[which]({ title: name, plan, rates, trials }), 'text/x-python'); }
+  const eeg = which === 'mne', c = follows(eeg ? 'eeg' : 'fmri'), my = c?.my, s = my ? my.settings : S.base, f = await engine.call('send_files', { what: eeg ? 'eeg' : 'fmri', settings: given(s) }), ev = S.res.ev?.labels || null, line = s.mend?.line && [...S.recs.eeg.found].map(([k, v]) => (k.startsWith('ica') ? v?.line?.hz : null)).find(Boolean);
+  const script = eeg ? J.mne({ title: c ? c.name : name, s, line: line || (s.mend?.line ? 50 : null), events: ev, fs: S.info.eeg.fs, simulated: S.info.simulated }) : J.nilearn({ title: c ? c.name : name, s, tr: S.info.fmri.tr, placed: S.info.fmri.placed, events: ev, motion: !!S.info.events?.motion, simulated: S.info.simulated }); save(`neurobridge_${which}.zip`, new Blob(zip([[`neurobridge_${which}.py`, script], ...f.names.map((n, i) => [n, f.files[i]])])), 'application/zip');
+}
+async function dataFiles() { const f = await engine.call('send_files', { what: 'neurons' }); save('neurobridge_spikes.zip', new Blob(zip(f.names.map((n, i) => [n, f.files[i]]))), 'application/zip'); }
 // Every different set of results the cards use, the side panel's first: { settings, words, recs }. kinds: which parts of the settings matter.
 function sets(parts) {
   const out = [{ settings: S.base, words: [], recs: S.recs }]; for (const c of live()) { if (isTool(c.q.id) || c.my.hold || !partsOf(c).some((k) => parts.includes(k))) continue; const recs = c.my.recs; if (!out.some((o) => parts.every((k) => o.recs[k] === recs[k]))) out.push({ settings: c.my.settings, words: through(c.my, parts.includes('neu') ? ['time'] : [...(parts.some((k) => ['fmri', 'glm'].includes(k)) ? ['fmri'] : []), ...(parts.some((k) => ['eeg', 'erp'].includes(k)) ? ['eeg'] : []), 'time']), recs }); }
@@ -723,6 +744,8 @@ function exportMenu() {
   }
   for (const c of canvas.of('custom')) (S.own.of(c.id).out || []).forEach((o) => o.kind !== 'number' && !S.own.of(c.id).stale && add(`${called(c)}: ${o.name}`, 'Custom, not checked by us (.csv)', async () => save(`custom_${o.name}.csv`, `# Custom, not checked by us. Made by ${called(c)}\n${Z.csv(o)}`.replace(/\r/g, ''), 'text/csv')));
   for (const c of canvas.of('chart')) { const t = !c.my.hold && O.source(c.my); if (t) add(`${called(c)}: numbers`, Z.custom(c.my) ? 'Custom, not checked by us (.csv)' : 'what the chart draws (.csv)', async () => save('chart.csv', `${Z.custom(c.my) ? '# Custom, not checked by us\n' : ''}${Z.csv(t)}`, 'text/csv')); }
+  const said = (k) => `Not yet run. Checked against ${J.CHECKED[k].join(' ')}`; if (S.info.eeg) add('For MNE-Python', `EEG, events and a script (.zip). ${said('mne')}`, () => toTool('mne')); if (S.info.fmri) add('For Nilearn', `region signals, events and a script (.zip). ${said('nilearn')}`, () => toTool('nilearn')); if (S.info.lab && !S.info.lab.empty && S.lab.out) { add('For Brian2', `the simulation as a script (.py). ${said('brian2')}`, () => toTool('brian2')); if (J.forNeuron(S.lab.plan)) add('For NEURON', `its Hodgkin-Huxley neurons as a script (.py). ${said('neuron')}`, () => toTool('neuron')); }
+  if (S.info.neu && !S.info.lab?.empty) add('Spikes and trials', 'as plain tables (.zip)', dataFiles);
   const pairs = canvas.of('compare').filter((c) => !c.my.hold && C.got(c.my)); for (const c of pairs) add(pairs.length > 1 ? `${called(c)}: ${C.WHAT[C.what(c.my)].t}` : `Comparison: ${C.WHAT[C.what(c.my)].t}`, `A, B and the difference, with intervals (.csv)`, async () => save(`comparison_${C.what(c.my)}.csv`, C.csv(c.my), 'text/csv'));
   // One pair for each different model on the canvas
   const done = i.neu && S.res?.neu ? [...new Set((models().length ? models() : [S]).map((my) => W.result(my)))].filter((o) => o?.p) : [];
@@ -793,7 +816,7 @@ function gallery() {
 }
 let sayTimer; function say(t, label, fn) { const s = $('said'); s.replaceChildren(el('span', { textContent: t })); if (fn) s.append(el('button', { type: 'button', textContent: label, onclick: () => { s.classList.remove('up'); fn(); } })); s.classList.toggle('up', !!fn); clearTimeout(sayTimer); sayTimer = setTimeout(() => s.classList.remove('up'), 6000); }
 const keys = createKeys();
-canvas = createCanvas({ keys, root: $('views'), over: $('over'), say, views: VIEWS, make, changed, openGallery, picks, looks: (c) => { closeGallery(); look.open(c); }, tunes: { has: (c) => T_.has(c.q.id) && Object.values(T_.TUNE[c.q.id]).some((t) => relevant(c, t)), open: (c) => { closeGallery(); tune.open(c); } }, picture(c) { const was = c.sharp; c.sharp = Math.max(1, was); c.v.draw(); savePng(c); c.sharp = was; c.v.draw(); }, data, sources, carries, used: (c) => (S.res && !isTool(c.q.id) ? through(c.my, uses(c)) : []), hint: tip, mine(card) {
+canvas = createCanvas({ keys, root: $('views'), over: $('over'), say, views: VIEWS, make, changed, openGallery, picks, looks: (c) => { closeGallery(); look.open(c); }, tunes: { has: (c) => T_.has(c.q.id) && Object.values(T_.TUNE[c.q.id]).some((t) => relevant(c, t)), open: (c) => { closeGallery(); tune.open(c); } }, picture(c) { const was = c.sharp; c.sharp = Math.max(1, was); c.v.draw(); savePng(c); c.sharp = was; c.v.draw(); }, drawing(c) { try { saveSvg(c); } catch (e) { say(e.message); } }, data, sources, carries, used: (c) => (S.res && !isTool(c.q.id) ? through(c.my, uses(c)) : []), hint: tip, mine(card) {
   const up = (port) => { const f = card.item.from?.[port]; return f && f !== 'off' ? canvas.cards.get(f)?.my || null : null; }, act = acts(card), my = choices(S, () => card.item.set, act, up, () => card.item.from, card.item.view); act.card = card; Object.defineProperty(my, 'hold', { get: () => holdOf(card) });
   return Object.defineProperty(my, 'lacks', { get: () => plugsOf({ q: card.q, my }).filter((p) => p.need && !my.on(p.id)).map((p) => p.name) });   // inputs it can't do without, and nothing reaches
 },  sure: (c) => (S.res && c.q.ok() ? H.verdict(c.q.id, c.my) : null) });

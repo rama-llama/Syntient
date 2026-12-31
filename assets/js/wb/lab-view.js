@@ -82,7 +82,7 @@ export function labPanel(card, body, bar) {
   }
   const size = new ResizeObserver(() => !wrap.hidden && picture()); size.observe(wrap);
   return { always() { const k = kindOf(view, my.own.lab), v = my.page === 'values'; kind.value = k; if (document.activeElement !== many) many.value = countOf('pop', my.own.lab); [...seg.children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === my.page)); wrap.hidden = foot.hidden = v; list.hidden = !v; if (v) values(); },
-    full() { c.setAttribute('aria-label', `${card.name}. ${card.q.ask} ${FOOT[view](my)}`); foot.textContent = FOOT[view](my); if (my.page !== 'values') picture(); }, draw: () => my.page !== 'values' && picture(), time: view === 'synapse' ? undefined : () => my.page !== 'values' && picture(), png() { if (my.page === 'values') throw new Error('Open “Picture” to save a picture of it.'); return c; }, gone: () => size.disconnect() };
+    full() { c.setAttribute('aria-label', `${card.name}. ${card.q.ask} ${FOOT[view](my)}`); foot.textContent = FOOT[view](my); if (my.page !== 'values') picture(); }, draw: () => my.page !== 'values' && picture(), time: view === 'synapse' ? undefined : () => my.page !== 'values' && picture(), svg(make) { const g = make(c.clientWidth, c.clientHeight, c.getContext('2d')); styled(my, () => DRAW[view](g, c.clientWidth, c.clientHeight, my)); return g; }, png() { if (my.page === 'values') throw new Error('Open “Picture” to save a picture of it.'); return c; }, gone: () => size.disconnect() };
 }
 // Why a card has nothing to show, or null
 export function hold(my) {

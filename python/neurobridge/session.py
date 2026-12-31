@@ -3,7 +3,7 @@ import json
 import re
 from types import SimpleNamespace
 import numpy as np
-from . import clean, compare as versus, connect, events, evoked, glm, lab, layout, learn, lfp, messy, model, neurons, readers, sample, signal, sure, tables
+from . import clean, compare as versus, connect, events, evoked, glm, lab, layout, learn, lfp, messy, model, neurons, readers, sample, send, signal, sure, tables
 
 BANDS = [("Delta", 1, 4), ("Theta", 4, 8), ("Alpha", 8, 13), ("Beta", 13, 30), ("Gamma", 30, 45)]
 DEFAULTS = dict(lo=0.01, hi=0.1, gsr=False, kind="correlation", density=0.1,
@@ -865,6 +865,14 @@ class Session:
         n = int(seconds * e["fs"])
         i = int(np.clip(start * e["fs"], 0, max(clean.shape[1] - n, 0)))
         return dict(start=i / e["fs"], fs=e["fs"], x=clean[:, i:i + n])
+
+    # -------------------------------------------------------------- other tools
+    def send_files(self, what, settings=None):
+        """Files for another tool. what: "eeg", "fmri" or "neurons". Text, or bytes for the EEG's own data."""
+        out = dict(eeg=send.eeg, fmri=send.fmri, neurons=lambda s: {**send.spikes(s), **send.trials(s)})[what](self)
+        if what != "neurons" and self.events:
+            out.update(send.events(self, settings, what))
+        return dict(names=list(out), files=list(out.values()))
 
     # --------------------------------------------------------- machine learning
     def learn_table(self, source, kinds=None):

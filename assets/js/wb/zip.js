@@ -1,0 +1,9 @@
+// Puts files into one .zip, without squeezing them. Pure.
+let T = null; function crc(b) { T ??= Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; }); let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+// files: [[name, text or bytes]]
+export function zip(files, when = new Date()) {
+  const parts = [], list = []; let at = 0; const day = ((Math.max(1980, when.getFullYear()) - 1980) << 9) | ((when.getMonth() + 1) << 5) | when.getDate(), time = (when.getHours() << 11) | (when.getMinutes() << 5) | (when.getSeconds() >> 1);
+  const head = (sig, more, name, data, sum) => { const b = new Uint8Array(more ? 46 : 30), v = new DataView(b.buffer), o = more ? 2 : 0; v.setUint32(0, sig, true); if (more) v.setUint16(4, 20, true); v.setUint16(4 + o, 20, true); v.setUint16(6 + o, 0x0800, true); v.setUint16(10 + o, time, true); v.setUint16(12 + o, day, true); v.setUint32(14 + o, sum, true); v.setUint32(18 + o, data.length, true); v.setUint32(22 + o, data.length, true); v.setUint16(26 + o, name.length, true); return [b, v]; };
+  for (const [n, d] of files) { const name = new TextEncoder().encode(n), data = typeof d === 'string' ? new TextEncoder().encode(d) : d, sum = crc(data), [b] = head(0x04034b50, false, name, data, sum), [c, v] = head(0x02014b50, true, name, data, sum); v.setUint32(42, at, true); parts.push(b, name, data); list.push(c, name); at += b.length + name.length + data.length; }
+  const size = list.reduce((s, b) => s + b.length, 0), end = new Uint8Array(22), v = new DataView(end.buffer); v.setUint32(0, 0x06054b50, true); v.setUint16(8, files.length, true); v.setUint16(10, files.length, true); v.setUint32(12, size, true); v.setUint32(16, at, true); return [...parts, ...list, end];
+}
