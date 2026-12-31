@@ -96,7 +96,7 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
 - Patchbay step 1: the new look on every page, with dark, light and match-my-computer
 - Patchbay step 2a: the free canvas. Move, zoom, align, group, lock, collapse, duplicate and undo, choices kept with each card, and a phone layout
-- Patchbay step 2b: cables. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
+- Patchbay step 2b, first version: cables. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
 
 **On the `accounts` branch, not merged**
 - Optional sign-in, saved progress, account and privacy pages, database rules (design: `docs/accounts-design.md` on that branch)
@@ -115,20 +115,22 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 
 ## What's next
 
-Build these before testing on real data, in this order:
+One step at a time. For each: show the owner a short plan with risks, wait for an OK, build, run all five suites, push, check the live page, update this file, say how to try it and what's unproven, then wait again.
 
-1. ~~Neuron recordings~~ done
-2. ~~Model neuron next to the data~~ done
-3. ~~"How sure are we?"~~ done
-4. **Patchbay**, a redesign where views are modules joined by cables. One step at a time, each waiting for the owner's OK:
-   - ~~1 Look and themes~~ done
-   - ~~2a Free canvas~~ done
-   - ~~2b Cables~~ done
-   - **3a Appearance settings and theme editor** ← next. 3b Analysis settings (measure "How sure?" again for each)
+Done: neuron recordings, model neuron, "How sure are we?", Patchbay 1 (look and themes), 2a (free canvas) and a first version of 2b (cables).
+
+1. **Real recording check** ← next. Open one small public `.nwb`, try every neuron view, list what breaks or looks wrong, and fix it before step 2. The owner approves the file before it's downloaded. Never put the recording in the repo.
+2. **Finish cables (2b).** Still to build:
+   - A Filter module that uses the existing fMRI and EEG filter settings and sends out the result. Two with different settings must work at once
+   - Cables that carry a trial type or a stretch of time
+   - Results kept per recording and settings, recalculating only what's downstream of a change, and ignoring late results from old connections
+   - "How sure?", pictures, CSV files and the Python script checked against the new cables
+3. **Rest of Patchbay**
+   - 3a Appearance settings and theme editor. 3b Analysis settings (measure "How sure?" again for each)
    - 4 Build your own modules and charts. Plan it with the owner before coding
    - Show the owner designs for settings panels and the command bar before building them
-5. Compare two conditions. Reuse `sure.py` for the interval on the difference
-6. "Explain this view"
-7. Machine learning on any view's data
+4. Compare two conditions. Reuse `sure.py` for the interval on the difference
+5. "Explain this view"
+6. Machine learning on any view's data
 
-After that: a real public dataset (license first), then finishing accounts and the final version on Firebase. Still undecided: whether the pages take the README's new name (Syntient), the support address, and a license for the code.
+After that: finishing accounts and the final version on Firebase. Still undecided: whether the pages take the README's new name (Syntient), the support address, and a license for the code.
