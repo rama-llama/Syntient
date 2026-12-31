@@ -687,3 +687,42 @@ dialog .side-note { margin: 12px 0 0; }
 .lab-values small { grid-column: 1 / -1; color: var(--text-2); }
 .lab-values small:empty { display: none; }
 .lab-values .btn { margin-top: 8px; }
+
+/* Modules people write themselves, and charts */
+[data-view=custom] .vb { grid-template-rows: minmax(0, 1fr) auto; }
+.own-code { display: grid; grid-template-rows: auto auto minmax(120px, 1fr) auto auto; min-height: 0; grid-row: 1; overflow-y: auto; }
+.own-code[hidden], .own-result[hidden], .chart-bar[hidden], .chart-bar select[hidden] { display: none; }
+.unread { grid-row: 1; }
+.puts { grid-row: 2; }
+.editor { grid-row: 3; }
+.own-code .acts { grid-row: 4; }
+.own-code .told { grid-row: 5; }
+.own-result { grid-row: 1; }
+.unread { margin: 0; padding: 10px 14px; border-left: 3px solid var(--main); background: var(--plot); }
+.puts { padding: 8px 14px; border-bottom: 1px solid var(--rule); max-height: 250px; overflow-y: auto; }
+.puts summary { cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.puts h3 { font: 600 calc(14px * var(--text))/calc(19px * var(--text)) var(--sans); margin: 10px 0 4px; }
+.put { display: grid; gap: 6px; }
+.put > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 32px; gap: 4px 6px; align-items: center; }
+.put small { grid-column: 1 / -1; color: var(--text-2); font-size: calc(13px * var(--text)); }
+.put small:empty { display: none; }
+.put > .btn { justify-self: start; padding: 4px 10px; min-height: 34px; }
+.put > div > button { border: 0; background: none; color: var(--text-2); font-size: calc(18px * var(--text)); cursor: pointer; min-height: 32px; }
+.editor { display: grid; grid-template-columns: auto minmax(0, 1fr); background: var(--plot); min-height: 0; overflow: hidden; }
+.editor :is(.lines, .code) { margin: 0; padding: 10px 0; font: calc(13px * var(--text))/calc(20px * var(--text)) var(--mono); }
+.editor .lines { overflow: hidden; text-align: right; color: var(--text-2); padding-inline: 10px 8px; user-select: none; }
+.editor .lines .bad { color: var(--ink); background: var(--rule); font-weight: 700; }
+.wb .editor .code { width: 100%; height: 100%; border: 0; border-radius: 0; background: none; color: var(--ink); resize: none; white-space: pre; overflow: auto; tab-size: 4; padding-inline: 6px 12px; }
+.own-code .acts { align-items: center; padding-bottom: 8px; }
+.own-code .acts label { display: flex; gap: 6px; align-items: center; color: var(--text-2); white-space: nowrap; }
+.wb .own-code .acts select { width: auto; min-width: 0; }
+.own-code .told { padding: 0 14px 10px; max-height: 132px; overflow-y: auto; }
+.own-code .told.bad { font-weight: 600; }
+.own-code .told pre { margin: 6px 0 0; font: calc(13px * var(--text))/calc(18px * var(--text)) var(--mono); font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+.own-result .scroll { overflow-x: auto; }
+.own-result table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.own-result :is(th, td) { text-align: left; padding: 3px 14px 3px 0; font-weight: 400; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.own-result th { color: var(--text-2); }
+.own-result .big { font: 600 calc(28px * var(--text))/1.2 var(--sans); margin: 4px 0 8px; }
+.chart-bar select { max-width: 118px; }
+.unchecked { font-weight: 600; }

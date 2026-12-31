@@ -185,7 +185,7 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
   }
   // Reconnects inputs: each is [card, input, where from], with null for the recording and 'off' for nothing. The views and "How sure?" are worked out again.
   function plug(list) {
-    const before = shot(), ids = list.map(([id]) => id); for (const [id, port, to] of list) items = items.map((i) => (i.id === id ? relink(i, port, to) : i)); if (shot() === before) return; commit(before); redraw(ids); changed([]);
+    const before = shot(), ids = list.map(([id]) => id); for (const [id, port, to, pick] of list) items = items.map((i) => (i.id === id ? relink(i, port, to, pick) : i)); if (shot() === before) return; commit(before); redraw(ids); changed([]);
     const [id, port, to] = list[0], c = cards.get(id), w = !to && PORT[port].kind && ['current', 'synapse', 'cells'].includes(PORT[port].kind) ? 'Unplugged' : to === 'off' ? `Unplugged. ${c.my.lacks?.length ? `${c.name} has nothing to show until it’s connected.` : `${c.name} leaves that part out.`}` : wires.effect({ from: wires.origin(id, { id: port, kind: PORT[port].kind }) || id, to: id, port }); say(`${FREE[port] && !to ? `${c.name} uses ${FREE[port]} again` : w}${list[1] && list[1][2] === 'off' ? `. That input of ${cards.get(list[1][0]).name} is empty now.` : ''}`, 'Undo', undo);
   }
   // How modules look: [[card, style or null]], as one step

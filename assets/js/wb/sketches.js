@@ -41,6 +41,8 @@ export const SKETCH = {
   pop: Array.from({ length: 15 }, (_, i) => `<circle class="${i % 5 === 3 ? 'c2' : 'c1'}" cx="${5 + (i % 5) * 7.5}" cy="${5 + Math.floor(i / 5) * 9}" r="2.6"/>`).join(''),
   input: '<path class="c1" d="M3 23h7V9h6v14h6V14h6v9h9"/>',
   synapse: '<circle class="c2" cx="7" cy="14" r="4"/><circle class="c2" cx="33" cy="14" r="4"/><path class="c1" d="M11 14h12M23 9v10M26 9v10"/>',
+  custom: '<path class="c1" d="M13 6 5 14l8 8M27 6l8 8-8 8"/><path class="c2" d="M23 4l-6 20"/>',
+  chart: '<path class="c2 thin" d="M5 3v21h32"/><path class="c1" d="M8 19l7-7 6 4 13-12"/>',
   clean: '<path class="c2" d="M3 9l3-3 3 5 3-9 3 11 3-6 3 4 3-3 3 3 3-2 4 2"/><path class="c1" d="M3 21l3-1 3 2 3-2 3 2 3-2 3 2 3-2 3 2 3-2 4 2"/>',
   compare: '<path class="c2" d="M3 20c5 0 5-9 11-9s7 6 12 6 5-3 11-3"/><path class="c1" d="M3 20c5 0 5-15 11-15s7 9 12 9 5-2 11-2"/>' + base,
   changed: [5, 12, 19].map((y, i) => `<path class="c2 thin" d="M20 ${y}h16"/><path class="c${i < 2 ? 1 : 2} w3" d="M20 ${y}h${[13, -9, 4][i]}"/>`).join('') + '<path class="c2 thin" d="M20 2v22"/>',

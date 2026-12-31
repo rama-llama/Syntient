@@ -202,6 +202,11 @@ def hostile_greed(p, URL):
     fine("stop")
     say("ok  hostile: six kinds of endless loop end on time, and Stop is instant")
 
+    b.close()
+
+
+def hostile_memory(p, URL):
+    b, g, foe, go, fine = arena(p, URL)
     # Filling memory
     for what, code in {"lists": "a = []\nwhile True: a.append('x' * 10_000_000 + str(len(a)))", "arrays": "a = []\nwhile True: a.append(np.ones(20_000_000))", "one": "a = np.ones(2 * 10**8)", "too long": "a = np.ones(10**10)", "bytes": "a = b'x' * (3 * 2**29)", "recursion": "def f(): return f() + 1\nf()", "bomb": "a = 10 ** (10 ** 9)"}.items():
         r = go(code, (), 8)

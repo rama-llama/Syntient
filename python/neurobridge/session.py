@@ -866,6 +866,13 @@ class Session:
         i = int(np.clip(start * e["fs"], 0, max(clean.shape[1] - n, 0)))
         return dict(start=i / e["fs"], fs=e["fs"], x=clean[:, i:i + n])
 
+    def series(self, elec, settings=None):
+        """One electrode, all the way through, with any filter, cleanup or stretch of time. For people's own modules."""
+        x = self._part("eeg", self._used(settings)).clean[elec]
+        if len(x) > 4_000_000:
+            raise ValueError("This EEG is too long to hand over whole. Plug in a Time stretch first.")
+        return dict(fs=self.eeg["fs"], x=x)
+
     def window_fc(self, t, seconds=60.0, settings=None):
         """Connectivity in a short window around time t."""
         q, tr = self._part("fmri", self._used(settings)), self.fmri["tr"]

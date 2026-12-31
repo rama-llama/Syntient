@@ -118,7 +118,7 @@ export function onBrain(my) {
 
 // ------------------------------------------------------------ ranked changes
 // One ranked change, in words, and what choosing it selects. id: what is being compared
-function change(id, q, k) {
+export function change(id, q, k) {
   const r = q.rank, i = r.i[k], j = r.j[k], F = S.info.fmri?.names, E = S.info.eeg?.names;
   if (WHAT[id].call === 'rate') return { name: S.info.neu.names[i], go: (act) => act.unit(i) };
   if (WHAT[id].call === 'links') return { name: `${F[i]} – ${F[j]}`, go: (act) => act.region(i) };

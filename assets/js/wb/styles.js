@@ -18,11 +18,12 @@ export const LOOK = {
   bold: {}, waves: {}, stretch: {},
   clean: {}, lfpraw: { colors: [['neu', 'Spikes'], ['eeg', 'Chosen channel']] }, around: { colors: [['eeg', 'Average wave']], line: 1, grid: 1, xl: 1 }, follows: { colors: [['neu', 'Neuron']], line: 1, grid: 1 }, phases: { colors: [['neu', 'Spikes'], ['eeg', 'Wave']], grid: 1 },
   cell: { colors: [['neu', 'Voltage']], line: 1, grid: 1 }, pop: { colors: [['neu', 'Voltage']], line: 1, grid: 1 }, input: { colors: [['trial', 'Input']], line: 1, grid: 1 }, synapse: { colors: [['model', 'Synapse']], line: 1, grid: 1 },
+  custom: {}, chart: { map: 'both', colors: [['neu', 'First color'], ['fmri', 'Second'], ['trial', 'Third'], ['eeg', 'Fourth']], line: 1, grid: 1 },
   compare: { map: 'both', line: 1, grid: 1 }, changed: {},
   happened: {}, erp: { colors: [['eeg', 'Chosen kind']], line: 1, grid: 1, xl: 1 }, erpmap: { map: 'div' }, evpower: { map: 'div' }, active: {}, evshape: { form: ['lines', 'bars'], colors: [['fmri', 'Chosen kind']], line: 1, grid: 1, xl: 1 },
 };
 export const MAPS = { div: [['orange', 'Blue to orange', '--usual-both'], ['yellow', 'Blue to yellow', '--map-yellow'], ['violet', 'Violet to yellow', '--map-violet']], amt: [['violet', 'Violet', '--usual-one'], ['orange', 'Orange', '--ramp-orange'], ['gray', 'Gray', '--ramp-gray']] };
-export const mapKind = (id, my) => (LOOK[id].map === 'both' ? ((id === 'compare' ? my.show !== 'diff' && my.what === 'bands' : my.scalp === 'mean') ? 'amt' : 'div') : LOOK[id].map);
+export const mapKind = (id, my) => (LOOK[id].map === 'both' ? (id === 'chart' ? 'div' : (id === 'compare' ? my.show !== 'diff' && my.what === 'bands' : my.scalp === 'mean') ? 'amt' : 'div') : LOOK[id].map);
 
 const words = (n) => (v) => { const t = typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').slice(0, n) : ''; return t.trim() ? t : undefined; };
 const within = (a, b) => (v) => (typeof v === 'number' && v >= a && v <= b ? v : undefined), only = (...all) => (v) => (all.includes(v) ? v : undefined), INKS = [...new Set(Object.values(LOOK).flatMap((l) => (l.colors || []).map(([k]) => k)))];

@@ -120,7 +120,12 @@ def land(text, raw):
     """Inputs as the page sends them. Every list of numbers becomes a NumPy array of its own."""
     import json
     block = np.frombuffer(raw, np.float64)
-    return json.loads(text, object_hook=lambda d: block[d["$n"][0]:d["$n"][0] + d["$n"][1]].copy() if "$n" in d else d)
+
+    def hook(d):
+        if "$n" in d:
+            return block[d["$n"][0]:d["$n"][0] + d["$n"][1]].copy()
+        return d["numbers"].reshape(d["$grid"]) if "$grid" in d else d
+    return json.loads(text, object_hook=hook)
 
 
 def ship(result):
