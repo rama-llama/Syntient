@@ -18,9 +18,9 @@ test('settings: each has plain words, a unit, a usual value inside its tested ra
   }
 });
 test('settings: every tested range was really measured, at both ends', () => {
-  const py = read('../python/measure/settings.py'), names = { bin: 'bin', before: 'before', smooth: 'smooth', piece: 'piece', refractory: 'refractory', least: 'least', slowest: 'slowest', fastest: 'fastest', psd_s: 'psd_s', look: 'look', times: 'times', drift: 'drift' }, other = { 'psd.least': 'psd_least', 'compare.smooth': 'versus_smooth', 'compare.form': 'versus', 'evpower.form': 'power_form' };
+  const py = read('../python/measure/settings.py'), names = { bin: 'bin', before: 'before', smooth: 'smooth', piece: 'piece', refractory: 'refractory', least: 'least', slowest: 'slowest', fastest: 'fastest', psd_s: 'psd_s', look: 'look', times: 'times', drift: 'drift', waves: 'waves', window: 'window' }, other = { 'psd.least': 'psd_least', 'compare.smooth': 'versus_smooth', 'compare.form': 'versus', 'evpower.form': 'power_form' };
   for (const [v, all] of Object.entries(T.TUNE)) for (const [k, t] of Object.entries(all)) {
-    if (!t.tested || k === 'limit') continue; if (k === 'window') { const m = read('../python/measure/pairs.mjs').match(/for \(const w of \[([\d, ]+)\]/)[1].split(', ').map(Number); assert.ok(t.tested.every((x) => m.includes(x))); continue; }
+    if (!t.tested || k === 'limit') continue; if (k === 'window' && v === 'pair') { const m = read('../python/measure/pairs.mjs').match(/for \(const w of \[([\d, ]+)\]/)[1].split(', ').map(Number); assert.ok(t.tested.every((x) => m.includes(x))); continue; }
     const name = other[`${v}.${k}`] || (k === 'form' ? 'form' : names[k]), row = py.match(new RegExp(`\\b${name}=\\(\\w+, \\(([^)]+)\\)`)); assert.ok(row, `${v}.${k} isn’t measured`); const vals = row[1].split(',').map(Number); assert.ok(t.tested.every((x) => vals.some((y) => Math.abs(x - y) < 1e-9)), `${v}.${k}: ${t.tested} not in ${vals}`);
   }
 });

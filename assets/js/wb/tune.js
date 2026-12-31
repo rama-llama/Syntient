@@ -43,6 +43,10 @@ export const TUNE = {
     smooth: p([10, 20, 40, 100, 200], 40, [10, 200], 'ms', { label: 'Smoothing', about: 'How much time each point of the response is averaged over.', to: 'arg', key: 'smooth', when: ['response'], measured: 'It raised a false alarm 2 to 8% of the time.' }),
   },
 };
+// How long a look at the wave is, and how far around a spike to look
+const looks = { waves: p([2, 3, 4, 6, 8, 10], 6, [3, 10], 'waves', { label: 'Length of each look', about: 'Each look covers this many turns of the wave. Longer looks tell close rhythms apart, and shorter ones follow quick changes.', to: 'arg', key: 'waves', measured: 'It raised a false alarm MEASURED of the time.' }) };
+TUNE.follows = looks; TUNE.phases = looks;
+TUNE.around = { window: p([50, 100, 250, 500, 1000], 250, [50, 1000], 'ms', { label: 'Time around each spike', about: 'How far before and after a spike to draw, and to test.', to: 'arg', key: 'window', measured: 'It raised a false alarm MEASUREW of the time.' }) };
 TUNE.evshape = TUNE.active;
 const span = p([30, 45, 60, 90, 120, 180], 60, null, 's', { label: 'Length of the window', about: 'How much of the scan the links “around the time below” come from. Short windows are very noisy.', to: 'page', measured: 'No window this short gives a sure answer, so it always shows “Rough guide”.', when: 'now' });
 for (const v of ['matrix', 'strongest', 'brain']) TUNE[v] = { window: span };

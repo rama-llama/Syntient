@@ -5,7 +5,7 @@ import { cleanStyle } from './styles.js?v=19';
 import * as T from './tune.js?v=19';
 
 // Where a module's data comes in (cables.js has the rules). keys: the choices that come with it, and what they're called where they come from.
-export const PORT = { spikes: { kind: 'spikes', keys: { unit: 'unit' } }, mate: { kind: 'spikes', name: 'Second neuron', tone: 'mate', keys: { mate: 'unit' } }, trials: { kind: 'trials', keys: {} }, fmri: { kind: 'fmri', keys: { region: 'region' } }, eeg: { kind: 'eeg', keys: { elec: 'elec', band: 'band', moment: 'moment' } }, model: { kind: 'model', keys: { opt: 'opt' } }, type: { kind: 'type', keys: { cond: 'pickedType' } }, time: { kind: 'time', keys: {} }, events: { kind: 'events', keys: { ev: 'ev' } },
+export const PORT = { spikes: { kind: 'spikes', keys: { unit: 'unit' } }, mate: { kind: 'spikes', name: 'Second neuron', tone: 'mate', keys: { mate: 'unit' } }, trials: { kind: 'trials', keys: {} }, fmri: { kind: 'fmri', keys: { region: 'region' } }, eeg: { kind: 'eeg', keys: { elec: 'elec', band: 'band', moment: 'moment' } }, model: { kind: 'model', keys: { opt: 'opt' } }, type: { kind: 'type', keys: { cond: 'pickedType' } }, time: { kind: 'time', keys: {} }, events: { kind: 'events', keys: { ev: 'ev' } }, lfp: { kind: 'lfp', keys: { chan: 'chan', hz: 'hz' } },
   // any: this input takes several kinds of cable. A and B in Compare are each a trial type, a kind of event or a stretch of time
   a: { kind: 'either', any: ['type', 'events', 'time'], name: 'A', keys: {} }, b: { kind: 'either', any: ['type', 'events', 'time'], name: 'B', keys: {} }, versus: { kind: 'versus', keys: {} } };
 export const accepts = (port, kind) => (PORT[port].any || [PORT[port].kind]).includes(kind);
@@ -16,15 +16,15 @@ export const isTool = (id) => typeof id === 'string' && TOOLS.includes(id.replac
 export const PORT_OF = Object.fromEntries(Object.entries(PORT).flatMap(([p, { keys }]) => Object.keys(keys).map((k) => [k, p])));
 
 // These can follow the side panel
-// ev: a kind of event, by name. moment: seconds after an event
-export const FOLLOWS = ['unit', 'mate', 'region', 'elec', 'band', 'opt', 'ev', 'moment'];
+// chan: an LFP channel, or -1 for the nearest that's clear of the neuron's spikes. hz: the rhythm looked at, or 0 for the one followed most. ev: a kind of event, by name. moment: seconds after an event
+export const FOLLOWS = ['unit', 'mate', 'region', 'elec', 'band', 'opt', 'ev', 'moment', 'chan', 'hz'];
 // These belong to the card alone
 export const USUAL = { span: 10, sort: 'depth', acg: 50, respShow: 'best', map: 'links', look: 'surface', elecs: true, scalp: 'now', clear: false, conn: 'whole', evShow: 'one', what: null, show: 'diff', tab: 'elec', cut: null, turn: null, cam: null };
 // style: how the card looks (styles.js)
 // Turning a picture round, or moving through a scan, is remembered but isn't a step to undo
 export const QUIET = ['turn', 'cam', 'cut'];
 // These name something in one recording, so they mean nothing in another
-const TIED = ['unit', 'mate', 'region', 'elec', 'band', 'cut', 'cond', 'part', 'ev', 'a', 'b', 'mend'];
+const TIED = ['unit', 'mate', 'region', 'elec', 'band', 'cut', 'cond', 'part', 'ev', 'a', 'b', 'mend', 'chan'];
 
 const list = (n) => (v) => Array.isArray(v) && v.length === n && v.every((x) => Number.isFinite(x) && Math.abs(x) < 1e4);
 const one = (...all) => (v) => all.includes(v), index = (v) => Number.isInteger(v) && v >= 0, flag = (v) => typeof v === 'boolean', hz = (v) => Number.isFinite(v) && v >= 0 && v <= 1000;
@@ -35,7 +35,7 @@ function cleanMend(v) { if (!v || typeof v !== 'object' || !flag(v.line) || !Arr
 const VALID = {
   unit: index, mate: index, region: index, elec: index, band: index, opt: (v) => !!v && ['lif', 'after', 'group'].every((k) => flag(v[k])),
   span: one(10, 60, 'all'), sort: one('depth', 'rate', 'area', 'prefers'), acg: one(50, 500), respShow: one('best', 'all'),
-  map: one('links', 'now', 'eeg', 'net', 'strength', 'hubs', 'act'), look: one('surface', 'glass'), elecs: flag, scalp: one('now', 'mean', 'fmri'), clear: flag, conn: one('whole', 'now'), evShow: one('one', 'all'), what: (v) => typeof v === 'string' && /^[a-z]{1,12}$/.test(v), show: one('a', 'b', 'both', 'diff'), a: side, b: side, tab: one('elec', 'parts', 'after'), mend: (v) => !!cleanMend(v), ev: (v) => typeof v === 'string' && !!v && v.length <= 80, moment: (v) => Number.isFinite(v) && Math.abs(v) <= 10,
+  map: one('links', 'now', 'eeg', 'net', 'strength', 'hubs', 'act'), look: one('surface', 'glass'), elecs: flag, scalp: one('now', 'mean', 'fmri'), clear: flag, conn: one('whole', 'now'), evShow: one('one', 'all'), what: (v) => typeof v === 'string' && /^[a-z]{1,12}$/.test(v), show: one('a', 'b', 'both', 'diff'), a: side, b: side, tab: one('elec', 'parts', 'after'), chan: index, hz: (v) => Number.isFinite(v) && v > 0 && v <= 1000, mend: (v) => !!cleanMend(v), ev: (v) => typeof v === 'string' && !!v && v.length <= 80, moment: (v) => Number.isFinite(v) && Math.abs(v) <= 10,
   cut: (v) => !!v && index(v.region) && list(3)(v.at), turn: list(2), cam: list(3),
   style: (v) => !!cleanStyle(v), tune: (v) => !!T.cleanTune(v),
   lo: hz, hi: hz, gsr: flag, eeg_lo: hz, eeg_hi: hz, reref: flag, cond: (v) => typeof v === 'string' && !!v && v.length <= 80, part: (v) => Array.isArray(v) && v.length === 2 && v.every((x) => Number.isFinite(x) && x >= 0 && x < 1e6) && v[0] < v[1],
