@@ -37,6 +37,9 @@ def own_modules(p, URL):
     write(g, "while True: pass"); g.wait_for_function("__wb.own.of('custom').state === 'running'", timeout=20000); expect(g.locator("#v-custom .run")).to_have_text("Stop"); g.click("#v-custom .run"); expect(g.locator("#v-custom .told")).to_contain_text("Stopped", timeout=3000); g.wait_for_timeout(600); assert g.evaluate("__wb.own.of('custom').state") == "stopped"          # and it doesn't start again
     g.click("#v-custom .puts summary"); n = g.locator("#v-custom .put >> nth=0").locator("input").first; n.fill("for"); n.press("Tab"); expect(g.locator("#v-custom .put >> nth=0")).to_contain_text("Use letters"); n.fill("times"); n.press("Tab"); expect(g.locator("#v-custom .puts summary")).to_contain_text("In: times"); expect(g.locator("#v-custom .told")).to_contain_text("Not run yet"); g.keyboard.press("ControlOrMeta+z") if g.evaluate("document.activeElement.tagName") == "BODY" else None
 
+    # One press on Run is enough, straight after typing, every time: nothing may move the button on the way
+    for k in range(4): at = g.locator("#v-custom .run").bounding_box(); g.fill("#v-custom .code", f"gaps = regular = {k}"); g.click("#v-custom .run"); g.wait_for_function("(k) => __wb.own.of('custom').out?.[1]?.number === k && __wb.own.of('custom').state === 'done'", arg=k, timeout=15000); assert g.locator("#v-custom .run").bounding_box() == at and g.locator("#v-custom .unread").is_hidden()
+
     # 20c. Two of them in a chain. Columns named to look like HTML stay words
     write(g, "gaps = {'<img src=x onerror=window.bad=1>': np.arange(5), '=2+2': ['<b>a</b>'] * 5}\nregular = 2"); done(g); g.click("#v-custom [data-k=values]"); expect(g.locator("#v-custom .own-result")).to_contain_text("<img src=x onerror=window.bad=1>"); link(g, "chart", "num1", "custom#1"); b = g.locator("#v-chart canvas").bounding_box()
     for k in range(9): g.mouse.move(b["x"] + 54 + k * (b["width"] - 70) / 8, b["y"] + b["height"] / 2)

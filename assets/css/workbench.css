@@ -690,12 +690,12 @@ dialog .side-note { margin: 12px 0 0; }
 
 /* Modules people write themselves, and charts */
 [data-view=custom] .vb { grid-template-rows: minmax(0, 1fr) auto; }
-.own-code { display: grid; grid-template-rows: auto auto minmax(120px, 1fr) auto auto; min-height: 0; grid-row: 1; overflow-y: auto; }
+.own-code { display: grid; grid-template-rows: auto auto auto minmax(120px, 1fr) auto; min-height: 0; grid-row: 1; overflow-y: auto; }
 .own-code[hidden], .own-result[hidden], .chart-bar[hidden], .chart-bar select[hidden] { display: none; }
-.unread { grid-row: 1; }
-.puts { grid-row: 2; }
-.editor { grid-row: 3; }
-.own-code .acts { grid-row: 4; }
+.own-code .acts { grid-row: 1; }
+.unread { grid-row: 2; }
+.puts { grid-row: 3; }
+.editor { grid-row: 4; }
 .own-code .told { grid-row: 5; }
 .own-result { grid-row: 1; }
 .unread { margin: 0; padding: 10px 14px; border-left: 3px solid var(--main); background: var(--plot); }
