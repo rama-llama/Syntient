@@ -19,6 +19,8 @@ export const real = (my, q) => [...q.f.keys()].filter((k) => !leaky(my) && passe
 const best = (q, list) => list.reduce((b, k) => (q.ppc[k] > q.ppc[b] ? k : b), list[0]);
 // The rhythm being looked at: the one chosen, or the one the spikes follow most
 export function at(my, q) { if (my.hz > 0) { let b = 0; q.f.forEach((f, k) => { if (Math.abs(Math.log(f / my.hz)) < Math.abs(Math.log(q.f[b] / my.hz))) b = k; }); return b; } const all = real(my, q); return best(q, all.length ? all : [...q.f.keys()]); }
+const tenth = (f) => Math.round(f * 10) / 10;
+export const rhythms = (my) => { const q = got(my); return !q || q.few ? null : { value: my.hz > 0 ? String(tenth(q.f[at(my, q)])) : '0', options: [['0', 'The one it follows most'], ...Array.from(q.f, (f) => [String(tenth(f)), `${num(f, 1)} Hz`])] }; };
 export const where = (a) => { const d = ((a * 180 / Math.PI) % 360 + 360) % 360; return d < 45 || d >= 315 ? 'near the top of the wave' : d < 135 ? 'while the wave falls' : d < 225 ? 'near the bottom of the wave' : 'while the wave rises'; };
 const none = (g, w, h, s) => text(g, s, w / 2, h / 2, { align: 'center', max: w - 20 });
 const band = (g, up, down, c, a = BAND) => { g.beginPath(); up.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); [...down].reverse().forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fillStyle = c; g.globalAlpha = a; g.fill(); g.globalAlpha = 1; };
@@ -61,7 +63,7 @@ export const follows = {
   },
   near(x, w, h, q) { const b = this.box(w, h), s = (x - b.l) / (b.r - b.l), n = q.f.length; return s < -0.02 || s > 1.02 ? -1 : Math.max(0, Math.min(n - 1, Math.round(s * (n - 1)))); },
   hover(x, y, w, h) { const q = got(this.my); if (!q || q.few) return null; const k = this.near(x, w, h, q); return k < 0 ? null : `${num(q.f[k], 1)} Hz<br><b>${num(q.ppc[k], 3)}</b>, 95% interval ${num(q.lo[k], 3)} to ${num(q.hi[k], 3)}<br>adjusted p ${pval(q.p[k])}${passes(this.my, q, k) ? `<br>Fires ${where(q.phase[k])}` : ''}${leaky(this.my) ? '<br>Its own spikes may leak in here' : ''}`; },
-  click(x, y, w, h) { const q = got(this.my); if (!q || q.few) return; const k = this.near(x, w, h, q); if (k >= 0) this.my.act.hz(Math.round(q.f[k] * 10) / 10); },
+  click(x, y, w, h) { const q = got(this.my); if (!q || q.few) return; const k = this.near(x, w, h, q); if (k >= 0) this.my.act.hz(this.my.hz > 0 && at(this.my, q) === k ? 0 : tenth(q.f[k])); },
 };
 
 // ------------------------------------------------------- where in the wave

@@ -43,6 +43,7 @@ Static site, no build step, ES modules.
 - `neurons.js`, `panels.js` (fMRI and EEG), `model-views.js`: how views draw. Each has `draw(g, w, h)` and may have `hover`, `click`, `drag`. Every card gets its own copy, with its choices in `this.my`.
 - `event-views.js`: what happens after events. The engine is `events.py` (reading and sorting, in the same shape as trials), `evoked.py` (EEG) and `glm.py` (fMRI). Session parts `ev`, `erp`, `glm`. Kinds of event travel by name (`my.ev`), never by number.
 - `clean-view.js`: EEG cleanup (`clean.py`, with `messy.py` as a recording whose brain signal is known). What it does travels as the setting `mend`. Order: line noise, bad electrodes, parts. Parts are numbered inside one split, so changing the first two clears the third.
+- `lfp-view.js`: spikes with brain waves (`lfp.py`). The `lfp` cable carries a channel (`chan`, -1 is the nearest clear one: read it with `chanOf`) and a rhythm (`hz`, 0 is the one followed most). `leaky` channels are never called clear.
 - `keys.js` (shortcuts), `spaces.js` (workspaces and their files) and `commands.js` (search) are pure rules, with `keys-panel.js` for changing shortcuts. A workspace file is refused if any field is unknown or odd, and never holds names from a recording: add a new per-recording choice to `TIED` in `choices.js`. A new action goes in `KEYS` and in `ACTS` (`canvas.js`) or `DO` (`app.js`).
 - `tune.js`: every analysis setting, with its tested range, as plain data. A card's changes are in `set.tune`. Read them with `my.tune('bin')`, and add `my.mark` to the name a result is kept under. A new setting needs measuring in `python/measure/settings.py` first (a test checks). `tune-panel.js` is its panel.
 - `compare-view.js`: Compare and What changed most? (`compare.py`). An input can take several kinds of cable (`any` in `PORT`): use `accepts` and `flowKind`, never `p.kind ===`. `changed` uses the results of the module above it.
@@ -95,6 +96,7 @@ python3 python/tests/test_sure.py        # numpy, scipy
 python3 python/tests/test_events.py      # numpy, scipy
 python3 python/tests/test_compare.py     # numpy, scipy
 python3 python/tests/test_clean.py       # numpy, scikit-learn
+python3 python/tests/test_lfp.py         # numpy, scipy, h5py
 node --test tests/*.test.mjs             # Node only
 python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses the GPU on a Mac
 ```
@@ -111,7 +113,7 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
 - Patchbay step 2a: the free canvas. Move, zoom, align, group, lock, collapse, duplicate and undo, choices kept with each card, and a phone layout
 - Patchbay step 3a: eight themes, a theme editor with warnings and fixes, theme files, and a look for each module.
-- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most? Item 3, settings, chart styles and log axes. Item 4, command bar, shortcuts, workspaces, movable panels. Item 5, EEG cleanup
+- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most? Item 3, settings, chart styles and log axes. Item 4, command bar, shortcuts, workspaces, movable panels. Item 5, EEG cleanup. Item 6, spikes with brain waves (4 views)
 - Patchbay step 2b: cables. fMRI and EEG filters, stretches of time and trial types, each with its own kept results. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
 
 **On the `accounts` branch, not merged**
@@ -126,6 +128,7 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 - "May be one neuron listed twice" was checked against probe depth in two files only. Two real neurons that fire together very tightly could be flagged.
 - Filters have only been tried on simulated fMRI and EEG. Trying many filters or stretches isn't corrected for, only warned about. An EEG file filtered before it was opened can still show a false rhythm at that filter's edge.
 - EEG cleanup has only seen made-up EEG, where problems mix in more simply than on a real head.
+- LFP has only been seen in made-up files. How far real spikes leak isn't known, only that 100 µm was enough in the sample.
 - Settings were tested one at a time. Two changed together weren't.
 - Compare has only seen simulated data. With kinds in runs it misses about half of clear EEG differences.
 - Event views have only seen simulated EEG and fMRI. Small EEG responses are often missed with 20 trials: one 0.8 times the noise was found a third of the time.

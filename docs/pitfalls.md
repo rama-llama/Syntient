@@ -13,4 +13,5 @@ Each of these went wrong once, and was measured. Read this before changing anyth
 - Shuffling labels isn't fair when trials of one kind come in runs. `runs_matter` allows for drift. Do the same in any new test on trials.
 - The error behind an fMRI effect comes from a limited number of waves. `glm.fit` counts them (Satterthwaite), or far-out p values are too small.
 - A setting's tested range comes from `python/measure/settings.py`. Change a method, and its settings need measuring again.
+- An electrode within `lfp.NEAR` (100 µm) picks up the neuron's own spikes, which look like following a rhythm at any frequency, even 2 Hz: all 37 unlinked neurons did. Never call one clear there, or when the distance is unknown. When a test compares with slid spikes, count the real ones among them when working out the usual size, or false alarms go from 5% to 7%.
 - The local server needs a long waiting line (`request_queue_size`). With Python's usual 5 it turned away 22% of requests under load, and the page never started.
