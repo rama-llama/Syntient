@@ -69,7 +69,7 @@ def one_recording(p, URL):
     # 1. Blank to begin with; nothing but what's asked for
     g = page()
     g.goto(URL)
-    expect(g.locator(".choice")).to_have_count(3)
+    expect(g.locator(".choice b")).to_have_text(["Neurons", "fMRI and EEG", "Your own files", "Build a simulation"])
     g.click(".choice >> nth=0")
     expect(g.locator(".start h2")).to_have_text("Your canvas is empty")
     assert ids(g) == [] and g.locator("#side").is_hidden() and g.locator(".wb-time").is_hidden()
@@ -591,11 +591,12 @@ if __name__ == "__main__":       # the parts don't depend on each other, so they
     sys.path.insert(0, str(Path(__file__).parent))
     from clean_part import cleaning
     from lfp_part import brain_waves
+    from lab_part import simulating, simulating_more
     from compare_part import comparing
     from events_part import event_files, events
     from spaces_part import workspaces
     from tuning_part import tuning
-    parts = (free_canvas, model_and_trust, one_recording, cables, data_modules, data_modules_more, free_canvas_more, appearance, looks, files, events, event_files, comparing, tuning, workspaces, cleaning, brain_waves)
+    parts = (free_canvas, model_and_trust, one_recording, cables, data_modules, data_modules_more, free_canvas_more, appearance, looks, files, events, event_files, comparing, tuning, workspaces, cleaning, brain_waves, simulating, simulating_more)
     wanted = [q for q in sys.argv[1:] if not Path(q).is_dir()]         # names of parts, to run only those
     with ProcessPoolExecutor(8) as pool:
         jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate(parts) if not wanted or part.__name__ in wanted]

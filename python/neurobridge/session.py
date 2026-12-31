@@ -3,7 +3,7 @@ import json
 import re
 from types import SimpleNamespace
 import numpy as np
-from . import clean, compare as versus, connect, events, evoked, glm, layout, lfp, messy, model, neurons, readers, sample, signal, sure
+from . import clean, compare as versus, connect, events, evoked, glm, lab, layout, lfp, messy, model, neurons, readers, sample, signal, sure
 
 BANDS = [("Delta", 1, 4), ("Theta", 4, 8), ("Alpha", 8, 13), ("Beta", 13, 30), ("Gamma", 30, 45)]
 DEFAULTS = dict(lo=0.01, hi=0.1, gsr=False, kind="correlation", density=0.1,
@@ -74,6 +74,13 @@ class Session:
         self._set_eeg(s["eeg"], s["fs"], s["channels"], [])
         self.events = dict(events=s["events"])
         self.simulated = self.together = True
+        return self.info()
+
+    def load_lab(self, plan=None, found=None):
+        """A simulation from the simulation lab, as if it had been recorded. See lab.simulate for what's in a plan."""
+        self.__init__()
+        self.neu, self.simulated = lab.recording(plan or dict(groups=[]), found), True
+        self.notes = list(self.neu["notes"])
         return self.info()
 
     def open(self, files, tr=None, fs=None, table="fmri", together=False):
@@ -417,6 +424,8 @@ class Session:
                 f, at = self.neu["lfp"], lfp.places(self.neu)
                 out["neu"]["lfp"] = dict(names=f["names"], depth=[None if f["depth"] is None else float(v) for v in (f["depth"] if f["depth"] is not None else f["names"])], fs=f["fs"], near=[q["near"] for q in at],
                                          clear=[q["clear"] for q in at], um=[[self._apart(u_, f, c) for c in range(len(f["names"]))] for u_ in u], close=lfp.NEAR, fast=lfp.FAST)
+        if self.neu and "empty" in self.neu:
+            out["lab"] = dict(empty=self.neu["empty"], silent=self.neu["silent"])
         if self.fmri and self.eeg:
             out["nearest"] = layout.nearest_electrode(self.fmri["xyz"], self.eeg["unit"])
         return out

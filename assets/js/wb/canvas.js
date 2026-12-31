@@ -1,11 +1,11 @@
 // The canvas: an empty space people add cards to, then move, resize, group and zoom as they like.
 // A card is one view with its own id, place and choices, so the same view can be open twice. The rules for moving things are in layout.js.
-import * as L from './layout.js?v=21';
-import { QUIET, clean, untie } from './choices.js?v=21';
-import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=21';
-import { FREE, SOURCE, below, isSource, isTool, link, recopy, relink, untangle } from './cables.js?v=21';
-import { PORT, PORT_OF } from './choices.js?v=21';
-import { createWires } from './wires.js?v=21';
+import * as L from './layout.js?v=22';
+import { QUIET, clean, untie } from './choices.js?v=22';
+import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=22';
+import { FREE, SOURCE, below, isSource, isTool, link, recopy, relink, untangle } from './cables.js?v=22';
+import { PORT, PORT_OF } from './choices.js?v=22';
+import { createWires } from './wires.js?v=22';
 
 const STORE = 'neurobridge.canvas.v2', OLD = 'neurobridge.canvas.v1', SNAP = 'neurobridge.snap', STEPS = [0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2], EDGE = 16;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -141,11 +141,13 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
 
   // -------------------------------------------------------- what people do
   function add(list, spotAt) {
-    const wanted = [].concat(list).filter(byView).slice(0, Math.max(0, L.MOST - viewItems().length)); if (!wanted.length) return void (viewItems().length >= L.MOST && say(`That’s ${L.MOST} modules, the most the canvas holds.`)); const before = shot(), none = !viewItems().length, fresh = [];
+    const wanted = [].concat(list).filter((v) => byView(v.view || v)).slice(0, Math.max(0, L.MOST - viewItems().length)); if (!wanted.length) return void (viewItems().length >= L.MOST && say(`That’s ${L.MOST} modules, the most the canvas holds.`)); const before = shot(), none = !viewItems().length, fresh = [];
     if (none && !phone()) { look = { x: EDGE, y: EDGE, z: 1 }; rest = null; pan(); } const from = rest || look, z = from.z, space = { x: Math.ceil((EDGE - from.x) / z / L.GRID) * L.GRID, y: Math.ceil((EDGE - from.y) / z / L.GRID) * L.GRID, w: room() / z };
     const src = L.bounds(items.filter(isSource)), clear = src && L.snap(src.x + src.w + L.ASIDE - L.MIN_W); if (src && clear > space.x && src.x < space.x + L.ASIDE) { space.w = Math.max(space.w - (clear - space.x), Math.min(1000, room())); space.x = clear; }   // keep the recording's column free, and rows 12 columns wide
     const all = L.bounds(items); if (all && all.y > space.y && all.y < space.y + root.clientHeight / z) space.y = L.snap(all.y);   // and don't start above what's already there
-    for (const v of wanted) { const q = byView(v), s = L.size(q.w, q.h, room() - (phone() || !src ? 0 : L.ASIDE)), id = L.newId(items, v), p = spotAt || L.spot([...items, ...Object.keys(groups).map((g) => L.frame(items, g))], s.w, s.h, space), i = { id, view: v, ...p, ...s, z: Math.max(0, ...items.map((k) => k.z)) + 1, set: {} }; spotAt = null; items = [...items, i]; build(i); fresh.push(id); }
+    const names = {};          // a part can be { view, as, set, from }: from says which others it's plugged into, by their `as`
+    for (const part of wanted) { const v = part.view || part, q = byView(v), s = L.size(q.w, q.h, room() - (phone() || !src ? 0 : L.ASIDE)), id = L.newId(items, v), p = spotAt || L.spot([...items, ...Object.keys(groups).map((g) => L.frame(items, g))], s.w, s.h, space), i = { id, view: v, ...p, ...s, z: Math.max(0, ...items.map((k) => k.z)) + 1, set: structuredClone(part.set || {}) }; if (part.as) names[part.as] = id; if (part.from) i.from = part.from; spotAt = null; items = [...items, i]; fresh.push(id); }
+    items = items.map((i) => (fresh.includes(i.id) && i.from ? { ...i, from: Object.fromEntries(Object.entries(i.from).map(([p, f]) => [p, names[f] || f])) } : i)); for (const id of fresh) build(items.find((i) => i.id === id));
     commit(before); changed(fresh); say(fresh.length === 1 ? `${cards.get(fresh[0]).name} added` : `${fresh.length} views added`);
     requestAnimationFrame(() => { if (phone()) return void cards.get(fresh[0])?.sec.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); if (none && fresh.length > 1) { if (!fresh.every((id) => whole(id))) fit(null, false); } else { rest ||= look; last = fresh; show(fresh); } });
   }
@@ -184,7 +186,7 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
   // Reconnects inputs: each is [card, input, where from], with null for the recording and 'off' for nothing. The views and "How sure?" are worked out again.
   function plug(list) {
     const before = shot(), ids = list.map(([id]) => id); for (const [id, port, to] of list) items = items.map((i) => (i.id === id ? relink(i, port, to) : i)); if (shot() === before) return; commit(before); redraw(ids); changed([]);
-    const [id, port, to] = list[0], c = cards.get(id), w = to === 'off' ? `Unplugged. ${c.my.lacks?.length ? `${c.name} has nothing to show until it’s connected.` : `${c.name} leaves that part out.`}` : wires.effect({ from: wires.origin(id, { id: port, kind: PORT[port].kind }) || id, to: id, port }); say(`${FREE[port] && !to ? `${c.name} uses ${FREE[port]} again` : w}${list[1] && list[1][2] === 'off' ? `. That input of ${cards.get(list[1][0]).name} is empty now.` : ''}`, 'Undo', undo);
+    const [id, port, to] = list[0], c = cards.get(id), w = !to && PORT[port].kind && ['current', 'synapse', 'cells'].includes(PORT[port].kind) ? 'Unplugged' : to === 'off' ? `Unplugged. ${c.my.lacks?.length ? `${c.name} has nothing to show until it’s connected.` : `${c.name} leaves that part out.`}` : wires.effect({ from: wires.origin(id, { id: port, kind: PORT[port].kind }) || id, to: id, port }); say(`${FREE[port] && !to ? `${c.name} uses ${FREE[port]} again` : w}${list[1] && list[1][2] === 'off' ? `. That input of ${cards.get(list[1][0]).name} is empty now.` : ''}`, 'Undo', undo);
   }
   // How modules look: [[card, style or null]], as one step
   function restyle(list) { const before = shot(), to = new Map(list); items = items.map((i) => { if (!to.has(i.id)) return i; const { style: _, ...set } = i.set, s = to.get(i.id); return { ...i, set: s ? { ...set, style: s } : set }; }); commit(before); redraw([...to.keys()]); changed([]); }

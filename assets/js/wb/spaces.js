@@ -1,14 +1,15 @@
 // Workspaces: several named canvases for each kind of recording, and sharing one as a file. Pure rules: nothing here touches the page.
 // A workspace is where the modules are, how they're connected and set, the side panel's settings, and where the panels sit.
 // A file never holds recording data, file names or folder paths, and nothing in one is ever run.
-import { clean, untie } from './choices.js?v=21';
-import { cleanFrom, isSource } from './cables.js?v=21';
-import { restore } from './layout.js?v=21';
+import { clean, untie } from './choices.js?v=22';
+import { cleanFrom, isSource } from './cables.js?v=22';
+import { RUN } from './lab.js?v=22';
+import { restore } from './layout.js?v=22';
 
-export const MOST = 20, KINDS = { neurons: 'neuron recordings', 'fmri+eeg': 'fMRI and EEG recordings', fmri: 'fMRI recordings', eeg: 'EEG recordings', mixed: 'neurons with a scan or EEG' };
+export const MOST = 20, KINDS = { neurons: 'neuron recordings', 'fmri+eeg': 'fMRI and EEG recordings', fmri: 'fMRI recordings', eeg: 'EEG recordings', mixed: 'neurons with a scan or EEG', lab: 'the simulation lab' };
 const num = (a, b) => (v) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b, flag = (v) => typeof v === 'boolean', one = (...all) => (v) => all.includes(v);
 // The side panel's settings that mean the same in any recording. Groupings are left out: they hold names from the file
-export const SETTINGS = { lo: num(0, 10), hi: num(0, 10), kind: one('correlation', 'partial'), density: num(2, 40), gsr: flag, eeg_lo: num(0, 1000), eeg_hi: num(0, 1000), reref: flag, evfrom: num(0.1, 5), evto: num(0.2, 10), evbase: one('0.2', '0.1', 'all', 'none'), evreject: num(0, 5000), motion: flag };
+export const SETTINGS = { lo: num(0, 10), hi: num(0, 10), kind: one('correlation', 'partial'), density: num(2, 40), gsr: flag, eeg_lo: num(0, 1000), eeg_hi: num(0, 1000), reref: flag, evfrom: num(0.1, 5), evto: num(0.2, 10), evbase: one('0.2', '0.1', 'all', 'none'), evreject: num(0, 5000), motion: flag, lab_seconds: one(...RUN.seconds.all.map(String)), lab_dt: one(...RUN.dt.all.map(String)), lab_seed: num(...RUN.seed.all) };
 export const PANELS = { side: one('left', 'right'), lists: one('left', 'right'), hidden: flag, bar: flag };
 export const usualPanels = () => ({ side: 'left', lists: 'right', hidden: false, bar: true });
 const only = (rules, raw) => Object.fromEntries(Object.entries(rules).filter(([k, ok]) => raw && typeof raw === 'object' && Object.hasOwn(raw, k) && ok(raw[k])).map(([k]) => [k, raw[k]]));

@@ -1,0 +1,904 @@
+[
+ {
+  "plan": {
+   "seconds": 0.4,
+   "dt": 0.1,
+   "seed": 3,
+   "groups": [
+    {
+     "name": "Neurons",
+     "model": "lif",
+     "n": 5,
+     "set": {
+      "C": 200.0,
+      "gL": 10.0,
+      "EL": -70.0,
+      "VT": -50.0,
+      "Vr": -60.0,
+      "ref": 2.0
+     },
+     "record": true
+    }
+   ],
+   "drives": [
+    {
+     "kind": "noisy",
+     "to": 0,
+     "name": "Input",
+     "stream": 1000,
+     "set": {
+      "mean": 300.0,
+      "sd": 200.0,
+      "tau": 5.0
+     }
+    },
+    {
+     "kind": "spikes",
+     "to": 0,
+     "name": "Input",
+     "stream": 1001,
+     "set": {
+      "rate": 2000.0,
+      "weight": 2.0,
+      "tau": 5.0,
+      "E": 0.0
+     }
+    },
+    {
+     "kind": "rhythm",
+     "to": 0,
+     "name": "Input",
+     "stream": 1002,
+     "set": {
+      "mean": 250.0,
+      "size": 100.0,
+      "hz": 8.0
+     }
+    },
+    {
+     "kind": "steps",
+     "to": 0,
+     "name": "Input",
+     "stream": 1003,
+     "set": {
+      "base": 0.0,
+      "top": 400.0,
+      "levels": 4.0,
+      "on": 200.0,
+      "every": 600.0
+     }
+    }
+   ],
+   "synapses": []
+  },
+  "spikes": [
+   587
+  ],
+  "hash": "63375432ac86f00d408d646324bf0ac854806c974c9fa82a7fee7277163012d9",
+  "weights": []
+ },
+ {
+  "plan": {
+   "seconds": 0.4,
+   "dt": 0.1,
+   "seed": 3,
+   "groups": [
+    {
+     "name": "Neurons",
+     "model": "adex",
+     "n": 5,
+     "set": {
+      "C": 281.0,
+      "gL": 30.0,
+      "EL": -70.6,
+      "VT": -50.4,
+      "Vr": -70.6,
+      "ref": 0.0,
+      "DT": 2.0,
+      "a": 4.0,
+      "b": 80.5,
+      "tw": 144.0,
+      "top": 20.0
+     },
+     "record": true
+    }
+   ],
+   "drives": [
+    {
+     "kind": "noisy",
+     "to": 0,
+     "name": "Input",
+     "stream": 1000,
+     "set": {
+      "mean": 900.0,
+      "sd": 200.0,
+      "tau": 5.0
+     }
+    },
+    {
+     "kind": "spikes",
+     "to": 0,
+     "name": "Input",
+     "stream": 1001,
+     "set": {
+      "rate": 2000.0,
+      "weight": 2.0,
+      "tau": 5.0,
+      "E": 0.0
+     }
+    },
+    {
+     "kind": "rhythm",
+     "to": 0,
+     "name": "Input",
+     "stream": 1002,
+     "set": {
+      "mean": 250.0,
+      "size": 100.0,
+      "hz": 8.0
+     }
+    },
+    {
+     "kind": "steps",
+     "to": 0,
+     "name": "Input",
+     "stream": 1003,
+     "set": {
+      "base": 0.0,
+      "top": 400.0,
+      "levels": 4.0,
+      "on": 200.0,
+      "every": 600.0
+     }
+    }
+   ],
+   "synapses": []
+  },
+  "spikes": [
+   232
+  ],
+  "hash": "30271d5bae76512cd1d83e86e17ec37c8254ff1e7529f18d0a751f902a67e0e3",
+  "weights": []
+ },
+ {
+  "plan": {
+   "seconds": 0.4,
+   "dt": 0.1,
+   "seed": 3,
+   "groups": [
+    {
+     "name": "Neurons",
+     "model": "izh",
+     "n": 5,
+     "set": {
+      "C": 100.0,
+      "k": 0.7,
+      "vr": -60.0,
+      "vt": -40.0,
+      "Vr": -50.0,
+      "ref": 0.0,
+      "a": 0.03,
+      "b": -2.0,
+      "d": 100.0,
+      "top": 35.0
+     },
+     "record": true
+    }
+   ],
+   "drives": [
+    {
+     "kind": "noisy",
+     "to": 0,
+     "name": "Input",
+     "stream": 1000,
+     "set": {
+      "mean": 200.0,
+      "sd": 200.0,
+      "tau": 5.0
+     }
+    },
+    {
+     "kind": "spikes",
+     "to": 0,
+     "name": "Input",
+     "stream": 1001,
+     "set": {
+      "rate": 2000.0,
+      "weight": 2.0,
+      "tau": 5.0,
+      "E": 0.0
+     }
+    },
+    {
+     "kind": "rhythm",
+     "to": 0,
+     "name": "Input",
+     "stream": 1002,
+     "set": {
+      "mean": 250.0,
+      "size": 100.0,
+      "hz": 8.0
+     }
+    },
+    {
+     "kind": "steps",
+     "to": 0,
+     "name": "Input",
+     "stream": 1003,
+     "set": {
+      "base": 0.0,
+      "top": 400.0,
+      "levels": 4.0,
+      "on": 200.0,
+      "every": 600.0
+     }
+    }
+   ],
+   "synapses": []
+  },
+  "spikes": [
+   312
+  ],
+  "hash": "8582c6e452c488aab5ca75e8ee07895d2e3d43b36e8c3f96933f7ce84051fc65",
+  "weights": []
+ },
+ {
+  "plan": {
+   "seconds": 0.4,
+   "dt": 0.05,
+   "seed": 3,
+   "groups": [
+    {
+     "name": "Neurons",
+     "model": "hh",
+     "n": 5,
+     "set": {
+      "C": 200.0,
+      "gNa": 24000.0,
+      "gK": 7200.0,
+      "gL": 60.0,
+      "ENa": 50.0,
+      "EK": -77.0,
+      "EL": -54.4,
+      "ref": 0.0
+     },
+     "record": true
+    }
+   ],
+   "drives": [
+    {
+     "kind": "noisy",
+     "to": 0,
+     "name": "Input",
+     "stream": 1000,
+     "set": {
+      "mean": 2000.0,
+      "sd": 200.0,
+      "tau": 5.0
+     }
+    },
+    {
+     "kind": "spikes",
+     "to": 0,
+     "name": "Input",
+     "stream": 1001,
+     "set": {
+      "rate": 2000.0,
+      "weight": 2.0,
+      "tau": 5.0,
+      "E": 0.0
+     }
+    },
+    {
+     "kind": "rhythm",
+     "to": 0,
+     "name": "Input",
+     "stream": 1002,
+     "set": {
+      "mean": 250.0,
+      "size": 100.0,
+      "hz": 8.0
+     }
+    },
+    {
+     "kind": "steps",
+     "to": 0,
+     "name": "Input",
+     "stream": 1003,
+     "set": {
+      "base": 0.0,
+      "top": 400.0,
+      "levels": 4.0,
+      "on": 200.0,
+      "every": 600.0
+     }
+    }
+   ],
+   "synapses": []
+  },
+  "spikes": [
+   162
+  ],
+  "hash": "c0a09e27e4ad3e14332f5f404a55e88e205f7d9ee9216c9d621636482dc6093b",
+  "weights": []
+ },
+ {
+  "plan": {
+   "seconds": 0.6,
+   "dt": 0.1,
+   "seed": 5,
+   "groups": [
+    {
+     "name": "Neurons",
+     "model": "lif",
+     "n": 40,
+     "set": {
+      "C": 200.0,
+      "gL": 10.0,
+      "EL": -70.0,
+      "VT": -50.0,
+      "Vr": -60.0,
+      "ref": 2.0
+     },
+     "record": true
+    },
+    {
+     "name": "Neurons",
+     "model": "adex",
+     "n": 10,
+     "set": {
+      "C": 100.0,
+      "gL": 30.0,
+      "EL": -70.6,
+      "VT": -50.4,
+      "Vr": -70.6,
+      "ref": 0.0,
+      "DT": 2.0,
+      "a": 4.0,
+      "b": 20.0,
+      "tw": 144.0,
+      "top": 20.0
+     },
+     "record": true
+    },
+    {
+     "name": "Neurons",
+     "model": "izh",
+     "n": 10,
+     "set": {
+      "C": 100.0,
+      "k": 0.7,
+      "vr": -60.0,
+      "vt": -40.0,
+      "Vr": -50.0,
+      "ref": 0.0,
+      "a": 0.03,
+      "b": -2.0,
+      "d": 100.0,
+      "top": 35.0
+     },
+     "record": true
+    }
+   ],
+   "drives": [
+    {
+     "kind": "noisy",
+     "to": 0,
+     "name": "Input",
+     "stream": 1000,
+     "set": {
+      "mean": 300.0,
+      "sd": 150.0,
+      "tau": 5.0
+     }
+    },
+    {
+     "kind": "steady",
+     "to": 1,
+     "name": "Input",
+     "stream": 1001,
+     "set": {
+      "mean": 900.0
+     }
+    },
+    {
+     "kind": "steps",
+     "to": 2,
+     "name": "Input",
+     "stream": 1002,
+     "set": {
+      "base": 0.0,
+      "top": 400.0,
+      "levels": 4.0,
+      "on": 200.0,
+      "every": 600.0
+     }
+    }
+   ],
+   "synapses": [
+    {
+     "pre": 0,
+     "post": 0,
+     "stream": 2000,
+     "set": {
+      "p": 0.1,
+      "weight": 0.8,
+      "delay": 1.5,
+      "tau": 5.0,
+      "E": 0.0,
+      "change": 0.0,
+      "U": 0.5,
+      "rec": 200.0,
+      "fac": 0.0,
+      "up": 0.01,
+      "down": 0.0105,
+      "tup": 20.0,
+      "tdown": 20.0,
+      "most": 2.0
+     }
+    },
+    {
+     "pre": 0,
+     "post": 1,
+     "stream": 2001,
+     "set": {
+      "p": 0.4,
+      "weight": 1.2,
+      "delay": 1.5,
+      "tau": 5.0,
+      "E": 0.0,
+      "change": 0.0,
+      "U": 0.5,
+      "rec": 200.0,
+      "fac": 0.0,
+      "up": 0.01,
+      "down": 0.0105,
+      "tup": 20.0,
+      "tdown": 20.0,
+      "most": 2.0
+     }
+    },
+    {
+     "pre": 1,
+     "post": 0,
+     "stream": 2002,
+     "set": {
+      "p": 0.5,
+      "weight": 4.0,
+      "delay": 1.5,
+      "tau": 10.0,
+      "E": -80.0,
+      "change": 0.0,
+      "U": 0.5,
+      "rec": 200.0,
+      "fac": 0.0,
+      "up": 0.01,
+      "down": 0.0105,
+      "tup": 20.0,
+      "tdown": 20.0,
+      "most": 2.0
+     }
+    },
+    {
+     "pre": 0,
+     "post": 2,
+     "stream": 2003,
+     "set": {
+      "p": 0.3,
+      "weight": 1.0,
+      "delay": 0.05,
+      "tau": 5.0,
+      "E": 0.0,
+      "change": 0.0,
+      "U": 0.5,
+      "rec": 200.0,
+      "fac": 0.0,
+      "up": 0.01,
+      "down": 0.0105,
+      "tup": 20.0,
+      "tdown": 20.0,
+      "most": 2.0
+     }
+    }
+   ]
+  },
+  "spikes": [
+   32,
+   531,
+   150
+  ],
+  "hash": "85ee56ca80477eae1b49c0f0e9628c6c2e231088cec30daa81bc6968c050042b",
+  "weights": [
+   138.40000000000003,
+   207.6,
+   820.0,
+   120.0
+  ]
+ },
+ {
+  "plan": {
+   "seconds": 0.6,
+   "dt": 0.1,
+   "seed": 5,
+   "groups": [
+    {
+     "name": "Neurons",
+     "model": "lif",
+     "n": 40,
+     "set": {
+      "C": 200.0,
+      "gL": 10.0,
+      "EL": -70.0,
+      "VT": -50.0,
+      "Vr": -60.0,
+      "ref": 2.0
+     },
+     "record": true
+    },
+    {
+     "name": "Neurons",
+     "model": "adex",
+     "n": 10,
+     "set": {
+      "C": 100.0,
+      "gL": 30.0,
+      "EL": -70.6,
+      "VT": -50.4,
+      "Vr": -70.6,
+      "ref": 0.0,
+      "DT": 2.0,
+      "a": 4.0,
+      "b": 20.0,
+      "tw": 144.0,
+      "top": 20.0
+     },
+     "record": true
+    },
+    {
+     "name": "Neurons",
+     "model": "izh",
+     "n": 10,
+     "set": {
+      "C": 100.0,
+      "k": 0.7,
+      "vr": -60.0,
+      "vt": -40.0,
+      "Vr": -50.0,
+      "ref": 0.0,
+      "a": 0.03,
+      "b": -2.0,
+      "d": 100.0,
+      "top": 35.0
+     },
+     "record": true
+    }
+   ],
+   "drives": [
+    {
+     "kind": "noisy",
+     "to": 0,
+     "name": "Input",
+     "stream": 1000,
+     "set": {
+      "mean": 300.0,
+      "sd": 150.0,
+      "tau": 5.0
+     }
+    },
+    {
+     "kind": "steady",
+     "to": 1,
+     "name": "Input",
+     "stream": 1001,
+     "set": {
+      "mean": 900.0
+     }
+    },
+    {
+     "kind": "steps",
+     "to": 2,
+     "name": "Input",
+     "stream": 1002,
+     "set": {
+      "base": 0.0,
+      "top": 400.0,
+      "levels": 4.0,
+      "on": 200.0,
+      "every": 600.0
+     }
+    }
+   ],
+   "synapses": [
+    {
+     "pre": 0,
+     "post": 0,
+     "stream": 2000,
+     "set": {
+      "p": 0.1,
+      "weight": 0.8,
+      "delay": 1.5,
+      "tau": 5.0,
+      "E": 0.0,
+      "change": 1.0,
+      "U": 0.5,
+      "rec": 200.0,
+      "fac": 100.0,
+      "up": 0.01,
+      "down": 0.0105,
+      "tup": 20.0,
+      "tdown": 20.0,
+      "most": 2.0
+     }
+    },
+    {
+     "pre": 0,
+     "post": 1,
+     "stream": 2001,
+     "set": {
+      "p": 0.4,
+      "weight": 1.2,
+      "delay": 1.5,
+      "tau": 5.0,
+      "E": 0.0,
+      "change": 1.0,
+      "U": 0.5,
+      "rec": 200.0,
+      "fac": 0.0,
+      "up": 0.01,
+      "down": 0.0105,
+      "tup": 20.0,
+      "tdown": 20.0,
+      "most": 2.0
+     }
+    },
+    {
+     "pre": 1,
+     "post": 0,
+     "stream": 2002,
+     "set": {
+      "p": 0.5,
+      "weight": 4.0,
+      "delay": 1.5,
+      "tau": 10.0,
+      "E": -80.0,
+      "change": 0.0,
+      "U": 0.5,
+      "rec": 200.0,
+      "fac": 0.0,
+      "up": 0.01,
+      "down": 0.0105,
+      "tup": 20.0,
+      "tdown": 20.0,
+      "most": 2.0
+     }
+    },
+    {
+     "pre": 0,
+     "post": 2,
+     "stream": 2003,
+     "set": {
+      "p": 0.3,
+      "weight": 1.0,
+      "delay": 0.05,
+      "tau": 5.0,
+      "E": 0.0,
+      "change": 1.0,
+      "U": 0.5,
+      "rec": 200.0,
+      "fac": 0.0,
+      "up": 0.01,
+      "down": 0.0105,
+      "tup": 20.0,
+      "tdown": 20.0,
+      "most": 2.0
+     }
+    }
+   ]
+  },
+  "spikes": [
+   36,
+   524,
+   150
+  ],
+  "hash": "517c8d71d7a742d60ba274dab765e7cc687c64505c2758ffc85e1656c98b22fd",
+  "weights": [
+   138.40000000000003,
+   207.6,
+   820.0,
+   120.0
+  ]
+ },
+ {
+  "plan": {
+   "seconds": 0.6,
+   "dt": 0.1,
+   "seed": 5,
+   "groups": [
+    {
+     "name": "Neurons",
+     "model": "lif",
+     "n": 40,
+     "set": {
+      "C": 200.0,
+      "gL": 10.0,
+      "EL": -70.0,
+      "VT": -50.0,
+      "Vr": -60.0,
+      "ref": 2.0
+     },
+     "record": true
+    },
+    {
+     "name": "Neurons",
+     "model": "adex",
+     "n": 10,
+     "set": {
+      "C": 100.0,
+      "gL": 30.0,
+      "EL": -70.6,
+      "VT": -50.4,
+      "Vr": -70.6,
+      "ref": 0.0,
+      "DT": 2.0,
+      "a": 4.0,
+      "b": 20.0,
+      "tw": 144.0,
+      "top": 20.0
+     },
+     "record": true
+    },
+    {
+     "name": "Neurons",
+     "model": "izh",
+     "n": 10,
+     "set": {
+      "C": 100.0,
+      "k": 0.7,
+      "vr": -60.0,
+      "vt": -40.0,
+      "Vr": -50.0,
+      "ref": 0.0,
+      "a": 0.03,
+      "b": -2.0,
+      "d": 100.0,
+      "top": 35.0
+     },
+     "record": true
+    }
+   ],
+   "drives": [
+    {
+     "kind": "noisy",
+     "to": 0,
+     "name": "Input",
+     "stream": 1000,
+     "set": {
+      "mean": 300.0,
+      "sd": 150.0,
+      "tau": 5.0
+     }
+    },
+    {
+     "kind": "steady",
+     "to": 1,
+     "name": "Input",
+     "stream": 1001,
+     "set": {
+      "mean": 900.0
+     }
+    },
+    {
+     "kind": "steps",
+     "to": 2,
+     "name": "Input",
+     "stream": 1002,
+     "set": {
+      "base": 0.0,
+      "top": 400.0,
+      "levels": 4.0,
+      "on": 200.0,
+      "every": 600.0
+     }
+    }
+   ],
+   "synapses": [
+    {
+     "pre": 0,
+     "post": 0,
+     "stream": 2000,
+     "set": {
+      "p": 0.1,
+      "weight": 0.8,
+      "delay": 1.5,
+      "tau": 5.0,
+      "E": 0.0,
+      "change": 2.0,
+      "U": 0.5,
+      "rec": 200.0,
+      "fac": 0.0,
+      "up": 0.01,
+      "down": 0.0105,
+      "tup": 20.0,
+      "tdown": 20.0,
+      "most": 2.0
+     }
+    },
+    {
+     "pre": 0,
+     "post": 1,
+     "stream": 2001,
+     "set": {
+      "p": 0.4,
+      "weight": 1.2,
+      "delay": 1.5,
+      "tau": 5.0,
+      "E": 0.0,
+      "change": 2.0,
+      "U": 0.5,
+      "rec": 200.0,
+      "fac": 0.0,
+      "up": 0.01,
+      "down": 0.0105,
+      "tup": 20.0,
+      "tdown": 20.0,
+      "most": 2.0
+     }
+    },
+    {
+     "pre": 1,
+     "post": 0,
+     "stream": 2002,
+     "set": {
+      "p": 0.5,
+      "weight": 4.0,
+      "delay": 1.5,
+      "tau": 10.0,
+      "E": -80.0,
+      "change": 0.0,
+      "U": 0.5,
+      "rec": 200.0,
+      "fac": 0.0,
+      "up": 0.01,
+      "down": 0.0105,
+      "tup": 20.0,
+      "tdown": 20.0,
+      "most": 2.0
+     }
+    },
+    {
+     "pre": 0,
+     "post": 2,
+     "stream": 2003,
+     "set": {
+      "p": 0.3,
+      "weight": 1.0,
+      "delay": 0.05,
+      "tau": 5.0,
+      "E": 0.0,
+      "change": 2.0,
+      "U": 0.5,
+      "rec": 200.0,
+      "fac": 0.0,
+      "up": 0.01,
+      "down": 0.0105,
+      "tup": 20.0,
+      "tdown": 20.0,
+      "most": 2.0
+     }
+    }
+   ]
+  },
+  "spikes": [
+   32,
+   531,
+   150
+  ],
+  "hash": "3a4a0e5aca61db62903e710f3b36a755b12c7bead8b5377a5292ec85f081d85f",
+  "weights": [
+   138.40000000000003,
+   207.83101502128983,
+   820.0,
+   119.87678487952691
+  ]
+ }
+]

@@ -35,7 +35,7 @@ Static site, no build step, ES modules.
 |---|---|---|
 | Analysis and file reading | `python/neurobridge/` | Python (NumPy, h5py): scientists can check and reuse it |
 | Same engine in the browser | `assets/js/wb/engine-worker.js` | Pyodide in a worker, so the page stays smooth |
-| Spike pairs, model neuron | `wasm/*.c` → `assets/js/wb/*.wasm` | C compiled to WebAssembly, for speed |
+| Spike pairs, model neuron, simulations | `wasm/*.c` → `assets/js/wb/*.wasm` | C compiled to WebAssembly, for speed |
 | Spikes, 3D brain | `spikes-gl.js`, `brain3d.js` | WebGL2 (GLSL), for many points at once |
 | Canvas, views, page | `assets/js/wb/app.js` and others | JavaScript |
 
@@ -44,6 +44,7 @@ Static site, no build step, ES modules.
 - `event-views.js`: what happens after events. The engine is `events.py` (reading and sorting, in the same shape as trials), `evoked.py` (EEG) and `glm.py` (fMRI). Session parts `ev`, `erp`, `glm`. Kinds of event travel by name (`my.ev`), never by number.
 - `clean-view.js`: EEG cleanup (`clean.py`, with `messy.py` as a recording whose brain signal is known). What it does travels as the setting `mend`. Order: line noise, bad electrodes, parts. Parts are numbered inside one split, so changing the first two clears the third.
 - `lfp-view.js`: spikes with brain waves (`lfp.py`). The `lfp` cable carries a channel (`chan`, -1 is the nearest clear one: read it with `chanOf`) and a rhythm (`hz`, 0 is the one followed most). `leaky` rhythms (near the neuron, or 50 Hz and up) are never called clear.
+- `lab.js` (rules, plans, starters), `lab-view.js` (its modules) and `lab-worker.js`: the simulation lab. `S.info.lab` is set, `from-neu` is the recorder and has inputs, and each run swaps the recording (`swap`) while the canvas stays. `wasm/lab.c` and `lab.py` must give the same spikes: change both, then run `test_lab.py --write`. What a part was told is `set.lab`.
 - `keys.js` (shortcuts), `spaces.js` (workspaces and their files) and `commands.js` (search) are pure rules, with `keys-panel.js` for changing shortcuts. A workspace file is refused if any field is unknown or odd, and never holds names from a recording: add a new per-recording choice to `TIED` in `choices.js`. A new action goes in `KEYS` and in `ACTS` (`canvas.js`) or `DO` (`app.js`).
 - `tune.js`: every analysis setting, with its tested range, as plain data. A card's changes are in `set.tune`. Read them with `my.tune('bin')`, and add `my.mark` to the name a result is kept under. A new setting needs measuring in `python/measure/settings.py` first (a test checks). `tune-panel.js` is its panel.
 - `compare-view.js`: Compare and What changed most? (`compare.py`). An input can take several kinds of cable (`any` in `PORT`): use `accepts` and `flowKind`, never `p.kind ===`. `changed` uses the results of the module above it.
@@ -69,9 +70,9 @@ Static site, no build step, ES modules.
 - The same view can be open many times. Find cards with `canvas.of('tuning')`, never by view name alone. Ids are `tuning`, `tuning-2`.
 - The canvas can be zoomed: turn pointer positions back into the drawing's own pixels (see `make` in `app.js`).
 - Layouts are saved in `neurobridge.canvas.v2`. The older `v1` is converted when needed and never deleted. Saved data is checked in `layout.js` and `choices.js`: add any new choice to `VALID` there.
-- Module, style and picture addresses end in `?v=21`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module, style and picture addresses end in `?v=22`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
-- After editing `wasm/*.c`, run `sh wasm/build.sh` (needs clang and wasm-ld) and commit the `.wasm` files.
+- After editing `wasm/*.c`, run `sh wasm/build.sh` with its name (needs clang and wasm-ld) and commit that `.wasm` file.
 - **Looks never change a result.** A card's look is in `set.style`. `P.styled` swaps `ink`, line widths and color maps while that card draws. An up-and-down axis must use `upright`, so a cut axis is always said, in the module, pictures and exports.
 - Ready-made themes change only the frame and main button, never the data colors. Anything from storage or a theme file goes through `clean` or `cleanStyle`. Colors in a panel that is still being dragged are in `T.shown` or `card.trying`.
 - Text sizes are `calc(15px * var(--text))`. A plain `px` size ignores the text size setting.
@@ -97,6 +98,7 @@ python3 python/tests/test_events.py      # numpy, scipy
 python3 python/tests/test_compare.py     # numpy, scipy
 python3 python/tests/test_clean.py       # numpy, scikit-learn
 python3 python/tests/test_lfp.py         # numpy, scipy, h5py
+python3 python/tests/test_lab.py         # numpy, scipy
 node --test tests/*.test.mjs             # Node only
 python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses the GPU on a Mac
 ```
@@ -113,7 +115,7 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
 - Patchbay step 2a: the free canvas. Move, zoom, align, group, lock, collapse, duplicate and undo, choices kept with each card, and a phone layout
 - Patchbay step 3a: eight themes, a theme editor with warnings and fixes, theme files, and a look for each module.
-- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most? Item 3, settings, chart styles and log axes. Item 4, command bar, shortcuts, workspaces, movable panels. Item 5, EEG cleanup. Item 6, spikes with brain waves (4 views)
+- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most? Item 3, settings, chart styles and log axes. Item 4, command bar, shortcuts, workspaces, movable panels. Item 5, EEG cleanup. Item 6, spikes with brain waves (4 views). Item 7, simulation lab
 - Patchbay step 2b: cables. fMRI and EEG filters, stretches of time and trial types, each with its own kept results. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
 
 **On the `accounts` branch, not merged**
