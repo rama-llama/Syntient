@@ -1,7 +1,7 @@
 // Draws the ports and cables, and lets people reconnect them: by dragging, or by pressing a port and choosing from a list.
 // The rules are in cables.js. A cable is drawn only where data really flows, so an input that nothing reaches has none.
-import * as K from './cables.js?v=11';
-import { el, menu, phone } from './menus.js?v=11';
+import * as K from './cables.js?v=12';
+import { el, menu, phone } from './menus.js?v=12';
 
 const NS = 'http://www.w3.org/2000/svg', KEY = 'neurobridge.cables', SHOW = [['all', 'All of them'], ['picked', 'Only the selected module’s'], ['none', 'None']];
 const svg = (tag, cls) => { const n = document.createElementNS(NS, tag); n.setAttribute('class', cls); return n; };
@@ -43,18 +43,19 @@ export function createWires({ plane, root, cards, get, data, carries, used, plug
 
   // --------------------------------------------------------------- cables
   const cable = (into, tone) => { const g = svg('g', 'wire'), shade = svg('path', 'shade'), line = svg('path', 'line'); g.style.setProperty('--tone', `var(--${tone})`); g.append(shade, line); into.append(g); return { g, d: '', set(d) { if (d === this.d) return; this.d = d; shade.setAttribute('d', d); line.setAttribute('d', d); } }; };
+  let hang = 1;           // how much cables hang, from the theme
   let pulled = null;      // the cable being held, as "card:port"
   // Runs on every move, so it only touches cables that changed
   function draw() {
     if (phone()) return; const seen = new Set(), on = picked(), used = new Set(), others = [...cards.values()].filter((c) => !K.isSource(c.item)).map((c) => ({ id: c.id, x: c.item.x, y: c.item.y, w: c.item.w, outs: (made.get(c.id)?.list || []).filter((p) => p.side === 'out').map((p) => place(c.id, 'out', p.id)[1]) }));
     for (const c of cards.values()) for (const p of made.get(c.id)?.list || []) {
       if (p.side === 'out' || !flows(c.id, p)) continue; const key = `${c.id}:${p.id}`, from = origin(c.id, p), a = place(from, 'out', p.kind), b = place(c.id, 'in', p.id); if (!a || !b || key === pulled) continue;
-      seen.add(key); used.add(`${from}:${p.kind}`); let w = drawn.get(key); if (!w) { w = cable(back, p.tone); w.g.dataset.kind = p.kind; w.g.dataset.to = c.id; w.g.dataset.port = p.id; drawn.set(key, w); } if (w.from !== from) { w.from = from; w.g.dataset.from = from; } w.set(K.route(...a, ...b, others.filter((o) => o.id !== from && o.id !== c.id), ins(c.id).findIndex((q) => q.id === p.id))); w.g.classList.toggle('on', on.has(c.id) || on.has(from));
+      seen.add(key); used.add(`${from}:${p.kind}`); let w = drawn.get(key); if (!w) { w = cable(back, p.tone); w.g.dataset.kind = p.kind; w.g.dataset.to = c.id; w.g.dataset.port = p.id; drawn.set(key, w); } if (w.from !== from) { w.from = from; w.g.dataset.from = from; } w.set(K.route(...a, ...b, others.filter((o) => o.id !== from && o.id !== c.id), ins(c.id).findIndex((q) => q.id === p.id), hang)); w.g.classList.toggle('on', on.has(c.id) || on.has(from));
     }
     for (const [k, w] of drawn) if (!seen.has(k)) { w.g.remove(); drawn.delete(k); }
     for (const c of cards.values()) made.get(c.id)?.all.forEach((b) => { if (b.dataset.side === 'out') b.classList.toggle('idle', !used.has(`${c.id}:${b.dataset.kind}`)); });     // an output that feeds nothing is drawn small
   }
-  function update() { root.dataset.cables = show; for (const id of made.keys()) if (!cards.has(id)) made.delete(id); for (const c of cards.values()) { ports(c); feeds(c); } draw(); }
+  function update() { hang = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hang')); if (!Number.isFinite(hang)) hang = 1; root.dataset.cables = show; for (const id of made.keys()) if (!cards.has(id)) made.delete(id); for (const c of cards.values()) { ports(c); feeds(c); } draw(); }
 
   // --------------------------------------------------- the same, in words
   // On a phone there are no cables, so each module says where its data comes from
@@ -108,7 +109,7 @@ export function createWires({ plane, root, cards, get, data, carries, used, plug
       move(dx, dy, m) {
         const on = under(m), home = held && on?.[0] === c.id; clear(); goal = null; why = ''; let end = spot(m);
         if (on && !(from && on[0] === from.id && !on[1])) { const r = judge(...on); why = r.why || ''; if (r.to) { goal = r; const [id, side, q] = from ? [r.to, 'in', r.port] : [r.from, 'out', p.kind]; end = place(id, side, q); made.get(id).all.find((b) => b.dataset.side === side && b.dataset.port === q).classList.add('goal'); cards.get(id).sec.classList.add('goal'); } }
-        loose.set(from ? K.curve(...fixed, ...end) : K.curve(...end, ...fixed));
+        loose.set(from ? K.curve(...fixed, ...end, hang) : K.curve(...end, ...fixed, hang));
         hint(goal ? esc(home && goal.port === p.id ? 'Leave it plugged in here' : effect(goal)) : why ? `<b>Can’t connect.</b> ${esc(why)}` : held ? 'Let go here to unplug it' : null, m);
       },
       end(ok, on) {

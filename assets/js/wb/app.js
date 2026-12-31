@@ -1,18 +1,21 @@
-import { startEngine } from './engine.js?v=11';
-import { Brain3D } from './brain3d.js?v=11';
-import * as P from './panels.js?v=11';
-import * as U from './neurons.js?v=11';
-import * as W from './model-views.js?v=11';
-import * as H from './sure.js?v=11';
-import { loadModel } from './model.js?v=11';
-import { loadPairs } from './pairs.js?v=11';
-import { createCanvas } from './canvas.js?v=11';
-import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=11';
-import { KIND, inputs } from './cables.js?v=11';
-import { createRuns } from './runs.js?v=11';
-import { closeMenu, el, phone } from './menus.js?v=11';
-import { SKETCH } from './sketches.js?v=11';
-import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=11';
+import { startEngine } from './engine.js?v=12';
+import { Brain3D } from './brain3d.js?v=12';
+import * as P from './panels.js?v=12';
+import * as U from './neurons.js?v=12';
+import * as W from './model-views.js?v=12';
+import * as H from './sure.js?v=12';
+import { loadModel } from './model.js?v=12';
+import { loadPairs } from './pairs.js?v=12';
+import { createCanvas } from './canvas.js?v=12';
+import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=12';
+import { KIND, inputs } from './cables.js?v=12';
+import { createRuns } from './runs.js?v=12';
+import { closeMenu, el, phone } from './menus.js?v=12';
+import { SKETCH } from './sketches.js?v=12';
+import { closePanel, panelKind, syncPanel } from './panel.js?v=12';
+import { INK, lookPanel } from './look-panel.js?v=12';
+import { themes } from './theme-panel.js?v=12';
+import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const { esc, num, clock } = P;
@@ -143,7 +146,7 @@ const VIEWS = [
   { id: 'spectro', kind: E, title: 'EEG spectrogram', ask: 'Which rhythms come and go?', w: 6, h: 2, p: P.spectro, uses: ['elec', 'band', 'eeg'], clock: true, help: 'Time runs across and frequency runs up. Brighter means stronger. Dashed lines mark the chosen rhythm.' },
   { id: 'scalp', kind: E, title: 'Scalp map', ask: 'Where on the head is this rhythm strongest?', w: 3, h: 3, p: P.scalp, bar: scalpBar, foot: scalpFoot, uses: ['elec', 'band', 'eeg'], clock: true, help: 'The head from above, nose at the top. Colours between electrodes are filled in. The strongest spot isn’t always right above the source.' },
   { id: 'traces', kind: E, title: 'EEG recording', ask: 'What do the raw brain waves look like?', w: 6, h: 3, p: P.traces, sub: () => '10 seconds around the time below', uses: ['elec', 'eeg'], clock: true, help: 'Voltage at every electrode. Big swings at the front are usually eye blinks.' },
-  { id: 'psd', kind: E, title: 'Power spectrum', ask: 'Which rhythms are strongest overall?', w: 3, h: 3, p: P.psd, foot: (my) => el('span', { innerHTML: `<i class="key" style="background:var(--eeg)"></i>${esc(elecName(my))} <i class="key" style="background:var(--plot-axis)"></i>all electrodes, µV²/Hz` }), uses: ['elec', 'band', 'eeg'], help: 'How strong each frequency is. A bump above the falling line is a real rhythm, such as alpha near 10 Hz.' },
+  { id: 'psd', kind: E, title: 'Power spectrum', ask: 'Which rhythms are strongest overall?', w: 3, h: 3, p: P.psd, foot: (my) => el('span', { className: 'keys', innerHTML: `<i class="key" style="background:var(--eeg)"></i>${esc(elecName(my))} <i class="key" style="background:var(--plot-axis)"></i>all electrodes, µV²/Hz` }), uses: ['elec', 'band', 'eeg'], help: 'How strong each frequency is. A bump above the falling line is a real rhythm, such as alpha near 10 Hz.' },
   { id: 'bold', kind: TOOL, of: F, title: 'fMRI filter', ask: 'Which speeds of change should the scan keep?', tone: 'fmri', w: 3, h: 2.5, custom: filterPanel, uses: [], help: 'Plug its right side into an fMRI view, and that view uses only what gets through. Two filters can feed two copies of the same view, to compare them side by side. Narrow ranges leave fewer independent waves, so links become less certain.' },
   { id: 'waves', kind: TOOL, of: E, title: 'EEG filter', ask: 'Which frequencies should the EEG keep?', tone: 'eeg', w: 3, h: 2.5, custom: filterPanel, uses: [], help: 'Plug its right side into an EEG view, and everything that view shows and checks uses only what gets through. Rhythms outside the range are marked as filtered out.' },
   { id: 'stretch', kind: TOOL, title: 'Time stretch', ask: 'What if only part of the recording is used?', tone: 'text-2', w: 3, h: 2.5, custom: stretchPanel, uses: [], help: 'Choose where to start and stop, then plug its right side into the time input of another module. That module is worked out again from that stretch alone. Shorter stretches give less certain answers. Views that draw the whole recording along a time axis don’t take one.' },
@@ -185,7 +188,7 @@ const linked = (c, k) => c.my.via(k)?.act.card, special = (c, k) => k in c.my.ow
 const detail = (c, all = true) => (S.info ? [...takes(c).filter((k) => ABOUT[c.q.id]?.includes(k) || special(c, k)).map((k) => NAME[k](c.my[k])), ...(!all || isTool(c.q.id) ? [] : through(c.my, uses(c))), c.q.sub?.(c.my)].filter(Boolean).join(', ') : '');
 // Which kinds of data a card really gets, for the filters it should mention
 const uses = (c) => [...plugsOf(c).filter((p) => ['fmri', 'eeg'].includes(p.kind) && c.my.on(p.id)).map((p) => p.kind), 'time'];
-const looking = (c) => (c.my.lacks.length ? [`Not connected: nothing is plugged into ${c.my.lacks.join(' or ')}`] : takes(c).map((k) => `${LABEL[k]}: ${NAME[k](c.my[k])}${linked(c, k) ? ` (from ${linked(c, k).name})` : k in c.my.own ? ' (its own choice)' : ''}`).concat(isTool(c.q.id) ? [`Set to: ${c.q.id === 'stretch' ? carries(c, 'time') : through(c.my, [FILTERS[c.q.id].kind])[0]}`] : through(c.my, uses(c)).map((t) => `Used only: ${t}`)).concat(c.my.up('type') ? [`Trial type: ${carries(c.my.up('type').act.card, 'type')} (from ${c.my.up('type').act.card.name})`] : c.q.id === 'tuning' && c.my.own.cond ? [`Trial type chosen: ${carries(c, 'type')}`] : []).concat(windowed().includes(c) ? [`Links from the 60 seconds around ${clock(S.t)}`] : [])).concat(plugsOf(c).filter((p) => !p.need && !c.my.on(p.id)).map((p) => `${p.name}: not plugged in`)).join('; ');
+const looking = (c) => (c.my.lacks.length ? [`Not connected: nothing is plugged into ${c.my.lacks.join(' or ')}`] : takes(c).map((k) => `${LABEL[k]}: ${NAME[k](c.my[k])}${linked(c, k) ? ` (from ${linked(c, k).name})` : k in c.my.own ? ' (its own choice)' : ''}`).concat(isTool(c.q.id) ? [`Set to: ${c.q.id === 'stretch' ? carries(c, 'time') : through(c.my, [FILTERS[c.q.id].kind])[0]}`] : through(c.my, uses(c)).map((t) => `Used only: ${t}`)).concat(c.my.up('type') ? [`Trial type: ${carries(c.my.up('type').act.card, 'type')} (from ${c.my.up('type').act.card.name})`] : c.q.id === 'tuning' && c.my.own.cond ? [`Trial type chosen: ${carries(c, 'type')}`] : []).concat(windowed().includes(c) ? [`Links from the 60 seconds around ${clock(S.t)}`] : [])).concat(plugsOf(c).filter((p) => !p.need && !c.my.on(p.id)).map((p) => `${p.name}: not plugged in`)).concat(c.limits || []).join('; ');
 // The drop-downs at the top of a card's ⋯ menu
 function picks(c) {
   const { my, q } = c, only = (k, label, options) => ({ label, value: my[k], options, set: (v) => my.act.set({ [k]: v }) });
@@ -239,7 +242,7 @@ const elecName = (my) => (my.elec >= 0 && S.info.eeg ? S.info.eeg.names[my.elec]
 
 function legend(kind, a, b, label) { return el('span', { className: 'lg', innerHTML: `<span>${a}</span><i style="background:linear-gradient(90deg,${ramp(kind)})"></i><span>${b}</span> <span>${label}</span>` }); }
 function netLegend(my) { const f = my.res.fmri; return el('span', { className: 'nets', innerHTML: f.nets.map((n, i) => `<span><i class="key" style="background:${netCss(i, f.nets)}"></i>${esc(n)}</span>`).join('') }); }
-function signalFoot(my) { return el('span', { innerHTML: `<i class="key" style="background:var(--fmri)"></i>fMRI, ${esc(S.info.fmri.names[my.region] || '')}` + (my.both ? ` <i class="key" style="background:var(--eeg)"></i>expected from ${esc(elecName(my))} ${S.res.eeg.bands[my.band].name.toLowerCase()} power` : '') + ', in SD' }); }
+function signalFoot(my) { return el('span', { className: 'keys', innerHTML: `<i class="key" style="background:var(--fmri)"></i>fMRI, ${esc(S.info.fmri.names[my.region] || '')}` + (my.both ? ` <i class="key" style="background:var(--eeg)"></i>expected from ${esc(elecName(my))} ${S.res.eeg.bands[my.band].name.toLowerCase()} power` : '') + ', in SD' }); }
 function seg(label, items, get, set) {
   const g = el('div', { className: 'seg', role: 'group', ariaLabel: label });
   for (const [k, t] of items) { const b = el('button', { type: 'button', textContent: t }); b.onclick = () => set(k); b.dataset.k = k; g.append(b); }
@@ -306,13 +309,15 @@ function linksPanel({ my }, body) {
 }
 
 function make(card, body, head, sub) {
-  const { q, my } = card; let v;
+  const { q, my } = card, limits = el('p', { className: 'limits', hidden: true }), note = el('p', { className: 'noted', hidden: true }); let v;
+  // What the module's own look leaves out of the picture, such as values above the top of the axis. It's always said.
+  card.limits = []; const tell = (list) => { if (list.join() === card.limits.join()) return; card.limits = list; limits.textContent = list.join(' '); limits.hidden = !list.length; };
   if (q.custom) v = q.custom(card, body, head);
   else {
     const p = Object.create(q.p), c = el('canvas', { className: 'fill' }), wrap = el('div', { className: 'canvas-wrap' }, c), foot = el('div', { className: 'foot' }); p.my = my;
     c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${card.name}. ${q.ask}`); body.append(wrap); if (q.foot) body.append(foot);
     const bar = q.bar?.(my); if (bar) head.append(bar);
-    const draw = () => { const d = p.px = (devicePixelRatio || 1) * card.sharp, W = c.clientWidth, H = c.clientHeight; if (!W || !H || !S.res || my.hold) return; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); p.draw(g, W, H); };
+    const draw = () => { const d = p.px = (devicePixelRatio || 1) * card.sharp, W = c.clientWidth, H = c.clientHeight; if (!W || !H || !S.res || my.hold) return; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); tell(P.styled(my, () => p.draw(g, W, H))); };
     // The canvas may be zoomed, so the pointer is turned back into the drawing's own pixels
     const at = (e) => { const r = c.getBoundingClientRect(), k = c.clientWidth / r.width || 1; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k, c.clientWidth, c.clientHeight]; }, scrub = p.scrub || ['signal', 'spectro'].includes(q.id);
     let down = null; if (p.drag) c.style.cursor = 'grab';
@@ -326,9 +331,11 @@ function make(card, body, head, sub) {
     v = { full() { if (!q.ok()) return; bar?.sync(); if (q.foot) foot.replaceChildren(q.foot(my, p)); draw(); }, draw, time: q.id === 'slices' ? () => { if (my.map === 'now') draw(); } : q.id === 'scalp' ? () => { if (my.scalp === 'now') draw(); } : q.id === 'matrix' || !q.clock ? undefined : draw, png: () => c, gone: () => size.disconnect() };
   }
   // With nothing plugged into an input it needs, or results that aren't ready, a card says so. It never shows an old answer
-  const none = el('div', { className: 'unplugged', hidden: true }, el('p')), idle = () => !!my.hold; body.append(none); const { full, draw, time, png } = v;
-  v.full = () => { if (!S.res) return; const why = isTool(q.id) ? null : my.hold; none.hidden = !why; card.sec.classList.toggle('idle', !!why); if (why) none.firstChild.textContent = why.text; if (!why) full(); sub.textContent = why?.level === 'off' ? '' : detail(card, false); };
-  if (draw) v.draw = () => { if (!idle()) draw(); }; if (time) v.time = () => { if (!idle()) time(); }; if (png) v.png = () => { if (idle()) throw new Error('There’s no picture yet. The module says why.'); return png(); }; return v;
+  const none = el('div', { className: 'unplugged', hidden: true }, el('p')), idle = () => !!my.hold; body.append(limits, note, none); const { full, draw, time, png } = v, own = (fn) => { const list = P.styled(my, fn); if (q.custom) tell(list); };
+  // The module's own colors, for its words and legends. Its ports and cables keep the color of their data
+  function dress() { const s = my.style || {}; for (const [k, name] of Object.entries(INK)) if (s.colors?.[k]) body.style.setProperty(name, s.colors[k]); else body.style.removeProperty(name); note.textContent = s.note || ''; note.hidden = !s.note; card.sec.classList.toggle('no-legend', s.legend === false); card.sec.classList.toggle('mark-only', s.sure === 'mark'); }
+  v.full = () => { if (!S.res) return; const why = isTool(q.id) ? null : my.hold; none.hidden = !why; card.sec.classList.toggle('idle', !!why); if (why) none.firstChild.textContent = why.text; dress(); if (!why) own(full); else tell([]); sub.textContent = why?.level === 'off' ? '' : detail(card, false); };
+  if (draw) v.draw = () => { if (!idle()) own(draw); }; if (time) v.time = () => { if (!idle()) own(time); }; if (png) v.png = () => { if (idle()) throw new Error('There’s no picture yet. The module says why.'); return png(); }; return v;
 }
 
 // Which parts of the analysis a card rests on
@@ -373,7 +380,7 @@ function changed(fresh) {
   document.body.classList.toggle('plain', !$('side').querySelector(':scope > :is(section, details):not([hidden])')); document.querySelector('.wb-time').hidden = !on.some(({ q }) => q.clock);
   const pairs = uses.has('mate'); if (pairs !== S.showMate) { S.showMate = pairs; if (S.res) canvas.of('raster').forEach((c) => c.v.full()); } if (S.res) pickMate(); if (S.res) wantRuns();
   canvas.cards.forEach(({ sec }) => { if (!sec.dataset.seen) { sec.dataset.seen = '1'; watch.observe(sec); } }); start(); gallery(); viewBar();
-  if (!S.res) return; fresh.forEach((id) => canvas.cards.get(id)?.v.full()); sidebar(); want(); wantModel(); wantEeg(); wantWindow();
+  if (!S.res) return; fresh.forEach((id) => canvas.cards.get(id)?.v.full()); sidebar(); want(); wantModel(); wantEeg(); wantWindow(); if (panelKind() === 'look') syncPanel();
 }
 // The bottom bar: a button for each view opened for this recording, to take it off the canvas or bring it back
 let known = [];
@@ -473,7 +480,7 @@ const kindOf = (i) => (i.neu && (i.fmri || i.eeg) ? 'mixed' : i.neu ? 'neurons' 
 // Start on a neuron with something to show: the most selective one, or the busiest
 function firstNeuron() { const r = S.res.neu, t = r.tuning; let b = 0, m = -1; r.rate.forEach((v, u) => { const k = t?.p && t.q[u] < 0.05 ? 1000 + t.select[u] * Math.log(v + 1) : v; if (k > m) { m = k; b = u; } }); S.unit = b; S.mate = -1; S.touched = false; S.hand = null; }
 async function show(info) {
-  S.info = info; S.t = 0; stop(); if (canvas.big) canvas.enlarge(canvas.big); S.base = S.recs = S.res = null; S.runs.clear();
+  if (panelKind() === 'look') closePanel(false); S.info = info; S.t = 0; stop(); if (canvas.big) canvas.enlarge(canvas.big); S.base = S.recs = S.res = null; S.runs.clear();
   S.duration = Math.max(info.fmri ? info.fmri.volumes * info.fmri.tr : 0, info.eeg?.seconds || 0, info.neu?.duration || 0); $('time').max = S.duration; $('time').step = S.duration > 600 ? 1 : 0.1;
   const opts = (names) => names.map((n, i) => new Option(n, i));
   $('offset-row').hidden = !info.together;
@@ -496,14 +503,15 @@ function note(m) { passing = false; const n = $('notes'), a = Array.isArray(m) ?
 // ------------------------------------------------------------------- export
 function save(name, data, type) { const a = el('a', { href: URL.createObjectURL(new Blob([data], { type })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 function savePng(card) {
-  const { q, my, v } = card, c = v.png(), about = detail(card);
-  const o = document.createElement('canvas'), g = o.getContext('2d'), k = c.width / (c.clientWidth || c.width), cs = getComputedStyle(document.documentElement), how = H.verdict(q.id, my), font = cs.getPropertyValue('--sans'), small = `${13 * k}px ${font}`, lines = [];
-  g.font = small;
-  if (how && how.level !== 'wait') for (const w of `How sure? ${how.name}. ${how.say}`.split(' ')) { const s = lines.length ? `${lines.at(-1)} ${w}` : w; if (lines.length && g.measureText(s).width <= c.width - 24 * k) lines[lines.length - 1] = s; else lines.push(w); }
-  o.width = c.width; o.height = c.height + (34 + (lines.length && 10 + 16 * lines.length)) * k; // setting the size clears the font
-  g.fillStyle = cs.getPropertyValue('--surface'); g.fillRect(0, 0, o.width, o.height); g.fillStyle = cs.getPropertyValue('--plot'); g.fillRect(0, 34 * k, c.width, c.height); g.drawImage(c, 0, 34 * k); g.fillStyle = cs.getPropertyValue('--ink'); g.font = `600 ${15 * k}px ${font}`;
-  g.fillText(`${q.title}${about ? `, ${about}` : ''}${S.info.simulated ? ' (simulated data)' : ''}`, 12 * k, 22 * k); g.font = small; g.fillStyle = cs.getPropertyValue('--text-2');
-  lines.forEach((s, i) => g.fillText(s, 12 * k, c.height + (34 + 16 * (i + 1)) * k));
+  const { q, my, v } = card, c = v.png(), about = detail(card), own = my.style?.title;
+  const o = document.createElement('canvas'), g = o.getContext('2d'), k = c.width / (c.clientWidth || c.width), cs = getComputedStyle(document.documentElement), how = H.verdict(q.id, my), font = cs.getPropertyValue('--sans'), size = +cs.getPropertyValue('--text') || 1, big = `600 ${15 * k * size}px ${font}`, small = `${13 * k * size}px ${font}`, row = 16 * k * size, top = 19 * k * size;
+  // Words are broken over as many lines as they need, so nothing falls off the edge, least of all that the data are simulated
+  const wrap = (type, t) => { g.font = type; const out = []; let s = ''; for (const w of t.split(/\s+/)) { const n = s ? `${s} ${w}` : w; if (s && g.measureText(n).width > c.width - 24 * k) { out.push(s); s = w; } else s = n; } return [...out, s]; };
+  const head = wrap(big, `${own ? `${own} (${q.title})` : q.title}${about ? `, ${about}` : ''}${S.info.simulated ? ' (simulated data)' : ''}`), lines = [my.style?.note, card.limits.join(' '), how && how.level !== 'wait' && `How sure? ${how.name}. ${how.say}`].filter(Boolean).flatMap((t) => wrap(small, t)), y = 15 * k + top * head.length;
+  o.width = c.width; o.height = Math.round(c.height + y + (lines.length && 10 * k + row * lines.length)); // setting the size clears the font
+  g.fillStyle = cs.getPropertyValue('--surface'); g.fillRect(0, 0, o.width, o.height); g.fillStyle = cs.getPropertyValue('--plot'); g.fillRect(0, y, c.width, c.height); g.drawImage(c, 0, y); g.fillStyle = cs.getPropertyValue('--ink'); g.font = big;
+  head.forEach((s, i) => g.fillText(s, 12 * k, 3 * k + top * (i + 1))); g.font = small; g.fillStyle = cs.getPropertyValue('--text-2');
+  lines.forEach((s, i) => g.fillText(s, 12 * k, c.height + y + row * (i + 1)));
   o.toBlob((b) => save(`neurobridge_${card.id}.png`, b, 'image/png'));
 }
 // Every different set of results the cards use, the side panel's first: { settings, words, recs }. kinds: which parts of the settings matter.
@@ -520,9 +528,11 @@ function script(whole = true) {
   const own = (x) => Object.entries(x).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(S.base[k])).map(([k, v]) => `${JSON.stringify(k)}: ${py(v)}`).join(', '), more = [['fmri', 'eeg', 'coupling'], ['neu']].flatMap((parts) => sets(parts).slice(1).map((q) => ({ ...q, names: tables(q.recs, parts.filter((k) => q.recs[k] !== S.recs[k])) }))).filter((q) => q.names.length);
   return `"""Repeats this NeuroBridge analysis. Needs Python 3 and NumPy${S.info.neu && !S.info.simulated ? ' (and h5py for .nwb files)' : ''}.\nRun it from the "python" folder of https://github.com/rama-llama/Syntient"""\nfrom neurobridge import Session\n\ns = Session()\n${load}\nsettings = dict(\n${args}\n)\nr = s.analyze(**settings)\n${moduleNotes()}for name in ${JSON.stringify(tables(S.recs, ['fmri', 'eeg', 'coupling', 'neu']))}:\n    with open(name + ".csv", "w") as f:\n        f.write(s.table(name)["text"])\n    print("Saved", name + ".csv")\n${more.length ? `\n# The same again for modules with a filter or a stretch of time plugged in\nfor label, change, names in [${more.map((q) => `(${JSON.stringify(slug(q.words))}, {${own(q.settings)}}, ${JSON.stringify(q.names)})`).join(',\n                             ')}]:\n    for name in names:\n        with open(f"{name}_{label}.csv", "w") as f:\n            f.write(s.table(name, {**settings, **change})["text"])\n        print("Saved", f"{name}_{label}.csv")\n` : ''}${sureScript(own)}`;
 }
+// A card's name, with the usual one beside a title of its own
+const called = (c) => (c.my?.style?.title ? `${c.name} (${c.plain})` : c.name);
 // What each card shows, so the script says which neuron, region or electrode every picture was about
-function moduleNotes() { const c = [...canvas.cards.values()]; return c.length ? `\n# Modules on the canvas, and what each one looks at:\n${c.map((k) => `#   ${k.name}${looking(k) ? `. ${looking(k)}` : ''}`.replace(/[\r\n]+/g, ' ')).join('\n')}\n${cableNotes(c)}` : ''; }
-function cableNotes(c) { const l = c.flatMap((k) => plugsOf(k).filter((p) => canvas.wires.flows(k.id, p)).map((p) => { const f = canvas.source(canvas.wires.origin(k.id, p)); return `#   ${f.name} -> ${k.name}: ${f.my ? carries(f, p.kind) : p.name}`.replace(/[\r\n]+/g, ' '); })); return l.length ? `#\n# Cables, from where the data comes to where it goes:\n${l.join('\n')}\n` : ''; }
+function moduleNotes() { const c = [...canvas.cards.values()]; return c.length ? `\n# Modules on the canvas, and what each one looks at:\n${c.map((k) => `#   ${called(k)}${looking(k) ? `. ${looking(k)}` : ''}`.replace(/[\r\n]+/g, ' ')).join('\n')}\n${cableNotes(c)}` : ''; }
+function cableNotes(c) { const l = c.flatMap((k) => plugsOf(k).filter((p) => canvas.wires.flows(k.id, p)).map((p) => { const f = canvas.source(canvas.wires.origin(k.id, p)); return `#   ${called(f)} -> ${called(k)}: ${f.my ? carries(f, p.kind) : p.name}`.replace(/[\r\n]+/g, ' '); })); return l.length ? `#\n# Cables, from where the data comes to where it goes:\n${l.join('\n')}\n` : ''; }
 // The numbers behind "How sure?" for every neuron the cards look at
 function sureScript(own) {
   const o = [], add = (t) => { if (!o.includes(t)) o.push(t); }, name = (t, words) => JSON.stringify([t, ...words].join(', ')), change = (q) => `{**settings, ${own(q.settings)}}`, group = S.res.neu?.trials ? JSON.stringify(S.res.settings.group) : 'None';
@@ -558,7 +568,7 @@ function exportMenu() {
   // One entry for each different set of results the cards use, named after its filter or stretch of time
   const each = (parts, t, d, w) => sets(parts).filter((q) => parts.every((k) => q.recs[k]?.data) && (w !== 'tuning' || q.recs.neu.data.trials)).forEach((q) => add(q.words.length ? `${t}, ${q.words.join(', ')}` : t, d, async () => save(`${w}${q.words.length ? `_${slug(q.words)}` : ''}.csv`, (await engine.call('table', { what: w, settings: given(q.settings) })).text, 'text/csv')));
   add('Python script', 'repeats this exact analysis', async () => save('neurobridge_analysis.py', script(), 'text/x-python'));
-  add('How sure we are', 'the answer under each view on the canvas (.csv)', async () => { const on = [...canvas.cards.values()].map((c) => ({ q: c.q, my: c.my, name: c.name, on: looking(c) })); if (!on.length) throw new Error('Add a view first. This lists how sure we are of each one.'); save('how_sure.csv', H.csv(on), 'text/csv'); });
+  add('How sure we are', 'the answer under each view on the canvas (.csv)', async () => { const on = [...canvas.cards.values()].map((c) => ({ q: c.q, my: c.my, name: called(c), on: looking(c) })); if (!on.length) throw new Error('Add a view first. This lists how sure we are of each one.'); save('how_sure.csv', H.csv(on), 'text/csv'); });
   if (i.fmri) { each(['fmri'], 'Connections', 'region by region table (.csv)', 'connectivity'); each(['fmri'], 'Regions', 'positions and network measures (.csv)', 'regions'); each(['fmri'], 'Region signals', 'filtered fMRI over time (.csv)', 'signals'); }
   if (i.eeg) each(['eeg'], 'EEG power', 'average per electrode and rhythm (.csv)', 'eeg_power');
   if (i.neu) {
@@ -618,7 +628,7 @@ function start() {
 
 // ------------------------------------------------------------------ gallery
 let where = null;
-function openGallery(at) { if (passing) { passing = false; $('notes').hidden = true; } where = at || null; $('gallery').hidden = false; document.body.classList.add('picking'); $('find').value = ''; gallery(); $('find').focus(); }
+function openGallery(at) { closePanel(false); if (passing) { passing = false; $('notes').hidden = true; } where = at || null; $('gallery').hidden = false; document.body.classList.add('picking'); $('find').value = ''; gallery(); $('find').focus(); }
 function closeGallery() { if ($('gallery').hidden) return; $('gallery').hidden = true; document.body.classList.remove('picking'); canvas.settle(); $(phone() ? 'dock-add' : 'add-btn').focus({ preventScroll: true }); }
 function gallery() {
   if ($('gallery').hidden || !S.info) return; const word = $('find').value.trim().toLowerCase(), box = $('gallery-list'), focus = document.activeElement?.dataset?.id, top = box.scrollTop; box.replaceChildren();
@@ -632,13 +642,15 @@ function gallery() {
   if (!box.children.length) box.append(el('p', { className: 'side-note', textContent: 'Nothing matches. Try a simpler word.' })); box.scrollTop = top; if (focus) box.querySelector(`[data-id="${focus}"]`)?.focus();
 }
 let sayTimer; function say(t, label, fn) { const s = $('said'); s.replaceChildren(el('span', { textContent: t })); if (fn) s.append(el('button', { type: 'button', textContent: label, onclick: () => { s.classList.remove('up'); fn(); } })); s.classList.toggle('up', !!fn); clearTimeout(sayTimer); sayTimer = setTimeout(() => s.classList.remove('up'), 6000); }
-canvas = createCanvas({ root: $('views'), over: $('over'), say, views: VIEWS, make, changed, openGallery, picks, picture(c) { const was = c.sharp; c.sharp = Math.max(1, was); c.v.draw(); savePng(c); c.sharp = was; c.v.draw(); }, data, sources, carries, used: (c) => (S.res && !isTool(c.q.id) ? through(c.my, uses(c)) : []), hint: tip, mine(card) {
+canvas = createCanvas({ root: $('views'), over: $('over'), say, views: VIEWS, make, changed, openGallery, picks, looks: (c) => { closeGallery(); look.open(c); }, picture(c) { const was = c.sharp; c.sharp = Math.max(1, was); c.v.draw(); savePng(c); c.sharp = was; c.v.draw(); }, data, sources, carries, used: (c) => (S.res && !isTool(c.q.id) ? through(c.my, uses(c)) : []), hint: tip, mine(card) {
   const up = (port) => { const f = card.item.from?.[port]; return f && f !== 'off' ? canvas.cards.get(f)?.my || null : null; }, act = acts(card), my = choices(S, () => card.item.set, act, up, () => card.item.from, card.item.view); act.card = card; Object.defineProperty(my, 'hold', { get: () => holdOf(card) });
   return Object.defineProperty(my, 'lacks', { get: () => plugsOf({ q: card.q, my }).filter((p) => p.need && !my.on(p.id)).map((p) => p.name) });   // inputs it can't do without, and nothing reaches
 },  sure: (c) => (S.res && c.q.ok() ? H.verdict(c.q.id, c.my) : null) });
 
 // A new theme only repaints. Nothing is worked out again.
-P.refreshInk(); addEventListener('themechange', () => { P.refreshInk(); refresh(); });
+P.refreshInk(); addEventListener('themechange', () => { P.refreshInk(); refresh(); canvas.wires.update(); syncPanel(); });
+const look = lookPanel({ canvas, say, reach: P.rmax });
+themes({ menu: document.querySelector('.theme-menu'), did: canvas.did, say, before() { sheet(); closeGallery(); }, room: () => canvas.see(), back: () => canvas.settle() });
 $('unit').onchange = (e) => all.unit(+e.target.value); $('mate').onchange = (e) => all.mate(+e.target.value);
 for (const k of ['lif', 'after', 'group']) $('m-' + k).onchange = (e) => { S.opt = { ...S.opt, [k]: e.target.checked, ...(k === 'lif' && !e.target.checked && { after: false }) }; S.hand = null; refresh(); wantModel(); };
 for (const k of Object.keys(KNOBS)) { $('m-' + k).oninput = (e) => { $(`m-${k}-out`).textContent = +e.target.value + KNOBS[k]; }; $('m-' + k).onchange = (e) => { const p = S.hand || W.settings(S); if (!p) return; S.hand = { ...p, [k]: +e.target.value }; modelSide(); wantModel(); }; }

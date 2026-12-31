@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as L from '../assets/js/wb/layout.js';
+import * as K from '../assets/js/wb/cables.js';
 import { clean, choices, print, result, untie } from '../assets/js/wb/choices.js';
 import * as P from '../assets/js/wb/pairs.js';
+import { LOOK, cleanStyle, shared } from '../assets/js/wb/styles.js';
 import { pairGrid } from '../assets/js/wb/neurons.js';
 
 const c = (id, x, y, w = 300, h = 200, more) => ({ id, view: id.split('-')[0], x, y, w, h, z: 0, set: {}, ...more });
@@ -98,3 +100,10 @@ test('pairs: spike times rounded to a coarse clock don’t look like timing', ()
     const a = train(2000, T), b = Int32Array.from([...train(2000, T), ...a.filter((_, i) => i % 8 === 0).map((t) => t + 200)]).sort(); assert.ok(go(snap(a), snap(b), q));
   }
 });
+test('looks: every view has one, and a saved look is checked', () => {
+  const app = fs.readFileSync(new URL('../assets/js/wb/app.js', import.meta.url), 'utf8'), views = [...app.matchAll(/^  \{ id: '(\w+)', kind: /gm)].map((m) => m[1]); assert.deepEqual(views.filter((v) => !LOOK[v]), []); assert.deepEqual(Object.keys(LOOK).filter((v) => !views.includes(v)), []);
+  const good = { title: 'Unit 3', note: 'n', width: 4, grid: false, top: 25, colors: { trial: '#ff0000' }, div: 'yellow', sure: 'mark' }; assert.deepEqual(clean({ style: good, unit: 2 }), { unit: 2, style: good }); assert.deepEqual(untie(clean({ style: good, unit: 2 })), { style: good });
+  assert.equal(cleanStyle({ title: '   ', width: 99, grid: true, top: -1, low: 'x', colors: { bg: '#ffffff', neu: 'red' }, div: '__proto__', sure: 'off', extra: 1 }), null); assert.deepEqual(clean({ style: 'x' }), {}); assert.equal(cleanStyle({ title: `a\n${'b'.repeat(99)}` }).title.length, 60);
+  assert.deepEqual(shared(good, 'response'), { width: 4, grid: false, top: 25, colors: { trial: '#ff0000' }, sure: 'mark' }); assert.deepEqual(shared(good, 'matrix'), { div: 'yellow', sure: 'mark' }); assert.equal(shared({ title: 'x', note: 'y' }, 'tuning'), null);
+});
+test('cables: how much they hang follows the theme', () => { const nums = (h) => K.curve(0, 50, 300, 50, h).match(/-?[\d.]+/g).map(Number)[3]; assert.equal(nums(0), 50); assert.ok(nums(2) > nums(1) && nums(1) > 50); assert.equal(K.curve(0, 50, 300, 50), K.curve(0, 50, 300, 50, 1)); });

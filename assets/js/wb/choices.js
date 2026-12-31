@@ -1,6 +1,8 @@
 // What each card looks at. A card keeps its own choices (card.set, saved with the layout), never in the shared state.
 // A neuron, region, electrode or rhythm the card hasn't chosen follows the side panel. Anything else starts at its usual value.
 
+import { cleanStyle } from './styles.js?v=12';
+
 // Where a module's data comes in (cables.js has the rules). keys: the choices that come with it, and what they're called where they come from.
 export const PORT = { spikes: { kind: 'spikes', keys: { unit: 'unit' } }, mate: { kind: 'spikes', name: 'Second neuron', tone: 'mate', keys: { mate: 'unit' } }, trials: { kind: 'trials', keys: {} }, fmri: { kind: 'fmri', keys: { region: 'region' } }, eeg: { kind: 'eeg', keys: { elec: 'elec', band: 'band' } }, model: { kind: 'model', keys: { opt: 'opt' } }, type: { kind: 'type', keys: { cond: 'pickedType' } }, time: { kind: 'time', keys: {} } };
 // Modules that change the data instead of showing it. A cable from one says nothing about which region or electrode to use.
@@ -12,6 +14,7 @@ export const PORT_OF = Object.fromEntries(Object.entries(PORT).flatMap(([p, { ke
 export const FOLLOWS = ['unit', 'mate', 'region', 'elec', 'band', 'opt'];
 // These belong to the card alone
 export const USUAL = { span: 10, sort: 'depth', acg: 50, respShow: 'best', map: 'links', look: 'surface', elecs: true, scalp: 'now', clear: false, conn: 'whole', cut: null, turn: null, cam: null };
+// style: how the card looks (styles.js)
 // Turning a picture round, or moving through a scan, is remembered but isn't a step to undo
 export const QUIET = ['turn', 'cam', 'cut'];
 // These name something in one recording, so they mean nothing in another
@@ -24,12 +27,13 @@ const VALID = {
   span: one(10, 60, 'all'), sort: one('depth', 'rate', 'area', 'prefers'), acg: one(50, 500), respShow: one('best', 'all'),
   map: one('links', 'now', 'eeg', 'net', 'strength', 'hubs'), look: one('surface', 'glass'), elecs: flag, scalp: one('now', 'mean', 'fmri'), clear: flag, conn: one('whole', 'now'),
   cut: (v) => !!v && index(v.region) && list(3)(v.at), turn: list(2), cam: list(3),
+  style: (v) => !!cleanStyle(v),
   lo: hz, hi: hz, gsr: flag, eeg_lo: hz, eeg_hi: hz, reref: flag, cond: (v) => typeof v === 'string' && !!v && v.length <= 80, part: (v) => Array.isArray(v) && v.length === 2 && v.every((x) => Number.isFinite(x) && x >= 0 && x < 1e6) && v[0] < v[1],
 };
 // Saved choices come from browser storage, so keep only the ones that make sense
 export function clean(raw) {
   const out = {}; if (!raw || typeof raw !== 'object') return out;
-  for (const k of Object.keys(VALID)) if (Object.hasOwn(raw, k) && VALID[k](raw[k])) out[k] = k === 'opt' ? { lif: raw.opt.lif, after: raw.opt.after, group: raw.opt.group } : k === 'cut' ? { region: raw.cut.region, at: [...raw.cut.at] } : k === 'part' ? [...raw.part] : raw[k];
+  for (const k of Object.keys(VALID)) if (Object.hasOwn(raw, k) && VALID[k](raw[k])) out[k] = k === 'opt' ? { lif: raw.opt.lif, after: raw.opt.after, group: raw.opt.group } : k === 'cut' ? { region: raw.cut.region, at: [...raw.cut.at] } : k === 'part' ? [...raw.part] : k === 'style' ? cleanStyle(raw.style) : raw[k];
   return out;
 }
 export const untie = (set) => Object.fromEntries(Object.entries(set).filter(([k]) => !TIED.includes(k)));
@@ -42,6 +46,7 @@ export function choices(S, get, act, up = () => null, from = () => null, view = 
   const via = (k) => { let u = up(PORT_OF[k]); while (u?.tool) u = u.up(PORT[PORT_OF[k]].kind); return u; }, there = (k) => PORT[PORT_OF[k]].keys[k];
   for (const k of FOLLOWS) of(k, () => { const u = via(k); return u ? u[there(k)] : get()[k] ?? S[k]; });
   for (const k of Object.keys(USUAL)) of(k, () => get()[k] ?? USUAL[k]);
+  of('style', () => act?.card?.trying || get().style || null);       // trying: while a slider is still moving
   fixed('via', via);                                                                                      // the card this choice comes from
   fixed('follows', (k) => { const u = via(k); return u ? u.follows(there(k)) : !(k in get()); });          // is it the side panel's in the end?
   fixed('on', (port) => { if (from()?.[port] === 'off') return false; const u = up(port), k = PORT[port].kind; return u ? (k === 'type' ? u.on('trials') && u.on('spikes') : u.on(k)) : true; });   // does anything reach this input?

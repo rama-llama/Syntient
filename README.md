@@ -41,7 +41,21 @@ Each view is a module you can put anywhere:
 | Time between spikes, rhythm, spike shape, cell types | | |
 | Model neuron: scorecard, next to the recording, gaps, inside the model | | |
 
-**Theme** (on every page) switches between dark, light and matching the computer. Colors mean the same everywhere: orange neurons, pink second neuron, yellow trials and responses, blue fMRI, violet EEG, grey model.
+**Theme** (on every page) switches between dark, light and matching the computer. In the Workbench it also has eight ready-made themes: Graphite, Amber, Crimson, Ultraviolet, Silver, Copper, Magenta and Yellow. They tint the frame and never the data. Your theme follows you to every page.
+
+**Edit this theme** opens an editor beside the canvas for colors, text size, spacing, background, corners, cables, color maps and fonts. Changing a ready-made theme makes a copy of your own.
+
+- Dark and light keep separate colors.
+- If words are hard to read, or two data colors look alike to anyone, including people with red-green color blindness, it says so and offers the closest color that works. You can keep yours.
+- **Export** and **Import** share a theme as a small file. It holds colors and settings only. An imported file is checked value by value, and nothing in it is ever run.
+
+**⋯ → Appearance** changes how one module looks: title, colors, line thickness, gridlines, legend, the ends of its axis, color map, units and a note. Each view offers only what makes sense for it, and none of it changes a result.
+
+- If an axis doesn't start at zero, cuts off values, or a color map stops early, the module says so, and so do saved pictures and the "How sure?" export.
+- "How sure?" can shrink to its mark, but not be hidden. Saved pictures always have the full line.
+- **Copy look to** gives the same look to other modules.
+
+By default, colors mean the same everywhere: orange neurons, pink second neuron, yellow trials and responses, blue fMRI, violet EEG, grey model.
 
 **Files it opens**
 
@@ -147,7 +161,7 @@ python/neurobridge/    analysis engine (NumPy, plus h5py for .nwb)
 python/tests/          checks against SciPy, scikit-learn, NetworkX and known answers
 assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), cables.js (what can connect to what), wires.js (drawing and moving cables), runs.js (results kept for each set of settings), choices.js (what each module has chosen), neurons.js and panels.js (views),
                        sure.js (the "How sure?" line), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
-assets/css/theme.css   every color, font and corner, for dark and light
+assets/css/theme.css   every color, font and corner, for eight themes in dark and light
 wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm
 wasm/model.c           the model neuron, compiled to assets/js/wb/model.wasm (checked against python/neurobridge/model.py)
 workbench/             the page
@@ -216,8 +230,8 @@ assets/js/hero.js         home page live neuron
 assets/js/lif-lesson.js   lesson 1 page logic (lab, f–I, Euler explorer, challenges, export)
 assets/js/pylab.js        in-browser Python lab and its grader
 assets/js/lif-parts.js    the three-part opening of lesson 1
-assets/js/theme.js        dark, light or match my computer
-assets/css/theme.css      every color, font and corner
+assets/js/theme.js        dark or light, ready-made themes, and people's own changes, checked
+assets/css/theme.css      every color, font and corner, for eight themes
 assets/css/site.css       styles shared by all pages
 reference/                NumPy reference implementation + expected outputs
 tests/                    Node tests

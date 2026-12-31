@@ -1,8 +1,8 @@
 // A model neuron beside the recorded one: what a simple neuron explains, and what it misses.
-import { niceTicks } from '../plot.js?v=11';
-import { BAND, ink, marker, text, line, axes, cursor, clock, num, esc } from './panels.js?v=11';
-import { kind, train, zero } from './neurons.js?v=11';
-import * as M from './model.js?v=11';
+import { niceTicks } from '../plot.js?v=12';
+import { BAND, ink, marker, rateUnit, upright, text, line, axes, cursor, clock, num, esc } from './panels.js?v=12';
+import { kind, train, zero } from './neurons.js?v=12';
+import * as M from './model.js?v=12';
 
 let S;
 export function connect(state) { S = state; }
@@ -94,8 +94,8 @@ export const twin = {
       q.rows.forEach((t0, r) => { const a = t0 / M.TICK; while (p < s.length && s[p] < a) p++; for (let j = p; j < s.length && s[j] < a + o.d.post / M.TICK; j++) g.fillRect(X((s[j] - a) * M.TICK) - 0.6, b.t + r * rh, 1.3, Math.max(rh * 0.88, 1)); });
       text(g, String(q.rows.length), b.l - 6, b.t + 6, { align: 'right' }); text(g, 'trials', b.l - 6, b.t + 20, { align: 'right' });
     }
-    const top = Math.max(...q.hi, ...q.real, 1) * 1.05, Y = (v) => C.b - v / top * (C.b - C.t), at = (i) => X((i + 0.5) * 0.05); text(g, 'spikes/s', 4, C.t - 8);
-    axes(g, C, niceTicks(0, o.d.post, Math.max(3, w / 80)), niceTicks(0, top, 3), (t) => String(+t.toFixed(2)), String, zero(S.res.neu.trials), X, Y);
+    const top = Math.max(...q.hi, ...q.real, 1), { Y, lo, hi } = upright(C, top * 1.05, top), at = (i) => X((i + 0.5) * 0.05); text(g, rateUnit(), 4, C.t - 8);
+    axes(g, C, niceTicks(0, o.d.post, Math.max(3, w / 80)), niceTicks(lo, hi, 3), (t) => String(+t.toFixed(2)), String, zero(S.res.neu.trials), X, Y);
     g.beginPath(); q.hi.forEach((v, i) => g.lineTo(at(i), Y(v))); for (let i = q.lo.length - 1; i >= 0; i--) g.lineTo(at(i), Y(q.lo[i])); g.closePath(); g.globalAlpha = BAND; g.fillStyle = grey(); g.fill(); g.globalAlpha = 1;
     line(g, q.mid.map((v, i) => [at(i), Y(v)]), grey(), 1.5); line(g, Array.from(q.real, (v, i) => [at(i), Y(v)]), ink.neu);
   },
@@ -125,8 +125,8 @@ export const volts = {
 export const bothData = once((o) => { const all = o.sims.map(M.gapShape), n = all[0].length, lo = [], hi = []; for (let b = 0; b < n; b++) { const v = all.map((q) => q[b]).sort((x, y) => x - y); lo.push(v[1]); hi.push(v[v.length - 2]); } return { real: M.gapShape(o.real), lo, hi }; });
 export const both = {
   draw(g, w, h) {
-    const o = result(this.my); if (blank(g, w, h, o)) return; const d = bothData(o), n = d.real.length, b = { l: 40, r: w - 12, t: 10, b: h - 34 }, top = Math.max(...d.real, ...d.hi) * 1.05, X = (i) => b.l + i / n * (b.r - b.l), Y = (v) => b.b - v / top * (b.b - b.t), at = (m) => X((Math.log10(m) + 0.301) / 4.301 * n);
-    axes(g, b, [1, 10, 100, 1000, 10000], niceTicks(0, top, 3), (m) => (m < 1000 ? `${m} ms` : `${m / 1000} s`), (v) => `${v}%`, 'gap to the next spike', (m) => Math.min(at(m), b.r - 8), Y);
+    const o = result(this.my); if (blank(g, w, h, o)) return; const d = bothData(o), n = d.real.length, b = { l: 40, r: w - 12, t: 10, b: h - 34 }, top = Math.max(...d.real, ...d.hi), X = (i) => b.l + i / n * (b.r - b.l), { Y, hi } = upright(b, top * 1.05, top), at = (m) => X((Math.log10(m) + 0.301) / 4.301 * n);
+    axes(g, b, [1, 10, 100, 1000, 10000], niceTicks(0, hi, 3), (m) => (m < 1000 ? `${m} ms` : `${m / 1000} s`), (v) => `${v}%`, 'gap to the next spike', (m) => Math.min(at(m), b.r - 8), Y);
     g.fillStyle = ink.neu; g.globalAlpha = 0.75; d.real.forEach((v, i) => g.fillRect(X(i), Y(v), Math.max(1, X(1) - X(0) - 0.5), b.b - Y(v))); g.globalAlpha = 1;
     g.beginPath(); for (let i = 0; i < n; i++) g.lineTo(X(i + 0.5), Y(d.hi[i])); for (let i = n - 1; i >= 0; i--) g.lineTo(X(i + 0.5), Y(d.lo[i])); g.closePath(); g.fillStyle = grey(); g.globalAlpha = 0.45; g.fill(); g.globalAlpha = 1; line(g, d.lo.map((v, i) => [X(i + 0.5), Y((v + d.hi[i]) / 2)]), grey(), 1.4);
   },

@@ -34,7 +34,7 @@ def tools(p):
     def page(**k):
         g = chrome.new_context(viewport=dict(width=1440, height=900), accept_downloads=True, **k).new_page()
         g.on("pageerror", lambda e: problems.append(str(e)))
-        g.on("console", lambda m: problems.append(m.text) if m.type in ("error", "warning") and "GPU stall" not in m.text and "Failed to load" not in m.text else None)
+        g.on("console", lambda m: problems.append(m.text) if m.type in ("error", "warning") and "GPU stall" not in m.text and "willReadFrequently" not in m.text and "Failed to load" not in m.text else None)
         return g
 
     def add(g, *ids):
@@ -440,6 +440,72 @@ def data_modules(p, URL):
     assert not problems, problems
 
 
+def appearance(p, URL):
+    page, add, ids, box, settled, problems = tools(p)
+    css = lambda g, k: g.evaluate("(k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim()", k)
+    field = lambda g, label: g.locator(f'.panel [aria-label="{label}"]')
+    undo = lambda g: (g.evaluate("document.activeElement.blur()"), g.keyboard.press("ControlOrMeta+z"), g.wait_for_timeout(120))
+    pixel = lambda g, card: g.evaluate("(s) => { const c = document.querySelector(s), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, n = {}; for (let i = 0; i < d.length; i += 4) { const k = [d[i], d[i + 1], d[i + 2]].join(); n[k] = (n[k] || 0) + 1; } return n; }", f"#v-{card} canvas")
+
+    def move(g, label, value, sel=".panel"):                   # what a color picker or a slider does when it's let go
+        g.evaluate("([s, l, v]) => { const e = document.querySelector(`${s} [aria-label=\"${l}\"]`); e.value = v; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); }", [sel, label, value]); g.wait_for_timeout(120)
+
+    def look(g, card):
+        more(g, card, "Appearance"); g.locator(".panel details").evaluate_all("a => a.forEach(e => { e.open = true; })")
+
+    # 13. A ready-made theme, by keyboard. It recolors the page and the drawings, keeps the data colors, and calculates nothing
+    g = page(color_scheme="dark"); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); add(g, "tuning", "raster", "gaps", "response"); settled(g); calls = []; g.on("request", lambda r: calls.append(r.url) if r.method == "POST" else None); neu, bg = css(g, "--neu"), css(g, "--bg")
+    g.focus(".theme-menu summary"); g.keyboard.press("Enter"); assert g.locator(".tiles button").count() == 8; g.focus(".tiles [data-id=crimson]"); g.keyboard.press("Enter"); g.wait_for_timeout(200); assert css(g, "--bg") != bg and css(g, "--neu") == neu; expect(g.locator(".tiles [data-id=crimson]")).to_be_focused(); plot = ",".join(str(int(css(g, "--plot")[i:i + 2], 16)) for i in (1, 3, 5)); assert plot in pixel(g, "gaps") or "0,0,0" in pixel(g, "gaps")
+    g.reload(); g.wait_for_selector("#v-gaps"); settled(g); assert g.evaluate("document.documentElement.dataset.look") == "crimson"; g.goto(URL.replace("workbench/", "learn/lif/")); assert css(g, "--bg") != bg and g.locator(".tiles, .panel").count() == 0; g.goto(URL + "?sample=neurons"); g.wait_for_selector("#v-gaps"); settled(g); calls.clear()
+    say("ok  ready-made themes, on every page")
+
+    # 13b. The editor: a change makes a copy, clashes get a fix that works, and undo takes each step back
+    g.click(".theme-menu summary"); g.click(".edit"); expect(g.locator(".panel h2")).to_have_text("Theme"); expect(g.locator(".panel .warns")).to_contain_text("easy to read"); move(g, "Second neuron", "#a98fe0"); expect(g.locator(".panel .hd small")).to_have_text("My theme, made from Crimson"); expect(g.locator(".panel .warn")).to_contain_text("look alike"); assert css(g, "--mate") == "#a98fe0"
+    g.click(".panel .warn .btn >> nth=0"); expect(g.locator(".panel .warns")).to_contain_text("easy to read"); assert css(g, "--mate") != "#a98fe0"; undo(g); assert css(g, "--mate") == "#a98fe0"; g.click(".panel .btn:has-text('Keep mine')"); expect(g.locator(".panel .warns")).to_contain_text("You kept a color"); undo(g); assert css(g, "--mate") != "#a98fe0" and g.evaluate("neuroTheme.use") == "crimson"
+    bar = css(g, "--bar"); move(g, "Modules", "#4a2a2a"); assert css(g, "--bar") != bar                                      # title bars go with their modules
+    g.click(".panel .r.ch:has-text('Modules') .rs"); assert css(g, "--bar") == bar; g.click(".panel .seg button:has-text('Large')"); assert css(g, "--text") == "1.15"; g.fill(".panel .find", "cable"); assert g.eval_on_selector_all(".panel .r:not([hidden]) .l", "a => a.filter(e => e.offsetParent).map(e => e.textContent)") == ["Hang", "Thickness", "Style"]; g.keyboard.press("Tab")
+    curves = lambda: g.eval_on_selector_all(".wire .line", "a => a.map(e => e.getAttribute('d')).join()")
+    was = curves(); move(g, "Hang", "0"); g.wait_for_timeout(150); assert curves() != was, was; g.fill(".panel .find", "zzz"); expect(g.locator(".panel .bd")).to_contain_text("Nothing matches"); g.fill(".panel .find", ""); assert not calls, calls
+    move(g, "Name", "Lab talk"); g.reload(); g.wait_for_selector("#v-gaps"); settled(g); assert css(g, "--text") == "1.15" and css(g, "--hang") == "0"; g.click(".theme-menu summary"); expect(g.locator(".tiles button[aria-pressed=true]")).to_have_text("Lab talk"); g.click(".edit")
+    say("ok  theme editor: copies, warnings, fixes, search, undo and reload")
+
+    # 13c. Theme files
+    with g.expect_download() as d: g.click(".panel .btn:has-text('Export')")
+    raw = Path(d.value.path()).read_text(); assert d.value.suggested_filename == "lab-talk.neurobridge-theme.json" and "Simulated" not in raw and "neuron" not in raw.replace("neurobridge", "")
+    send = lambda name, t: (g.set_input_files(".panel input[type=file]", dict(name=name, mimeType="application/json", buffer=t.encode())), g.wait_for_timeout(250), g.inner_text("#said"))[2]
+    assert "Lab talk 2 added" in send("a.json", raw); assert "isn’t a theme file" in send("b.json", "{"); assert "isn’t a NeuroBridge" in send("c.json", '{"a": 1}'); assert "too big" in send("d.json", " " * 200000)
+    t = send("e.json", '{"neurobridge":"theme","name":"<img src=x onerror=window.bad=1>","dark":{"--neu":"url(https://example.com/x)","--eeg":"#ffcc00"},"set":{"corner":999}}'); assert "2 settings" in t and css(g, "--eeg") == "#ffcc00" and css(g, "--neu") == neu; g.wait_for_timeout(200); assert g.evaluate("window.bad") is None
+    g.locator(".panel details").evaluate("e => { e.open = true; }"); g.click(".panel .btn:has-text('Delete this theme')"); assert g.evaluate("neuroTheme.mine.length") == 2; g.click("#said button") if g.locator("#said button").count() else undo(g); assert g.evaluate("neuroTheme.mine.length") == 3; g.click(".panel .btn:has-text('Reset all')"); assert css(g, "--eeg") != "#ffcc00"; g.keyboard.press("Escape"); assert g.locator(".panel").count() == 0
+    say("ok  theme files, good and bad")
+
+    # 14. One module's look. Only it changes, cut axes say so, and the title goes wherever its name does
+    g = page(color_scheme="dark"); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); add(g, "tuning", "tuning", "response", "gaps"); settled(g); calls = []; g.on("request", lambda r: calls.append(r.url) if r.method == "POST" else None);
+    look(g, "tuning"); expect(g.locator("#v-tuning.styling")).to_be_visible(); move(g, "Title", "Unit 3 <i>likes</i> 0°"); expect(g.locator("#v-tuning h2")).to_have_text("Unit 3 <i>likes</i> 0°"); move(g, "Line color", "#33ddcc"); move(g, "Line thickness", "5"); assert "51,221,204" in pixel(g, "tuning") and "51,221,204" not in pixel(g, "tuning-2")          # making room for the panel may redraw the other one, never recolor it
+    move(g, "Highest value", "10"); expect(g.locator("#v-tuning .limits")).to_have_text("Values above 10 are cut off."); move(g, "Lowest value", "20"); expect(g.locator("#said")).to_contain_text("must be above the lowest"); move(g, "Lowest value", "2"); expect(g.locator("#v-tuning .limits")).to_contain_text("starts at 2, not zero"); move(g, "Note", "Compare with <b>Unit 12</b>"); expect(g.locator("#v-tuning .noted")).to_have_text("Compare with <b>Unit 12</b>"); assert not calls, calls
+    whole = g.inner_text("#v-tuning .what"); g.click(".panel .seg button:has-text('Mark only')"); expect(g.locator("#v-tuning .what")).to_be_hidden(); expect(g.locator("#v-tuning .sure b")).to_be_visible(); g.click("#v-tuning .sure button"); expect(g.locator("#v-tuning .what")).to_have_text(whole); g.click("#v-tuning .sure button")
+    rows = {r[0]: r for r in csv.reader(export(g, "How sure we are").splitlines())}; mine = rows["Unit 3 <i>likes</i> 0° (Tuning curve)"]; assert "starts at 2" in mine[1] and mine[4] == whole; code = export(g, "Python script"); compile(code, "s.py", "exec"); assert "likes</i> 0° (Tuning curve)" in code
+    with g.expect_download() as d: more(g, "tuning", "Save picture")
+    tall = g.evaluate("async (b) => { const i = await createImageBitmap(await (await fetch('data:image/png;base64,' + b)).blob()); return [i.width, i.height]; }", base64.b64encode(Path(d.value.path()).read_bytes()).decode()); c = g.evaluate("(() => { const c = document.querySelector('#v-tuning canvas'); return [c.clientWidth, c.clientHeight]; })()"); assert tall[1] * c[0] / tall[0] > c[1] + 34 + 3 * 16, (tall, c)         # the note, the cut axis and "How sure?" are in the picture
+    say("ok  one module's look, in the page, pictures and exports")
+
+    # 14b. Copying a look, undo, duplicate, reload, reset, and a deleted module closing its panel
+    look(g, "tuning"); g.click(".panel .btn:has-text('Copy look to')"); assert g.locator(".pop button:has-text('Time between spikes')").count() == 1; g.click(".pop button:has-text('Tuning curve 2')"); settled(g); assert "51,221,204" in pixel(g, "tuning-2") and g.inner_text("#v-tuning-2 h2") == "Tuning curve"; undo(g); assert "51,221,204" not in pixel(g, "tuning-2")
+    g.keyboard.press("Escape"); more(g, "tuning", "Duplicate"); settled(g); assert g.inner_text("#v-tuning-3 h2") == "Unit 3 <i>likes</i> 0°"; g.reload(); g.wait_for_selector("#v-tuning-3"); settled(g); expect(g.locator("#v-tuning-3 .limits")).to_contain_text("Values above 10")
+    look(g, "tuning"); g.click(".panel .btn:has-text('Reset this module')"); g.wait_for_timeout(150); expect(g.locator("#v-tuning h2")).to_have_text("Tuning curve"); assert g.locator("#v-tuning .limits").is_hidden() and g.locator(".panel .r.ch").count() == 0; undo(g); expect(g.locator("#v-tuning h2")).to_contain_text("likes"); expect(field(g, "Title")).to_have_value("Unit 3 <i>likes</i> 0°"); g.click("#v-tuning .x"); assert g.locator(".panel").count() == 0
+    say("ok  looks are copied, undone, duplicated and kept")
+
+    # 14c. Color maps, and how far they reach
+    g = page(color_scheme="light"); g.goto(URL + "?sample=scan"); g.wait_for_selector(".sets"); add(g, "matrix", "matrix", "scalp"); settled(g); look(g, "matrix"); g.wait_for_timeout(500); mean = lambda c: (lambda n: np.average([[int(v) for v in k.split(",")] for k in n], axis=0, weights=list(n.values())))(pixel(g, c)); far = lambda x, y: np.abs(x - y).max(); a, b = mean("matrix"), mean("matrix-2"); g.click(".maps label:has-text('Violet to yellow')"); g.wait_for_timeout(150); assert far(mean("matrix"), a) > 3 and far(mean("matrix-2"), b) < 1, (a, b, mean("matrix"), mean("matrix-2")); move(g, "Colors reach", "0.4"); expect(g.locator("#v-matrix .limits")).to_contain_text("±0.4"); expect(g.locator("#v-matrix .lg")).to_contain_text("0.4"); g.uncheck(".panel [aria-label=Legend]"); expect(g.locator("#v-matrix .lg")).to_be_hidden(); expect(g.locator("#v-matrix .limits")).to_be_visible()
+    g.click(".panel .hd .btn"); look(g, "scalp"); assert g.locator(".maps label").count() == 4 and "zero" in g.inner_text(".panel .bd"); g.keyboard.press("Escape"); g.click("#v-scalp .seg button:has-text('Average')"); look(g, "scalp"); expect(g.locator(".maps")).to_contain_text("Gray"); g.click("#add-btn"); assert g.locator(".panel").count() == 0 and g.locator("#gallery").is_visible(); g.click("#gallery-close")
+    say("ok  color maps")
+
+    # 14d. On a phone, both are sheets
+    g = page(has_touch=True); g.set_viewport_size(dict(width=390, height=844)); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); g.click("#dock-add"); g.click("[data-id=tuning]"); g.click("#gallery-close"); settled(g); more(g, "tuning", "Appearance"); expect(g.locator(".panel.sheet")).to_be_visible(); move(g, "Title", "Mine"); small = g.eval_on_selector_all(".panel button, .panel select, .panel .sw, .panel summary", "a => a.filter(e => e.offsetParent && e.getBoundingClientRect().height < 40).map(e => e.className + e.textContent)"); assert small == [], small; g.click(".panel .hd .btn"); expect(g.locator("#v-tuning h2")).to_have_text("Mine")
+    g.click("#more-btn"); g.click(".theme-menu summary"); g.click(".tiles [data-id=copper]"); g.click(".edit"); expect(g.locator(".panel.sheet h2")).to_have_text("Theme"); assert g.evaluate("document.documentElement.scrollWidth") <= 390; g.keyboard.press("Shift+Tab"); assert g.evaluate("document.querySelector('.panel').contains(document.activeElement)"); g.locator(".shade").last.click(position=dict(x=10, y=10)); assert g.locator(".panel").count() == 0
+    say("ok  themes and looks on a phone")
+    assert not problems, problems
+
+
 def looks(p, URL):
     page, add, ids, box, settled, problems = tools(p)
 
@@ -455,7 +521,7 @@ def looks(p, URL):
             return [[2, 2], [2, Math.round(40 * devicePixelRatio)]].map(([x, y]) => [...c.getImageData(x, y, 1, 1).data].slice(0, 3)); }""", base64.b64encode(Path(d.value.path()).read_bytes()).decode())]
     calls = []; g.on("request", lambda r: calls.append(r.url) if r.method == "POST" else None)
     assert now() == "dark" and picture() == dark, picture()
-    g.focus(".theme-menu summary"); g.keyboard.press("Enter"); g.keyboard.press("Tab"); g.keyboard.press("ArrowDown"); g.keyboard.press("ArrowDown"); g.wait_for_timeout(200)
+    g.focus(".theme-menu summary"); g.keyboard.press("Enter"); [g.keyboard.press("Tab") for _ in range(9)]; g.keyboard.press("ArrowDown"); g.keyboard.press("ArrowDown"); g.wait_for_timeout(200)
     assert now() == "light" and picture() == light, (now(), picture())
     assert not calls, calls                                                  # a new look never recalculates anything
     g.keyboard.press("Escape"); g.reload(); assert now() == "light"
@@ -496,8 +562,8 @@ def run(part, port):
 
 
 if __name__ == "__main__":       # the parts don't depend on each other, so they run side by side
-    with ProcessPoolExecutor(6) as pool:
-        jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate((free_canvas, model_and_trust, one_recording, cables, data_modules, looks, files))]
+    with ProcessPoolExecutor(7) as pool:
+        jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate((free_canvas, model_and_trust, one_recording, cables, data_modules, appearance, looks, files))]
         for j in jobs:
             j.result()
     print("all passed")

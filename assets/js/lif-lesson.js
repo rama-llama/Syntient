@@ -1,9 +1,9 @@
 // Lesson 1: the leaky integrate-and-fire neuron — page logic.
 import { DEFAULTS, makeInput, simulate, spikeStats, analyticRate, rheobase, fiCurve, eulerCheck } from './lif.js';
-import { Plot } from './plot.js?v=11';
+import { Plot } from './plot.js?v=12';
 import { markDone, isDone, lessonProgress, resetLesson, LESSONS } from './progress.js';
-import { initPythonLab } from './pylab.js?v=11';
-import { startParts } from './lif-parts.js?v=11';
+import { initPythonLab } from './pylab.js?v=12';
+import { startParts } from './lif-parts.js?v=12';
 
 const LESSON = 'lif';
 const $ = (id) => document.getElementById(id);

@@ -40,14 +40,16 @@ Static site, no build step, ES modules.
 - `neurons.js`, `panels.js` (fMRI and EEG), `model-views.js`: how views draw. Each has `draw(g, w, h)` and may have `hover`, `click`, `drag`. Every card gets its own copy, with its choices in `this.my`.
 - `model.js`: fitting, running and scoring the model neuron. `python/neurobridge/model.py` is the slow reference it's checked against.
 - `sure.js`: the "How sure?" line under every view. It only puts words to numbers. The statistics are in `python/neurobridge/sure.py`, fetched when a view on the canvas needs them (`FROM`, `CALL`). Levels: `yes` clear, `no` not clear, `none` tested and nothing found, `raw` as recorded, `rough` no honest number, `wait`.
-- `assets/css/theme.css`: every color, font and corner, for dark and light. Styles, canvas and WebGL drawings and saved pictures all read it (`color.js`, `refreshInk` in `panels.js`), and a test fails if a color is set anywhere else. `theme.js` picks the theme and fires `themechange`, which repaints without recalculating.
+- `assets/css/theme.css`: every color, font and corner, for dark and light. Styles, canvas and WebGL drawings and saved pictures all read it (`color.js`, `refreshInk` in `panels.js`), and a test fails if a color is set anywhere else. `theme.js` picks the theme, keeps people's own changes on top of it, and fires `themechange`, which repaints without recalculating.
+- `check.js`: contrast, color blindness, and the closest color that works. The theme editor and the tests use the same rules.
+- `panel.js`: the settings panel beside the canvas (a sheet on phones). `theme-panel.js` is the theme editor. `look-panel.js` is one module's look, and `styles.js` says what each view can change.
 - `site.css` is shared by all pages, `workbench.css` is the Workbench's. Lesson 1's opening is `lif-parts.js`.
 - `canvas.js`: cards on a plane that slides and zooms: selecting, groups, undo, keys, touch, saving. `layout.js`: its rules, as pure functions. `menus.js`: icons and the pop-up menu, a sheet on phones. `sketches.js`: small drawings for the "Add a view" list.
 - `cables.js`: what can plug into what and why not, as pure functions. `wires.js` draws the cables and ports and handles dragging, menus and the phone's text line.
 - `runs.js`: results kept for each part (fmri, eeg, neu, coupling) and the settings it rests on (`RESTS`, the same as `PARTS` in `session.py`). Cards share them, a change only asks for what's downstream, and late answers stay in the record that asked.
 - `choices.js`: what each card has chosen, and the settings that reach it along its cables (`cuts`, `stretch`, `settings`, `res`). `S` in `app.js` holds only what's shared: the recording, the side panel's settings and results (`base`, `recs`, `res`), and the time.
 
-**Adding a view:** write its drawing code, add an entry to `VIEWS` with `ask`, `help` and `uses`, add a sketch, list its inputs and outputs in `cables.js` (and in `TIMED` if it can use a stretch of time), add its answer to `VERDICT` in `sure.js` (a test fails without one), then test it and list it in the README.
+**Adding a view:** write its drawing code, add an entry to `VIEWS` with `ask`, `help` and `uses`, add a sketch, list its inputs and outputs in `cables.js` (and in `TIMED` if it can use a stretch of time), add its answer to `VERDICT` in `sure.js` and its look to `LOOK` in `styles.js` (tests fail without them), then test it and list it in the README.
 
 **Easy to get wrong**
 
@@ -58,9 +60,12 @@ Static site, no build step, ES modules.
 - The same view can be open many times. Find cards with `canvas.of('tuning')`, never by view name alone. Ids are `tuning`, `tuning-2`.
 - The canvas can be zoomed: turn pointer positions back into the drawing's own pixels (see `make` in `app.js`).
 - Layouts are saved in `neurobridge.canvas.v2`. The older `v1` is converted when needed and never deleted. Saved data is checked in `layout.js` and `choices.js`: add any new choice to `VALID` there.
-- Module, style and picture addresses end in `?v=11`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module, style and picture addresses end in `?v=12`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
 - After editing `wasm/*.c`, run `sh wasm/build.sh` (needs clang and wasm-ld) and commit the `.wasm` files.
+- **Looks never change a result.** A card's look is in `set.style`. `P.styled` swaps `ink`, line widths and color maps while that card draws. An up-and-down axis must use `upright`, so a cut axis is always said, in the module, pictures and exports.
+- Ready-made themes change only the frame and main button, never the data colors. Anything from storage or a theme file goes through `clean` or `cleanStyle`. Colors in a panel that is still being dragged are in `T.shown` or `card.trying`.
+- Text sizes are `calc(15px * var(--text))`. A plain `px` size ignores the text size setting.
 - Colors have meanings: orange neurons, pink second neuron, yellow trials, responses and input, blue fMRI, violet EEG, pale or dark grey model. Tests check that words are readable and that these look different to colorblind people. In light mode, draw trials with `--trial-line` and write with `--trial`. Check light and dark mode, and phone width.
 - One filled button per screen. Titles 38px, buttons 42px, corners 3px, dots every 20px.
 - "Nothing found" must never read as proof of nothing. Say what could be missed.
@@ -103,6 +108,7 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
 - Patchbay step 1: the new look on every page, with dark, light and match-my-computer
 - Patchbay step 2a: the free canvas. Move, zoom, align, group, lock, collapse, duplicate and undo, choices kept with each card, and a phone layout
+- Patchbay step 3a: eight themes, a theme editor with warnings and fixes, theme files, and a look for each module
 - Patchbay step 2b: cables. fMRI and EEG filters, stretches of time and trial types, each with its own kept results. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
 
 **On the `accounts` branch, not merged**
@@ -116,6 +122,7 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 - Six real recordings were opened, all from one archive. No published result has been reproduced yet, and no scientist has checked the answers. fMRI and EEG have still only seen simulated data.
 - "May be one neuron listed twice" was checked against probe depth in two files only. Two real neurons that fire together very tightly could be flagged.
 - Filters have only been tried on simulated fMRI and EEG. Trying many filters or stretches isn't corrected for, only warned about. An EEG file filtered before it was opened can still show a false rhythm at that filter's edge.
+- Themes were checked with a standard model of red-green color blindness, not with colorblind people. Blue-yellow color blindness isn't checked.
 - Drift checks and the population path don't allow for trials that come in runs.
 - The free canvas and cables were tested in Chrome only, with made-up touches, not on a real phone, tablet, Safari or Firefox.
 - "Possible connections" often misses weak "fewer spikes" links.
@@ -127,16 +134,15 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 
 One step at a time. For each: show the owner a short plan with risks, wait for an OK, build, run all five suites, push, check the live page, update this file, say how to try it and what's unproven, then wait again.
 
-Done: neuron recordings, model neuron, "How sure are we?", Patchbay 1 (look and themes), 2a (free canvas), 2b (cables).
+Done: neuron recordings, a check on real ones, model neuron, "How sure are we?", Patchbay 1 (look and themes), 2a (free canvas), 2b (cables), 3a (themes and looks).
 
-1. ~~Real recording check~~ done
-2. ~~Finish cables (2b)~~ done
-3. **Rest of Patchbay**
-   - **3a Appearance settings and theme editor** ← next. 3b Analysis settings (measure "How sure?" again for each)
+1. **Rest of Patchbay**
+   - **3b Analysis settings** ← next. Measure "How sure?" again for each
+   - 3c Command bar, keyboard shortcuts, movable panels and saved workspaces (proposed, the owner hasn't confirmed the order)
    - 4 Build your own modules and charts. Plan it with the owner before coding
    - Show the owner designs for settings panels and the command bar before building them
-4. Compare two conditions. Reuse `sure.py` for the interval on the difference
-5. "Explain this view"
-6. Machine learning on any view's data
+2. Compare two conditions. Reuse `sure.py` for the interval on the difference
+3. "Explain this view"
+4. Machine learning on any view's data
 
 After that: finishing accounts and the final version on Firebase. Still undecided: whether the pages take the README's new name (Syntient), the support address, and a license for the code.

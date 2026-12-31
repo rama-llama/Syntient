@@ -3,7 +3,7 @@
 // A module's inputs are on its left and its outputs on its right. Without a cable of its own, an input takes everything
 // from the recording. A card keeps where else its data comes from in `from`: { spikes: 'raster' } means "the neuron chosen
 // in the Spike raster", and 'off' means nothing is plugged in. A card passes on the one neuron, region, electrode or model it's about.
-import { FILTERS, PORT, PORT_OF, isTool } from './choices.js?v=11';
+import { FILTERS, PORT, PORT_OF, isTool } from './choices.js?v=12';
 
 export { PORT, isTool };
 // kind: what the cable carries. tone: its color. one: how to say what a module passes on.
@@ -103,21 +103,21 @@ export function landing(world, from, id) {
 const FIRST = 62, ROW = 93, STEP = 34, TITLE = 40;
 // How far down a module's edge its k-th port of n sits. On a collapsed module they share the title bar.
 export const portY = (i, k, n) => (i.shut ? Math.round(TITLE * (k + 1) / (n + 1)) : (isSource(i) ? ROW : FIRST) + STEP * k);
-// Hangs a little, like a real cable. When the next module is to the left, it swings out and back.
-export function curve(x1, y1, x2, y2) {
-  const gap = x2 - x1, dx = gap > 0 ? Math.max(12, gap * 0.5) : 90, sag = Math.min(34, 4 + Math.abs(gap) * 0.16), r = (v) => Math.round(v * 10) / 10;
+// Hangs a little, like a real cable. hang: how much, from 0 (not at all) to 2. When the next module is to the left, it swings out and back.
+export function curve(x1, y1, x2, y2, hang = 1) {
+  const gap = x2 - x1, dx = gap > 0 ? Math.max(12, gap * 0.5) : 90, sag = Math.min(34, 4 + Math.abs(gap) * 0.16) * hang, r = (v) => Math.round(v * 10) / 10;
   return `M${r(x1)} ${r(y1)}C${r(x1 + dx)} ${r(y1 + sag)} ${r(x2 - dx)} ${r(y2 + sag)} ${r(x2)} ${r(y2)}`;
 }
 // Cables run behind modules. One that comes out right beside another module's output would look plugged into it, so that one
 // goes over the top of the module and down to its input instead. others: { x, y, w, outs: [y, ...] }. lane: which input, so two don't overlap.
-export function route(x1, y1, x2, y2, others = [], lane = 0) {
-  const gap = x2 - x1, dx = gap > 0 ? Math.max(12, gap * 0.5) : 90, sag = Math.min(34, 4 + Math.abs(gap) * 0.16), at = (t, a, b, c, d) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
+export function route(x1, y1, x2, y2, others = [], lane = 0, hang = 1) {
+  const gap = x2 - x1, dx = gap > 0 ? Math.max(12, gap * 0.5) : 90, sag = Math.min(34, 4 + Math.abs(gap) * 0.16) * hang, at = (t, a, b, c, d) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
   for (const o of others) {
     const edge = o.x + o.w; if (edge > x2 || x2 - edge > 90) continue; let t = 1; while (t > 0 && at(t, x1, x1 + dx, x2 - dx, x2) > edge) t -= 0.02;
     const y = at(Math.max(0, t), y1, y1 + sag, y2 + sag, y2); if (t <= 0 || !o.outs.some((v) => Math.abs(v - y) < 18)) continue;
     const r = (v) => Math.round(v * 10) / 10, g = x2 - 8 - lane * 5, top = o.y - 10, d = Math.max(12, (g - 8 - x1) * 0.5);
     return `M${r(x1)} ${r(y1)}C${r(x1 + d)} ${r(y1)} ${r(g - 8 - d)} ${r(top)} ${r(g - 8)} ${r(top)}Q${r(g)} ${r(top)} ${r(g)} ${r(top + 8)}L${r(g)} ${r(y2 - 8)}Q${r(g)} ${r(y2)} ${r(x2)} ${r(y2)}`;
   }
-  return curve(x1, y1, x2, y2);
+  return curve(x1, y1, x2, y2, hang);
 }
 export { PORT_OF };

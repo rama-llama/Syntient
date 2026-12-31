@@ -1,8 +1,9 @@
 /* Every color, font and corner on the site, in one place. Nothing else sets a color:
    the other styles, the canvas and WebGL drawings, and saved pictures all read these.
-   theme.js puts data-theme="dark" or "light" on <html>. */
+   theme.js puts data-theme="dark" or "light" and data-look, the name of the theme, on <html>, with any changes people made on top.
+   The same names on any other element show that theme there, which is how the small previews are drawn. */
 
-:root {
+:root, [data-look="graphite"] {
   color-scheme: dark;
   /* surfaces */
   --bg: #25282d;            /* the page and the canvas */
@@ -32,8 +33,15 @@
   --plot-axis: #7d8592;     /* axis lines, and anything in the background */
   --spike-quiet: #a8644c;   /* spikes of neurons that aren't chosen */
   --too-fast: #5a2b2b;      /* gaps too short for one neuron */
-  --scale-both: #c3d3ff #497ef7 #2b4384 #3a3f47 #84472f #ff8f66 #ffd3c2;   /* below, middle, above */
-  --scale-one: #1f2128 #453c6b #8a78cc #b9a4ff #ece6ff;                    /* low to high */
+  --usual-both: #c3d3ff #497ef7 #2b4384 #3a3f47 #84472f #ff8f66 #ffd3c2;   /* below, middle, above */
+  --scale-both: var(--usual-both);
+  --usual-one: #1f2128 #453c6b #8a78cc #b9a4ff #ece6ff;                    /* low to high */
+  --scale-one: var(--usual-one);
+  /* other color maps people can choose. They stay readable to colorblind people, and tests check that */
+  --map-yellow: #c3d3ff #497ef7 #2b4384 #3a3f47 #6b5a22 #d9b23c #fff0bd;
+  --map-violet: #e2d6ff #9a78f0 #4b3a86 #3a3f47 #6b5a22 #d9b23c #fff0bd;
+  --ramp-orange: #1f2128 #55301f #b3603d #ff8f66 #ffe3d8;
+  --ramp-gray: #1f2128 #4a5059 #868e9a #c3c9d1 #f3f5f7;
   --groups: #5b8dff #ff8f66 #2fb39a #f0cb5b #e06a9c #8fbf5a #b9a4ff #ef6a63;  /* networks, always with their names */
   --group-none: #6f7784;
   --condition: 0.76 0.14;   /* lightness and strength of the color wheel for trial types */
@@ -47,12 +55,24 @@
   /* the same in every theme */
   --sans: "IBM Plex Sans Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --plot-font: 13px "IBM Plex Sans Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  --text: 1;                /* every size of text is multiplied by this */
+  --plot-size: 13px;
+  --plot-font: var(--plot-size) var(--sans);
+  --cable: 4px;             /* how thick cables are, and how far they hang */
+  --hang: 1;
   --corner: 3px;
   --dot-grid: radial-gradient(circle, var(--dots) 1.2px, transparent 1.6px) 0 0 / 20px 20px;
 }
 
-:root[data-theme="light"] {
+:root[data-text="small"] { --text: .92; --plot-size: 12px; }
+:root[data-text="large"] { --text: 1.15; --plot-size: 15px; }
+:root[data-pattern="lines"] { --dot-grid: conic-gradient(from 90deg at 1px 1px, transparent 90deg, color-mix(in srgb, var(--dots) 55%, transparent) 0) 0 0 / 20px 20px; }
+:root[data-pattern="plain"] { --dot-grid: none; }
+:root[data-words="system"] { --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+:root[data-words="serif"] { --sans: Charter, "Iowan Old Style", Georgia, Cambria, serif; }
+:root[data-numbers="system"] { --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+:root[data-theme="light"], [data-look="graphite"][data-theme="light"] {
   color-scheme: light;
   --bg: #c9cdd2;
   --dots: #aeb3ba;
@@ -77,11 +97,33 @@
   --plot-axis: #7b828c;
   --spike-quiet: #c4775b;
   --too-fast: #efd3cf;
-  --scale-both: #0f1186 #4a63d2 #aebcf0 #e6e8eb #f0b9a2 #cc5a2c #7a2408;
-  --scale-one: #f1eff9 #c5b9ea #8069d0 #5b3fc0 #2c1780;
+  --usual-both: #0f1186 #4a63d2 #aebcf0 #e6e8eb #f0b9a2 #cc5a2c #7a2408;
+  --scale-both: var(--usual-both);
+  --usual-one: #f1eff9 #c5b9ea #8069d0 #5b3fc0 #2c1780;
+  --scale-one: var(--usual-one);
+  --map-yellow: #0f1186 #4a63d2 #aebcf0 #e6e8eb #e0cf98 #a67f1e #5a4300;
+  --map-violet: #2f1277 #7a55d0 #c4b2ee #e6e8eb #e0cf98 #a67f1e #5a4300;
+  --ramp-orange: #f8efeb #f0b9a2 #d9733f #b23c10 #551b04;
+  --ramp-gray: #f1f2f4 #c6cad0 #8d949e #565c66 #1c1f24;
   --groups: #2b57d9 #cf5a24 #0b7d68 #a67c00 #b8447c #4f7f1f #6a4ce2 #b8322f;
   --group-none: #9aa1ab;
   --condition: 0.56 0.14;
   --brain: #c3c8cf;
   --brain-mark: #0d1429;
 }
+
+/* The other ready-made themes. They tint the frame and the main button, and never the data: orange always means neurons */
+[data-look="amber"] { --bg: #2c2720; --dots: #454039; --surface: #3a352e; --bar: #47423b; --plot: #211c16; --rule: #5f5a52; --field-edge: #979188; --text-2: #bdb8b1; --plot-grid: #353029; --plot-axis: #89847d; --main: #ffb224; --on-main: #211c16; }
+[data-look="amber"][data-theme="light"] { --bg: #d1ccc5; --dots: #b7b2ab; --surface: #ece7e0; --bar: #dfdad3; --plot: #fcf6ef; --rule: #9a958e; --field-edge: #75716a; --text-2: #59554f; --plot-grid: #e7e2db; --plot-axis: #85817a; --main: #8a5200; --on-main: #ffffff; }
+[data-look="crimson"] { --bg: #302525; --dots: #493d3d; --surface: #3e3232; --bar: #4b3f3f; --plot: #241a1a; --rule: #645757; --field-edge: #9c8e8e; --text-2: #c1b5b5; --plot-grid: #392e2e; --plot-axis: #8d8181; --main: #ff7d86; --on-main: #241a1a; }
+[data-look="crimson"][data-theme="light"] { --bg: #d5c9c9; --dots: #bbafaf; --surface: #f1e5e4; --bar: #e4d7d7; --plot: #fff4f3; --rule: #9e9292; --field-edge: #796e6e; --text-2: #5d5353; --plot-grid: #ecdfdf; --plot-axis: #897e7e; --main: #a3142f; --on-main: #ffffff; }
+[data-look="ultraviolet"] { --bg: #292633; --dots: #413e4c; --surface: #363441; --bar: #43404e; --plot: #1e1b27; --rule: #5b5867; --field-edge: #928f9f; --text-2: #b9b6c4; --plot-grid: #312f3c; --plot-axis: #85828f; --main: #c3a6ff; --on-main: #1e1b27; }
+[data-look="ultraviolet"][data-theme="light"] { --bg: #cdcad8; --dots: #b3b0be; --surface: #e8e6f4; --bar: #dbd9e7; --plot: #f8f5ff; --rule: #9693a0; --field-edge: #726f7c; --text-2: #56545f; --plot-grid: #e3e1ef; --plot-axis: #827f8c; --main: #5a2fc2; --on-main: #ffffff; }
+[data-look="silver"] { --bg: #282828; --dots: #414141; --surface: #363636; --bar: #434343; --plot: #1d1d1d; --rule: #5a5a5a; --field-edge: #919191; --text-2: #b8b8b8; --plot-grid: #313131; --plot-axis: #848484; --main: #e8ebef; --on-main: #1d1d1d; }
+[data-look="silver"][data-theme="light"] { --bg: #cccccc; --dots: #b2b2b2; --surface: #e8e8e8; --bar: #dbdbdb; --plot: #f7f7f7; --rule: #959595; --field-edge: #717171; --text-2: #555555; --plot-grid: #e3e3e3; --plot-axis: #818181; --main: #33383f; --on-main: #ffffff; }
+[data-look="copper"] { --bg: #302520; --dots: #493e39; --surface: #3e332e; --bar: #4b403b; --plot: #241b16; --rule: #635852; --field-edge: #9b8f88; --text-2: #c1b6b1; --plot-grid: #392e29; --plot-axis: #8c827d; --main: #f0a07a; --on-main: #241b16; }
+[data-look="copper"][data-theme="light"] { --bg: #d5cac5; --dots: #bbb0ab; --surface: #f1e5e0; --bar: #e3d8d3; --plot: #fff4ef; --rule: #9d938e; --field-edge: #796f6a; --text-2: #5d534f; --plot-grid: #ebe0db; --plot-axis: #897f7a; --main: #8f4318; --on-main: #ffffff; }
+[data-look="magenta"] { --bg: #2f242a; --dots: #493d43; --surface: #3e3238; --bar: #4b3f45; --plot: #24191f; --rule: #63565d; --field-edge: #9b8d94; --text-2: #c1b5bb; --plot-grid: #392d33; --plot-axis: #8c8187; --main: #ff8fc7; --on-main: #24191f; }
+[data-look="magenta"][data-theme="light"] { --bg: #d5c9cf; --dots: #bbafb5; --surface: #f0e4ea; --bar: #e3d7dd; --plot: #fff3f9; --rule: #9d9298; --field-edge: #796e73; --text-2: #5d5258; --plot-grid: #ebdfe5; --plot-axis: #897e84; --main: #a01566; --on-main: #ffffff; }
+[data-look="yellow"] { --bg: #292821; --dots: #424139; --surface: #37362f; --bar: #44433b; --plot: #1e1d16; --rule: #5c5b53; --field-edge: #939289; --text-2: #bab9b1; --plot-grid: #32312a; --plot-axis: #86857e; --main: #ffe04a; --on-main: #1e1d16; }
+[data-look="yellow"][data-theme="light"] { --bg: #cecdc5; --dots: #b4b3ab; --surface: #e9e8e0; --bar: #dcdbd3; --plot: #f8f7ef; --rule: #97968f; --field-edge: #73726b; --text-2: #57564f; --plot-grid: #e4e3db; --plot-axis: #83827b; --main: #6b5b00; --on-main: #ffffff; }

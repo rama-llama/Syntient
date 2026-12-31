@@ -1,11 +1,24 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
 // They read the recording, results and time from the shared state S, and what their card has chosen from this.my (see choices.js).
-import { css, rgb, netCss, readTheme, theme } from './color.js?v=11';
-import { result } from './choices.js?v=11';
-import { niceTicks } from '../plot.js?v=11';
+import { css, rgb, netCss, readTheme, theme, withMaps } from './color.js?v=12';
+import { result } from './choices.js?v=12';
+import { niceTicks } from '../plot.js?v=12';
 
 let S;
 export function connect(state) { S = state; }
+
+// One module's own look (styles.js), while it's being drawn. cut: what its axis leaves out, in words, for the line under it.
+let pen = {}, cut = new Set();
+export function styled(my, fn) {
+  const s = my.style, was = [ink, pen, cut]; cut = new Set(); pen = s || {}; if (s?.colors) ink = { ...ink, ...s.colors };
+  try { withMaps(s?.div, s?.amt, fn); if (s?.reach) cut.add(`Colors stop at ±${s.reach}, so links stronger than that look the same.`); return [...cut]; } finally { [ink, pen, cut] = was; }
+}
+// An up-and-down axis from zero to `top`, unless the module sets its own ends. seen: the largest value that's really drawn.
+export function upright(b, top, seen) {
+  let lo = pen.low || 0, hi = pen.top || top; if (hi <= lo) { lo = 0; hi = top; } if (lo) cut.add(`This axis starts at ${lo}, not zero.`); if (pen.top && hi < seen - 1e-9) cut.add(`Values above ${hi} are cut off.`);
+  return { lo, hi, Y: (v) => b.b - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (b.b - b.t) };
+}
+export const rateUnit = () => (pen.unit === 'hz' ? 'Hz' : 'spikes/s');
 
 const v = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 export let ink, FONT;
@@ -34,7 +47,7 @@ export const currentFC = (my) => (my.win ? my.win.fc : my.res.fmri.fc);
 export const nowIndex = (len, step, t0 = 0) => Math.max(0, Math.min(len - 1, Math.round((S.t - t0) / step)));
 
 // How far the color scale reaches. Partial correlations are smaller, so they get a scale of their own.
-export const rmax = (my) => { const f = my.res.fmri; if (f.neff) return 0.8; return (f.rmax ??= Math.max(0.05, Math.ceil([...f.fc].reduce((m, r) => (r < 0.999 ? Math.max(m, Math.abs(r)) : m), 0) * 20) / 20)); };
+export const rmax = (my) => { const f = my.res.fmri; if (my.style?.reach) return my.style.reach; if (f.neff) return 0.8; return (f.rmax ??= Math.max(0.05, Math.ceil([...f.fc].reduce((m, r) => (r < 0.999 ? Math.max(m, Math.abs(r)) : m), 0) * 20) / 20)); };
 
 // A cached picture, rebuilt only when its inputs change
 export function raster(cache, key, w, h, paint) {
@@ -45,13 +58,13 @@ export function raster(cache, key, w, h, paint) {
   return cache.c;
 }
 export function text(g, s, x, y, o = {}) { g.font = o.font || FONT; g.fillStyle = o.color || ink.t2; g.textAlign = o.align || 'left'; g.textBaseline = o.base || 'middle'; if (o.max) while (s.length > 2 && g.measureText(s).width > o.max) s = s.slice(0, -2) + '…'; g.fillText(s, x, y); }
-export function line(g, pts, color, w = LINE) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = color; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); }
+export function line(g, pts, color, w = LINE) { if (pen.width && w > 1) w *= pen.width / LINE; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = color; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); }
 export function axes(g, b, xs, ys, fx, fy, xl, X, Y) {
   g.lineWidth = 1; g.strokeStyle = ink.grid;
-  for (const y of ys) { const p = Math.round(Y(y)) + 0.5; g.beginPath(); g.moveTo(b.l, p); g.lineTo(b.r, p); g.stroke(); text(g, fy(y), b.l - 6, p, { align: 'right' }); }
+  for (const y of ys) { const p = Math.round(Y(y)) + 0.5; if (pen.grid !== false) { g.beginPath(); g.moveTo(b.l, p); g.lineTo(b.r, p); g.stroke(); } text(g, fy(y), b.l - 6, p, { align: 'right' }); }
   g.strokeStyle = ink.axis; g.beginPath(); g.moveTo(b.l, b.b + .5); g.lineTo(b.r, b.b + .5); g.stroke();
   for (const x of xs) text(g, fx(x), X(x), b.b + 12, { align: 'center' });
-  if (xl) text(g, xl, b.r, b.b + 27, { align: 'right' });
+  if (xl && pen.xl) xl = pen.xl; if (xl) text(g, xl, b.r, b.b + 27, { align: 'right' });
 }
 export function cursor(g, x, t, b) { g.strokeStyle = ink.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, t); g.lineTo(x, b); g.stroke(); }
 const duration = () => S.duration;
@@ -61,19 +74,19 @@ export const timeHit = (x, w, l) => { const b = timeBox(w, 100, l), f = (x - b.l
 
 // --------------------------------------------------------- connection matrix
 export const matrix = {
-  box(w, h) { const s = Math.min(w - 26, h - 22); return { x: (w - s) / 2 + 6, y: 12, s }; },
+  box(w, h) { const side = this.my.style?.nets ? 92 : 0, s = Math.max(40, Math.min(w - 26 - side, h - 22)); return { x: (w - s + side) / 2 + 6, y: 12, s }; },
   draw(g, w, h) {
-    const f = this.my.res.fmri, fc = currentFC(this.my), o = f.order, n = o.length, b = this.box(w, h);
+    const f = this.my.res.fmri, fc = currentFC(this.my), o = f.order, n = o.length, b = this.box(w, h), smooth = !!this.my.style?.smooth;
     const hide = this.my.clear && !this.my.win && f.neff;
-    const pic = raster(this.pic ??= {}, [f.v, this.my.win?.start, hide, theme.id].join(), n, n, (d) => {
+    const pic = raster(this.pic ??= {}, [f.v, this.my.win?.start, hide, theme.id, rmax(this.my)].join(), n, n, (d) => {
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
         const r = fc[o[i] * n + o[j]], k = (i * n + j) * 4; let c = i === j ? rgb('div', 0) : rgb('div', r / rmax(this.my));
         if (hide && i !== j) { const q = ci(r, samples(o[i], o[j], this.my)); if (!q || (q[0] <= 0 && q[1] >= 0)) c = rgb('div', 0); }
         d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
       }
     });
-    g.imageSmoothingEnabled = false; g.drawImage(pic, b.x, b.y, b.s, b.s);
-    const u = b.s / n;
+    g.imageSmoothingEnabled = smooth; g.imageSmoothingQuality = 'high'; g.drawImage(pic, b.x, b.y, b.s, b.s);
+    const u = b.s / n; if (this.my.style?.nets) for (let i = 0; i < n;) { let k = i; while (k < n && f.net[o[k]] === f.net[o[i]]) k++; if ((k - i) * u > 9) text(g, f.nets[f.net[o[i]]], b.x - 16, b.y + (i + k) / 2 * u, { align: 'right', max: 86 }); i = k; }
     for (let i = 0; i < n; i++) { g.fillStyle = netCss(f.net[o[i]], f.nets); g.fillRect(b.x - 9, b.y + i * u, 6, u + .5); g.fillRect(b.x + i * u, b.y + b.s + 3, u + .5, 6); }
     g.strokeStyle = ink.plot; g.lineWidth = 1;
     for (let i = 1; i < n; i++) if (f.net[o[i]] !== f.net[o[i - 1]]) { const p = Math.round(i * u); g.beginPath(); g.moveTo(b.x + p, b.y); g.lineTo(b.x + p, b.y + b.s); g.moveTo(b.x, b.y + p); g.lineTo(b.x + b.s, b.y + p); g.stroke(); }
