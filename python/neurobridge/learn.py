@@ -329,7 +329,7 @@ def learning(X, y, start, stop, model="ridge", squeeze=False, pick=0, seed=0, re
 
 def through(T, y, start, stop, model="ridge", seed=0, reps=100):
     """The score from each moment alone. T: [trials, inputs, moments]. The bar is for all moments at once."""
-    use = model if model in ("near", "ridge", "lda") else "ridge"
+    use = "near" if model == "near" else "lda"            # it's done thousands of times, so only the quick ones
     _, y2, a, b, K, _, runs, _, parts, o = ready(T[:, :, 0], y, start, stop)
     T = T[o]
     Y = compare.orders(y2, reps, np.random.default_rng(seed + 4), runs)

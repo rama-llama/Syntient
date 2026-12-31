@@ -10,6 +10,7 @@ import * as Q from './clean-view.js?v=24';
 import * as L from './lfp-view.js?v=24';
 import * as M from './lab-view.js?v=24';
 import * as O from './own-view.js?v=24';
+import * as D from './learn-view.js?v=24';
 import { TUNE, beyond, say as sayValue, words as tuneWords } from './tune.js?v=24';
 import { result } from './choices.js?v=24';
 
@@ -24,6 +25,7 @@ const span = (q, d = 1, k = 1) => `${num(q.lo * k, d)} to ${num(q.hi * k, d)}`, 
 // results behind them share one. partOf in choices.js says which results a name belongs to.
 const NEU = ['raster', 'response', 'tuning', 'rate', 'gaps', 'rhythm', 'shape', 'types'], NET = ['brain', 'matrix', 'strongest', 'ring', 'slices'], EEG = ['spectro', 'scalp', 'psd', 'brain'];
 export function needs(id, my) {
+  if (['feats', 'decode', 'groups'].includes(id)) return D.ask(my); if (['labels', 'learner'].includes(id)) return [];
   const out = [], r = my.res, t = my.stretch, when = t && r.neu ? { stretch: t } : {}, group = r.neu?.trials ? r.settings.group : null, sent = (part) => ({ settings: Object.fromEntries(Object.entries(my.recs[part].settings).filter(([, v]) => v !== null)) });
   if (r.neu?.trials && id === 'response') out.push([`resp|${my.unit}${my.mark}`, 'neuron_response', { unit: my.unit, group, ...when, ...my.sends('arg') }]);
   if (r.neu?.trials && id === 'path') out.push(['path', 'population_path', { group, ...when }]);
@@ -168,6 +170,7 @@ VERDICT.phases = (my) => {
   return answer(!yes ? 'none' : leak || s > 60 ? 'no' : 'yes', !yes ? `At ${hz}, ${me(my)} has no favourite moment beyond chance (adjusted p ${pval(q.p[k])}).` : leak ? `At ${hz} there is a favourite moment, but ${L.close(my) ? 'its own spikes may leak into this electrode' : 'waves this fast can be made of spikes instead'}.` : `At ${hz} it fires most ${L.where(q.phase[k])}: ${String(d).replace('-', '−')}°, give or take ${s}°.`, `0° is the top of the wave and 180° the bottom. The dashed line is what an even spread gives. The shaded range is a 95% interval for the average moment. The exact angle depends on where the electrode sits and what it’s compared with, so don’t compare angles between recordings.${CLOSE(my)}${yes ? DRIVE(q) : ` ${WARN}`}`);
 };
 for (const id of ['cell', 'pop', 'input', 'synapse']) VERDICT[id] = (my) => M.verdict(my, answer);
+for (const id of ['feats', 'labels', 'learner', 'decode', 'groups']) VERDICT[id] = (my) => D.verdict(id, my, answer, WAIT, WARN);
 for (const id of ['custom', 'chart']) VERDICT[id] = (my) => O.verdict(id, my, answer);
 // ----------------------------------------------------------------- events
 const ms = (t) => `${Math.round(t * 1000)} ms`, FLIP = 'If nothing happened, each trial is as likely to go up as down, so trials were flipped at random 500 times. Points that touch, across moments and neighbouring electrodes, are judged together, so every electrode and moment is covered at once. On made-up EEG with nothing in it, this raised a false alarm 4 to 7% of the time.', EDGE = 'The test says that something changed, not exactly when it began or which electrodes it stops at.', many = (n) => (n > 1 ? `p is adjusted for the ${n} kinds of event. ` : '');

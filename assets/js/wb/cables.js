@@ -5,6 +5,7 @@
 // in the Spike raster", and 'off' means nothing is plugged in. A card passes on the one neuron, region, electrode or model it's about.
 import { INS, RECORDS, isPart } from './lab.js?v=24';
 import { BLANK, TAKES, portsFor } from './own.js?v=24';
+import { TABLES } from './learn.js?v=24';
 import { FILTERS, PORT, PORT_OF, accepts, isTool } from './choices.js?v=24';
 
 export { PORT, accepts, isTool };
@@ -12,11 +13,13 @@ export { PORT, accepts, isTool };
 export const KIND = { spikes: { name: 'Spikes', tone: 'neu', one: 'neuron' }, trials: { name: 'Trials', tone: 'trial-line' }, fmri: { name: 'fMRI signals', tone: 'fmri', one: 'region' }, eeg: { name: 'EEG signals', tone: 'eeg', one: 'electrode' }, model: { name: 'Model parts', tone: 'model', one: 'model' }, type: { name: 'Trial type', tone: 'trial-line', one: 'trial type' }, time: { name: 'Stretch of time', tone: 'text-2', one: 'stretch of time' }, events: { name: 'Events', tone: 'trial-line', one: 'kind of event' }, lfp: { name: 'LFP', tone: 'eeg', one: 'channel' }, either: { name: 'Something to compare', tone: 'text-2', one: 'choice' }, versus: { name: 'Comparison', tone: 'text-2', one: 'comparison' },
   // The simulation lab's own. part: it joins two parts of a model, instead of carrying a recording's data
   current: { name: 'Input', tone: 'trial-line', one: 'input', part: true }, synapse: { name: 'Synapse', tone: 'model', one: 'synapse', part: true }, cells: { name: 'Neurons', tone: 'neu', one: 'group', part: true },
+  feat: { name: 'Table', tone: 'neu', one: 'table', part: true }, label: { name: 'Kinds', tone: 'trial-line', one: 'choice of kinds', part: true }, learner: { name: 'Model', tone: 'model', one: 'model', part: true },
   // Numbers out of a module, for a chart or for someone's own module. One for each of its outputs
   ...Object.fromEntries([1, 2, 3, 4].map((k) => [`res${k}`, { name: 'Numbers', tone: 'text-2', one: 'numbers' }])) };
-export const HAS = ['raster', 'cells', 'population', 'rate', 'response', 'tuning', 'gaps', 'matrix', 'strongest', 'signal', 'ring', 'carpet', 'psd', 'spectro', 'scalp', 'happened', 'erp', 'active', 'compare', 'around', 'follows'];          // built-in views whose numbers can go on (numbers.js)
+export const HAS = ['raster', 'cells', 'population', 'rate', 'response', 'tuning', 'gaps', 'matrix', 'strongest', 'signal', 'ring', 'carpet', 'psd', 'spectro', 'scalp', 'happened', 'erp', 'active', 'compare', 'around', 'follows', 'decode', 'groups'];          // built-in views whose numbers can go on (numbers.js)
 // These come from no recording. Without a cable, this is what a card uses instead
-export const FREE = { model: 'the side panel', type: 'the type the neuron prefers', time: 'the whole recording', either: 'what’s chosen in the module', current: 'nothing', synapse: 'nothing' };
+export const FREE = { model: 'the side panel', type: 'the type the neuron prefers', time: 'the whole recording', either: 'what’s chosen in the module', current: 'nothing', synapse: 'nothing', label: 'every kind there is', learner: 'ridge regression' };
+const PARTS_IN = { ...INS, decode: ['feat', 'label', 'learner'], groups: ['feat'] };
 // Recordings are modules too. They only give.
 export const SOURCE = { 'from-neu': ['spikes', 'trials', 'lfp'], 'from-fmri': ['fmri'], 'from-eeg': ['eeg'], 'from-events': ['events'] };
 export const isSource = (i) => Object.hasOwn(SOURCE, i.view ?? i);
@@ -24,18 +27,19 @@ export const sourceOf = (kind) => Object.keys(SOURCE).find((s) => SOURCE[s].incl
 
 // What each view passes on, whatever its settings
 const NEU = ['raster', 'cells', 'response', 'tuning', 'rate', 'population', 'pair', 'links', 'gaps', 'rhythm', 'shape', 'types'], MODEL = ['score', 'twin', 'both', 'volts'], FMRI = ['matrix', 'strongest', 'signal', 'ring', 'carpet', 'slices'], EEG = ['spectro', 'scalp', 'traces', 'psd'];
-export const GIVES = { ...SOURCE, path: [], brain: ['fmri', 'eeg'], ...Object.fromEntries([...NEU.map((v) => [v, ['spikes']]), ...MODEL.map((v) => [v, ['spikes', 'model']]), ...FMRI.map((v) => [v, ['fmri']]), ...EEG.map((v) => [v, ['eeg']])]), strongest: ['fmri', 'eeg'], signal: ['fmri', 'eeg'], tuning: ['spikes', 'type'], bold: ['fmri'], waves: ['eeg'], stretch: ['time'], clean: ['eeg'], lfpraw: ['spikes', 'lfp'], around: ['spikes', 'lfp'], follows: ['spikes', 'lfp'], phases: ['spikes', 'lfp'], happened: ['events'], erp: ['eeg', 'events'], erpmap: ['eeg', 'events'], evpower: ['eeg', 'events'], active: ['fmri', 'events'], evshape: ['fmri', 'events'], compare: ['versus'], changed: ['spikes', 'fmri', 'eeg'], cell: ['cells'], pop: ['cells'], input: ['current'], synapse: ['synapse'], custom: ['res1', 'res2', 'res3', 'res4'], chart: [] };
+export const GIVES = { ...SOURCE, path: [], brain: ['fmri', 'eeg'], ...Object.fromEntries([...NEU.map((v) => [v, ['spikes']]), ...MODEL.map((v) => [v, ['spikes', 'model']]), ...FMRI.map((v) => [v, ['fmri']]), ...EEG.map((v) => [v, ['eeg']])]), strongest: ['fmri', 'eeg'], signal: ['fmri', 'eeg'], tuning: ['spikes', 'type'], bold: ['fmri'], waves: ['eeg'], stretch: ['time'], clean: ['eeg'], lfpraw: ['spikes', 'lfp'], around: ['spikes', 'lfp'], follows: ['spikes', 'lfp'], phases: ['spikes', 'lfp'], happened: ['events'], erp: ['eeg', 'events'], erpmap: ['eeg', 'events'], evpower: ['eeg', 'events'], active: ['fmri', 'events'], evshape: ['fmri', 'events'], compare: ['versus'], changed: ['spikes', 'fmri', 'eeg'], cell: ['cells'], pop: ['cells'], input: ['current'], synapse: ['synapse'], custom: ['res1', 'res2', 'res3', 'res4'], chart: [], feats: ['feat'], labels: ['label'], learner: ['learner'], decode: [], groups: [] };
 for (const v of HAS) GIVES[v] = [...GIVES[v], 'res1'];
 // Which kind of cable runs from this view into this input
 export const flowKind = (port, view, set) => { if (port.startsWith('num')) return `res${view === 'custom' ? set?.picks?.[port] || 1 : 1}`; const { any, kind } = PORT[port]; return (any || [kind]).find((k) => GIVES[view]?.includes(k)) || kind; };
 // Views that can look at only a stretch of time. The rest draw the whole recording along a time axis, or use averages made before the file was saved.
-export const TIMED = ['cells', 'response', 'tuning', 'path', 'pair', 'links', 'gaps', 'rhythm', 'brain', 'matrix', 'strongest', 'ring', 'slices', 'scalp', 'psd', 'erp', 'erpmap', 'evpower', 'active', 'evshape', 'around', 'follows', 'phases'];
+export const TIMED = ['cells', 'response', 'tuning', 'path', 'pair', 'links', 'gaps', 'rhythm', 'brain', 'matrix', 'strongest', 'ring', 'slices', 'scalp', 'psd', 'erp', 'erpmap', 'evpower', 'active', 'evshape', 'around', 'follows', 'phases', 'feats', 'labels'];
 
 // What a view really uses with the settings it has now. A "?" means it can do without.
 // data: { trials, fmri, eeg, both }, what the open recording has (both: fMRI and EEG can be compared). set: the card's own choices.
 // type, time: true when a module on the canvas can send a trial type or a stretch of time, so those inputs only show when they're of use.
 // What a Compare module compares when nothing has been chosen yet
 export const whatOf = (d, set) => set.what || (d.fmri ? (d.events ? 'active' : 'links') : d.eeg ? (d.events ? 'erp' : 'spectrum') : 'rate');
+const firing = (d) => d.spikes ?? !(d.fmri || d.eeg);          // is there a neuron recording?
 const USES = {
   response: () => ['spikes', 'trials', 'type?'], tuning: () => ['spikes', 'trials'], path: () => ['spikes', 'trials'], twin: () => ['spikes', 'trials', 'model?', 'type?'],
   raster: () => ['spikes', 'trials?'], cells: () => ['spikes', 'trials?'], rate: () => ['spikes', 'trials?'], population: () => ['spikes', 'trials?'],
@@ -46,11 +50,13 @@ const USES = {
   bold: () => ['fmri'], waves: () => ['eeg'], clean: () => ['eeg'], stretch: () => [],
   compare: (d, set) => [...({ rate: ['spikes', 'trials?'], response: ['spikes', 'trials'], links: ['fmri'], strongest: ['fmri'], onbrain: ['fmri'], active: ['fmri', 'events'], actbrain: ['fmri', 'events'], spectrum: ['eeg', 'events?'], bands: ['eeg', 'events?'], erp: ['eeg', 'events'] }[whatOf(d, set)]), 'a?', 'b?'], changed: () => ['versus'],
   lfpraw: () => ['spikes', 'lfp'], around: () => ['spikes', 'lfp'], follows: () => ['spikes', 'lfp'], phases: () => ['spikes', 'lfp'],
+  feats: (d, set) => TABLES[set.table?.what || (firing(d) ? 'rates' : d.eeg ? 'eeg_power' : 'fmri')].ins, labels: (d) => [firing(d) ? 'trials' : 'events'],
   happened: () => ['events'], erp: () => ['eeg', 'events'], erpmap: () => ['eeg', 'events'], evpower: () => ['eeg', 'events'], active: () => ['fmri', 'events'], evshape: () => ['fmri', 'events'],
 };
 export function inputs(view, data, set = {}) {
   const own = (ids, need) => ids.map((id) => ({ id, kind: PORT[id].kind, name: PORT[id].name, tone: KIND[PORT[id].kind].tone, need }));
   if (isSource(view)) return data.lab && view === 'from-neu' ? own(RECORDS, false) : []; if (isPart(view)) return own(INS[view], view === 'synapse');
+  if (view === 'decode') return own(PARTS_IN.decode, false).map((p) => ({ ...p, need: p.id === 'feat' })); if (view === 'groups') return own(PARTS_IN.groups, !firing(data)); if (view === 'learner') return [];
   if (view === 'chart') return own(['num1'], true);
   if (view === 'custom') { const c = set.code || BLANK; return portsFor(c.ins).map(({ id, name }) => ({ id, kind: PORT[id].kind, name: name.replace(/_/g, ' '), tone: KIND[PORT[id].kind].tone, need: true, ...(c.ins.filter(([, t]) => TAKES[t].kind === PORT[id].kind).length > 1 && !id.startsWith('num') && { name: KIND[PORT[id].kind].name }) })); }
   const list = USES[view]?.(data, set) || [FMRI.includes(view) ? 'fmri' : EEG.includes(view) ? 'eeg' : 'spikes'];
@@ -88,7 +94,7 @@ export function relink(i, port, to, pick) {
   const { from: _, ...rest } = i; return { ...rest, set, ...(Object.keys(from).length && { from }) };
 }
 // Not every view has a place for a trial type or a stretch of time
-const fits = (view, p) => (p === 'time' ? TIMED.includes(view) : p === 'type' ? ['response', 'twin'].includes(view) : ['a', 'b'].includes(p) ? view === 'compare' : p === 'versus' ? view === 'changed' : p.startsWith('num') ? view === 'custom' || (view === 'chart' && p === 'num1') : KIND[PORT[p].kind].part ? (view === 'from-neu' ? RECORDS : INS[view] || []).includes(p) : true);
+const fits = (view, p) => (p === 'time' ? TIMED.includes(view) : p === 'type' ? ['response', 'twin'].includes(view) : ['a', 'b'].includes(p) ? view === 'compare' : p === 'versus' ? view === 'changed' : p.startsWith('num') ? view === 'custom' || (view === 'chart' && p === 'num1') : KIND[PORT[p].kind].part ? (view === 'from-neu' ? RECORDS : PARTS_IN[view] || []).includes(p) : true);
 // Saved links aren't trusted, and cards come and go: drop any that lead nowhere, carry the wrong thing or make a loop
 export function untangle(items, others = []) {
   const all = [...items, ...others]; let out = items.map((i) => {

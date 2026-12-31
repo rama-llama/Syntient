@@ -726,3 +726,21 @@ dialog .side-note { margin: 12px 0 0; }
 .own-result .big { font: 600 calc(28px * var(--text))/1.2 var(--sans); margin: 4px 0 8px; }
 .chart-bar select { max-width: 118px; }
 .unchecked { font-weight: 600; }
+
+/* Machine learning */
+.learn-bar { display: flex; gap: 6px; align-items: center; color: var(--text-2); }
+.learn-bar select { max-width: 230px; }
+.wb .learn-bar input { width: 66px; }
+.learn-list .tick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 0; }
+.learn-list .tick small { grid-column: auto; }
+.learn-model .wide { grid-template-columns: auto minmax(0, 1fr); }
+.learn-out { grid-row: 1 / span 2; }
+.learn-out[hidden], [data-view=decode] .canvas-wrap[hidden], [data-view=decode] .foot[hidden] { display: none; }
+.learn-steps { margin: 0; padding-left: 22px; }
+.links .learn-steps li { display: list-item; margin: 0 0 8px; padding: 0; }
+.links .learn-steps li > b { font: 600 calc(15px * var(--text))/calc(20px * var(--text)) var(--sans); }
+.cheat { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.cheat h3 { font: 600 calc(15px * var(--text))/calc(20px * var(--text)) var(--sans); margin: 0 0 6px; color: var(--ink); }
+.cheat > div { display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr) 48px; gap: 10px; align-items: center; padding: 3px 0; }
+.cheat i { display: block; height: 12px; }
+.cheat b { text-align: right; }
