@@ -6,10 +6,10 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** `item-10-tools` (`main` has items 1 to 9, live)
-- **Done:** setup, and items 1 to 9
+- **Branch:** `item-11-explain` (`main` has items 1 to 10, live)
+- **Done:** setup, and items 1 to 10
 - **Half finished:** nothing
-- **Next step:** item 10, send to other tools. MNE, Nilearn, Brian2 and NEURON aren't installed, so their scripts are marked "not yet run"
+- **Next step:** item 11, explain this view. Read its section below. Every view needs an entry, and a test has to check that. Confirm any paper exists before citing it
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
@@ -23,7 +23,7 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 - [x] 7. Simulation lab
 - [x] 8. Build your own modules
 - [x] 9. Machine learning
-- [ ] 10. Send to other tools
+- [x] 10. Send to other tools
 - [ ] 11. Explain this view
 - [ ] 12. Final pass
 
@@ -72,6 +72,7 @@ Added as they are made, newest last.
 - 2026-12-31: Sharing code in workspace files is on, because every hostile test passes.
 - 2026-12-31: Machine learning tests on blocks of time, not on randomly chosen trials, because neighbours are alike. Intervals are widened by a quarter: without that they held the truth only 84 to 91% of the time.
 - 2026-12-31: Find groups has to beat two kinds of cloud, not one. It misses more faint groups, but drift no longer makes false ones.
+- 2026-12-31: Scripts for other tools were checked against the official source, read but never installed or run, as the plan asks. The source was only looked at outside the repo.
 
 ## Left out, and why
 
@@ -80,7 +81,7 @@ Added as they are made, newest last.
 
 ## Waiting for approval
 
-Nothing yet.
+- Installing MNE, Nilearn, Brian2 and NEURON (all from PyPI) on the owner's computer, to run the item 10 scripts for the first time. MNE and Nilearn are BSD, Brian2 is CECILL-2.1 and NEURON has its own license. They'd only be used for testing, never shipped. Until then the scripts say "not yet run".
 
 ## The owner's message
 

@@ -1,10 +1,10 @@
 // The neuron views. Same shape as panels.js: draw(g, w, h), with optional hover, click and drag.
-import { hex, rgb, theme } from './color.js?v=25';
-import { niceTicks } from '../plot.js?v=25';
-import { BAND, FONT, columns, form, yticks, LINE, ink, marker, rateUnit, upright, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc } from './panels.js?v=25';
-import { result } from './choices.js?v=25';
-import { SpikeArt } from './spikes-gl.js?v=25';
-import { correlogram, jitterTest, findLinks } from './pairs.js?v=25';
+import { hex, rgb, theme } from './color.js?v=26';
+import { niceTicks } from '../plot.js?v=26';
+import { BAND, FONT, columns, form, yticks, LINE, ink, marker, rateUnit, upright, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc } from './panels.js?v=26';
+import { result } from './choices.js?v=26';
+import { SpikeArt } from './spikes-gl.js?v=26';
+import { correlogram, jitterTest, findLinks } from './pairs.js?v=26';
 
 // S is the shared state: the recording, the results and the time. What a card has chosen is this.my (see choices.js).
 let S;
@@ -67,7 +67,7 @@ export const spikes = {
     if (art) {
       const look = new Float32Array(o.length * 4), [base, me, mate] = [ink.quiet, ink.neu, ink.mate].map((q) => hex(q).map((x) => x / 255));
       o.forEach((u, k) => look.set([k, ...(u === this.my.unit ? me : S.showMate && u === this.my.mate ? mate : base)], u * 4));
-      g.imageSmoothingEnabled = false; g.drawImage(art.draw(Math.round((b.r - b.l) * d), Math.round((b.b - b.t) * d), Math.round(a / n.tick), Math.round((z - a) / n.tick), look, this.my.unit), b.l, b.t, b.r - b.l, b.b - b.t);
+      g.imageSmoothingEnabled = false; g.drawImage(art.draw(Math.round((b.r - b.l) * d), Math.round((b.b - b.t) * d), Math.round(a / n.tick), Math.round((z - a) / n.tick), look, this.my.unit, d / (devicePixelRatio || 1)), b.l, b.t, b.r - b.l, b.b - b.t);
     } else none(g, w, h, 'This view needs 3D graphics (WebGL), which is turned off in this browser.');
     trialStrip(g, this.my, b, X, a, z); axes(g, b, timeTicks(a, z, Math.max(3, w / 80)).filter((t) => X(t) > 16 && X(t) < w - 16), [], clock, null, '', X, null); cursor(g, X(S.t), b.t, b.b);
   },

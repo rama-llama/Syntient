@@ -75,6 +75,17 @@ Each view is a module you can put anywhere:
 - **Results** shows how often it's right on trials it never saw, what it mixes up, its mistakes, which inputs matter, when in the trial it works, whether more data would help, and every step, including why a score on its own training trials means nothing. It counts how many ways you've tried.
 - **Find groups** looks for trials, or neurons, that are alike, and says whether they're clearer than a cloud with no groups.
 
+**Send it to other tools.** Under **Export**, NeuroBridge writes the script and the data to carry on elsewhere, with your filters, cleanup, stretch of time and events:
+
+| Tool | For | You get |
+|---|---|---|
+| MNE-Python | EEG | BrainVision files, BIDS events, a script |
+| Nilearn | fMRI | region signals and places, BIDS events, a script |
+| Brian2 | the simulation lab | a script |
+| NEURON | the lab's Hodgkin-Huxley neurons | a script |
+
+**None of these scripts has been run yet**, because the tools aren't installed where this is built. Every function and argument was checked against the source of MNE 1.13.2, Nilearn 0.14.1 and Brian2 2.11.0. NEURON 9.0.2's own parts are compiled, so those couldn't be checked beyond the examples that come with it. Each script lists what it does differently. **Spikes and trials** saves plain tables, which NeuroBridge opens again. Any module's **⋯ → Save as SVG** gives a picture that stays sharp at any size. The 3D brain and a few others are saved as a picture inside the SVG.
+
 **Your own modules.** Add **Your own module** and write a few lines of Python, or start from one of six examples. What goes in becomes ports on its left: spikes, trials, an fMRI or EEG signal, or numbers from another module. What comes out becomes ports on its right. NumPy and Python's own library are there. Errors say which line.
 
 - **Chart** draws the numbers behind another module, yours or a built-in one: lines, dots, bars, how values spread, or a heat map. While a Chart is on the canvas, modules with numbers to give show a port for them. Most views have one. The ones that don't are the 3D brain and slices, population path, two neurons, possible connections, spike shape and types, raw EEG and LFP, preferred phase, and the model neuron.

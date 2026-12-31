@@ -1,8 +1,8 @@
 // A model neuron beside the recorded one: what a simple neuron explains, and what it misses.
-import { niceTicks } from '../plot.js?v=25';
-import { BAND, ink, marker, rateUnit, upright, text, line, axes, cursor, clock, num, esc } from './panels.js?v=25';
-import { kind, train, zero } from './neurons.js?v=25';
-import * as M from './model.js?v=25';
+import { niceTicks } from '../plot.js?v=26';
+import { BAND, ink, marker, rateUnit, upright, text, line, axes, cursor, clock, num, esc } from './panels.js?v=26';
+import { kind, train, zero } from './neurons.js?v=26';
+import * as M from './model.js?v=26';
 
 let S;
 export function connect(state) { S = state; }

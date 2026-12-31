@@ -1,11 +1,11 @@
 // Machine learning on the page: Features, Labels, Model, Results and Find groups. The rules are in learn.js, and the sums in
 // python/neurobridge/learn.py. Results and Find groups use the data their Features module does, with its filters and stretch of time.
-import { niceTicks } from '../plot.js?v=25';
-import { BAND, axes, clock, esc, ink, line, marker, num, pval, styled, text } from './panels.js?v=25';
-import { rgb } from './color.js?v=25';
-import { contrast } from './check.js?v=25';
-import { result } from './choices.js?v=25';
-import { MODELS, PICKS, TABLES, TABS, USUAL, learnerWords, usualTable } from './learn.js?v=25';
+import { niceTicks } from '../plot.js?v=26';
+import { BAND, axes, clock, esc, ink, line, marker, num, pval, styled, text } from './panels.js?v=26';
+import { rgb } from './color.js?v=26';
+import { contrast } from './check.js?v=26';
+import { result } from './choices.js?v=26';
+import { MODELS, PICKS, TABLES, TABS, USUAL, learnerWords, usualTable } from './learn.js?v=26';
 
 let S; export function connect(state) { S = state; }
 const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; }, pc = (v) => `${Math.round(v * 100)}%`, plural = (k, one) => `${k.toLocaleString('en')} ${one}${k === 1 ? '' : 's'}`, low = (t) => (/^(EEG|fMRI)/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
@@ -93,7 +93,7 @@ export function decodePanel(card, body, bar) {
   function draw() { const W = c.clientWidth, H = c.clientHeight, d = (devicePixelRatio || 1) * card.sharp, t = my.seen; if (!W || !H || t === 'steps') return; c.width = Math.round(W * d); c.height = Math.round(H * d); const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); if (!answer(my).score || (NEED[t] && !got(my, NEED[t]))) return text(g, 'Working…', W / 2, H / 2, { align: 'center' }); styled(my, () => DRAW[t](g, W, H, my)); }
   const size = new ResizeObserver(() => !wrap.hidden && !my.hold && draw()); size.observe(wrap);
   const says = { score: (q, l) => `${learnerWords(learner(my))}. ${l?.p != null ? `Grey: ${l.orders} runs on shuffled kinds. Dashed: chance.` : l ? '' : 'Working out what luck gives…'}`, grid: () => 'Each row is what really happened, and adds up to 100%.', wrong: (q) => `${q.truth.filter((y, i) => y !== q.guess[i]).length} of ${q.truth.length} wrong. Lines run to what it said.`, matter: () => 'An input that shares what it knows with another can look useless here.', time: (q) => { const t = got(my, 'learn_through'); return t ? `${MODELS[t.model].t}, from ${Math.round(t.wide * 1000)} ms at a time. Dashed: what luck reaches anywhere, once in 20.` : ''; }, more: () => { const t = got(my, 'learn_more'); if (!t) return ''; const n = t.score.length, up = t.score[n - 1] - t.score[n - 3]; return up > 0.03 ? 'Still rising at the end, so more trials would probably help.' : 'It has levelled off, so more trials of this kind would probably help little.'; }, steps: () => '' };
-  return { always() { tab.value = my.seen; const s = my.seen === 'steps'; wrap.hidden = foot.hidden = s; list.hidden = !s; }, full() { const { score: q, luck: l } = answer(my); count(my); if (q) { foot.textContent = says[my.seen](q, l); c.setAttribute('aria-label', `${card.name}. ${TABS[my.seen]}. ${pc(q.score)} right, chance ${pc(q.chance)}. ${foot.textContent}`); if (my.seen === 'steps') list.replaceChildren(...steps(my)); } draw(); }, draw, png() { if (my.seen === 'steps') throw new Error('The steps are words. Choose another part to save a picture.'); return c; }, gone: () => size.disconnect() };
+  return { always() { tab.value = my.seen; const s = my.seen === 'steps'; wrap.hidden = foot.hidden = s; list.hidden = !s; }, full() { const { score: q, luck: l } = answer(my); count(my); if (q) { foot.textContent = says[my.seen](q, l); c.setAttribute('aria-label', `${card.name}. ${TABS[my.seen]}. ${pc(q.score)} right, chance ${pc(q.chance)}. ${foot.textContent}`); if (my.seen === 'steps') list.replaceChildren(...steps(my)); } draw(); }, draw, svg(make) { const g = make(c.clientWidth, c.clientHeight, c.getContext('2d')); styled(my, () => DRAW[my.seen](g, c.clientWidth, c.clientHeight, my)); return g; }, png() { if (my.seen === 'steps') throw new Error('The steps are words. Choose another part to save a picture.'); return c; }, gone: () => size.disconnect() };
 }
 
 // -------------------------------------------------------------- find groups
