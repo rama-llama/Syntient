@@ -6,8 +6,9 @@ about the neuron and everything about the wave, and breaks only the link between
 import re
 import numpy as np
 
-NEAR = 100.0         # micrometres: an electrode this close can pick up the neuron's own spikes
-LEAK = 50.0          # Hz: above this, leaked spikes look just like following a rhythm
+# Micrometres: an electrode this close can pick up the neuron's own spikes. In the sample, every neuron that follows nothing seemed to
+# follow something this close, at frequencies as low as 2 Hz, so no frequency is safe there. Further away it was 3 to 11%
+NEAR = 100.0
 MOST = 40_000_000    # numbers to keep in memory
 TOP = 1000.0         # samples per second to keep
 

@@ -138,8 +138,10 @@ class Sample(unittest.TestCase):
         s, f = self.s, self.info["neu"]["lfp"]
         u = next(u for u in range(48) if not s.neu["truth"]["fast"][u] and f["um"][u][f["near"][u]] < 25 and len(s.neu["units"][u]["spikes"]) > 800)
         q = s.spikes_and_waves(u, f["near"][u])
-        self.assertLess(q["p"][q["f"] > 60].min(), 0.05)                      # it seems to follow fast waves, which are its own spikes
-        self.assertLess(q["apart"], 25)
+        self.assertLess(q["p"].min(), 0.05)                                  # it seems to follow waves, which are its own spikes
+        self.assertLess(q["p"][q["f"] < 50].min(), 0.05)                      # slow ones too, so the page can't trust any frequency this close
+        self.assertLess(q["apart"], f["close"])
+        self.assertTrue(all(f["um"][v][c] >= f["close"] for v, c in enumerate(f["clear"])))     # the usual channel is never that close
 
     def test_windows_and_stretches(self):
         s, f = self.s, self.info["neu"]["lfp"]
