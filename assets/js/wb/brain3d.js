@@ -1,6 +1,6 @@
 // 3D brain on the GPU (WebGL2, no dependencies). The folded surface is a
 // schematic drawn from maths, not a scan. Region centres are real coordinates.
-import { theme } from './color.js?v=7';
+import { theme } from './color.js?v=8';
 
 // ------------------------------------------------------------------- shape
 const P = new Uint8Array(512);
@@ -243,7 +243,7 @@ export class Brain3D {
 
   draw() { if (this.failed || this._queued) return; this._queued = true; requestAnimationFrame(() => { this._queued = false; this._render(); }); }
   _render() {
-    this.dpr = Math.min(devicePixelRatio || 1, 2);
+    this.dpr = Math.min(devicePixelRatio || 1, 2) * Math.min(this.sharp || 1, 1.5);
     const w = Math.round(this.c.clientWidth * this.dpr), h = Math.round(this.c.clientHeight * this.dpr);
     if (!w || !h || this.failed) return;
     if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; this._ids = null; }
@@ -267,8 +267,8 @@ export class Brain3D {
     return x < 0 || y < 0 || x >= w || y >= h ? -1 : this._ids.px[i] + this._ids.px[i + 1] * 256 - 1;
   }
 
-  view(name) { [this.yaw, this.pitch] = VIEWS[name]; this._ids = null; this.draw(); }
-  zoomBy(k) { this.zoom = Math.max(0.6, Math.min(4, this.zoom * k)); this._ids = null; this.draw(); }
+  view(name) { [this.yaw, this.pitch] = VIEWS[name]; this._ids = null; this.draw(); this.on.onTurn?.(); }
+  zoomBy(k) { this.zoom = Math.max(0.6, Math.min(4, this.zoom * k)); this._ids = null; this.draw(); this.on.onTurn?.(); }
 
   _events() {
     let last = null, moved = 0;
@@ -278,13 +278,13 @@ export class Brain3D {
       const dx = e.clientX - last[0], dy = e.clientY - last[1]; moved += Math.abs(dx) + Math.abs(dy); last = [e.clientX, e.clientY];
       this.yaw -= dx * 0.008; this.pitch = Math.max(-1.57, Math.min(1.57, this.pitch + dy * 0.008)); this._ids = null; this.on.onHover(-1, e); this.draw();
     });
-    this.c.addEventListener('pointerup', (e) => { if (last && moved < 5) this.on.onPick(this.pick(e)); last = null; });
+    this.c.addEventListener('pointerup', (e) => { if (last && moved < 5) this.on.onPick(this.pick(e)); else if (last) this.on.onTurn?.(); last = null; });
     this.c.addEventListener('pointercancel', () => { last = null; });
     this.c.addEventListener('pointerleave', (e) => { if (!last) this.on.onHover(-1, e); });
     this.c.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); this.zoomBy(Math.exp(-e.deltaY * 0.01)); }, { passive: false });
     this.c.addEventListener('keydown', (e) => {
       const k = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key];
-      if (k) { e.preventDefault(); this.yaw += k[0]; this.pitch = Math.max(-1.57, Math.min(1.57, this.pitch + k[1])); this._ids = null; this.draw(); }
+      if (k) { e.preventDefault(); this.yaw += k[0]; this.pitch = Math.max(-1.57, Math.min(1.57, this.pitch + k[1])); this._ids = null; this.draw(); this.on.onTurn?.(); }
       if (e.key === '+' || e.key === '=') this.zoomBy(1.2); if (e.key === '-') this.zoomBy(1 / 1.2);
     });
   }

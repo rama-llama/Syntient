@@ -1,10 +1,11 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
-// All of them read the shared state S and call act.* to change it.
-import { css, rgb, netCss, readTheme, theme } from './color.js?v=7';
-import { niceTicks } from '../plot.js?v=7';
+// They read the recording, results and time from the shared state S, and what their card has chosen from this.my (see choices.js).
+import { css, rgb, netCss, readTheme, theme } from './color.js?v=8';
+import { result } from './choices.js?v=8';
+import { niceTicks } from '../plot.js?v=8';
 
-let S, act;
-export function connect(state, actions) { S = state; act = actions; }
+let S;
+export function connect(state) { S = state; }
 
 const v = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 export let ink, FONT;
@@ -29,8 +30,7 @@ export function ci(r, n) {
 }
 // Independent samples behind the correlation of regions i and j (or a typical pair). A short window holds only its share of the scan's
 export const samples = (i = -1, j = -1, s = S) => { const f = s.res.fmri; if (!f.neff) return null; const n = i < 0 ? f.neff_mid : f.neff[i * f.net.length + j]; return s.win ? n * (s.win.end - s.win.start) / (f.ts.shape[1] * f.tr) : n; };
-const sureOf = (k) => (S.sure[k]?.key === `${S.version}` ? S.sure[k].v : null);
-export const currentFC = () => (S.win ? S.win.fc : S.res.fmri.fc);
+export const currentFC = (my) => (my.win ? my.win.fc : S.res.fmri.fc);
 export const nowIndex = (len, step) => Math.max(0, Math.min(len - 1, Math.round(S.t / step)));
 
 // A cached picture, rebuilt only when its inputs change
@@ -57,16 +57,15 @@ export const timeBox = (w, h, l = 46) => ({ l, r: w - 14, t: 10, b: h - 34 });
 export const timeHit = (x, w, l) => { const b = timeBox(w, 100, l), f = (x - b.l) / (b.r - b.l); return f < 0 || f > 1 ? null : f * duration(); };
 
 // --------------------------------------------------------- connection matrix
-const mat = {};
 export const matrix = {
   box(w, h) { const s = Math.min(w - 26, h - 22); return { x: (w - s) / 2 + 6, y: 12, s }; },
   draw(g, w, h) {
-    const f = S.res.fmri, fc = currentFC(), o = f.order, n = o.length, b = this.box(w, h);
-    const hide = S.clear && !S.win && f.neff;
-    const pic = raster(mat, [S.version, S.win?.start, hide, theme.id].join(), n, n, (d) => {
+    const f = S.res.fmri, fc = currentFC(this.my), o = f.order, n = o.length, b = this.box(w, h);
+    const hide = this.my.clear && !this.my.win && f.neff;
+    const pic = raster(this.pic ??= {}, [S.version, this.my.win?.start, hide, theme.id].join(), n, n, (d) => {
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
         const r = fc[o[i] * n + o[j]], k = (i * n + j) * 4; let c = i === j ? rgb('div', 0) : rgb('div', r / S.rmax);
-        if (hide && i !== j) { const q = ci(r, samples(o[i], o[j])); if (!q || (q[0] <= 0 && q[1] >= 0)) c = rgb('div', 0); }
+        if (hide && i !== j) { const q = ci(r, samples(o[i], o[j], this.my)); if (!q || (q[0] <= 0 && q[1] >= 0)) c = rgb('div', 0); }
         d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
       }
     });
@@ -75,15 +74,15 @@ export const matrix = {
     for (let i = 0; i < n; i++) { g.fillStyle = netCss(f.net[o[i]], f.nets); g.fillRect(b.x - 9, b.y + i * u, 6, u + .5); g.fillRect(b.x + i * u, b.y + b.s + 3, u + .5, 6); }
     g.strokeStyle = ink.plot; g.lineWidth = 1;
     for (let i = 1; i < n; i++) if (f.net[o[i]] !== f.net[o[i - 1]]) { const p = Math.round(i * u); g.beginPath(); g.moveTo(b.x + p, b.y); g.lineTo(b.x + p, b.y + b.s); g.moveTo(b.x, b.y + p); g.lineTo(b.x + b.s, b.y + p); g.stroke(); }
-    if (S.region >= 0) { const k = o.indexOf(S.region); g.strokeStyle = ink.ink; g.lineWidth = 1.5; const z = Math.max(u, 3); g.strokeRect(b.x, b.y + k * u + u / 2 - z / 2, b.s, z); g.strokeRect(b.x + k * u + u / 2 - z / 2, b.y, z, b.s); }
+    if (this.my.region >= 0) { const k = o.indexOf(this.my.region); g.strokeStyle = ink.ink; g.lineWidth = 1.5; const z = Math.max(u, 3); g.strokeRect(b.x, b.y + k * u + u / 2 - z / 2, b.s, z); g.strokeRect(b.x + k * u + u / 2 - z / 2, b.y, z, b.s); }
   },
   at(x, y, w, h) { const o = S.res.fmri.order, n = o.length, b = this.box(w, h), j = Math.floor((x - b.x) / b.s * n), i = Math.floor((y - b.y) / b.s * n); return i < 0 || j < 0 || i >= n || j >= n ? null : [o[i], o[j]]; },
   hover(x, y, w, h) {
     const p = this.at(x, y, w, h); if (!p) return null;
-    const f = S.res.fmri, r = currentFC()[p[0] * f.order.length + p[1]], q = ci(r, samples(p[0], p[1])), N = S.info.fmri.names;
+    const f = S.res.fmri, r = currentFC(this.my)[p[0] * f.order.length + p[1]], q = ci(r, samples(p[0], p[1], this.my)), N = S.info.fmri.names;
     return p[0] === p[1] ? esc(N[p[0]]) : `${esc(N[p[0]])}<br>${esc(N[p[1]])}<br><b>r = ${num(r)}</b>${q ? `, 95% interval ${num(q[0])} to ${num(q[1])}` : ''}`;
   },
-  click(x, y, w, h) { const p = this.at(x, y, w, h); if (p) act.region(p[0]); },
+  click(x, y, w, h) { const p = this.at(x, y, w, h); if (p) this.my.act.region(p[0]); },
 };
 
 // ------------------------------------------------- region signal + EEG model
@@ -93,20 +92,19 @@ export const signalView = {
     axes(g, b, timeTicks(0, duration(), Math.max(3, w / 60)), [-2, 0, 2], clock, (y) => num(y, 0), '', X, Y);
     const row = (a, i, len) => Array.from({ length: len }, (_, t) => [X(t * f.tr), Y(Math.max(-3.2, Math.min(3.2, a[i * len + t])))]);
     const c = S.res.coupling;
-    if (c && S.elec >= 0) { const m = c.predicted.shape; line(g, row(c.predicted, S.band * m[1] + S.elec, m[2]), ink.eeg); }
-    if (S.region >= 0) line(g, row(f.ts, S.region, n), ink.fmri);
+    if (c && this.my.elec >= 0) { const m = c.predicted.shape; line(g, row(c.predicted, this.my.band * m[1] + this.my.elec, m[2]), ink.eeg); }
+    if (this.my.region >= 0) line(g, row(f.ts, this.my.region, n), ink.fmri);
     cursor(g, X(S.t), b.t, b.b);
   },
-  hover(x, y, w) { const t = timeHit(x, w, 34); if (t === null || S.region < 0) return null; const f = S.res.fmri, i = Math.min(Math.round(t / f.tr), f.ts.shape[1] - 1); return `${clock(t)}<br><b>${num(f.ts[S.region * f.ts.shape[1] + i])}</b> SD from average`; },
-  click(x, y, w) { const t = timeHit(x, w, 34); if (t !== null) act.time(t); },
+  hover(x, y, w) { const t = timeHit(x, w, 34); if (t === null || this.my.region < 0) return null; const f = S.res.fmri, i = Math.min(Math.round(t / f.tr), f.ts.shape[1] - 1); return `${clock(t)}<br><b>${num(f.ts[this.my.region * f.ts.shape[1] + i])}</b> SD from average`; },
+  click(x, y, w) { const t = timeHit(x, w, 34); if (t !== null) this.my.act.time(t); },
 };
 
 // ------------------------------------------------------------- spectrogram
-const spc = {};
 export const spectro = {
   draw(g, w, h) {
-    const e = S.res.eeg, [, nt, nf] = e.spec.shape, b = timeBox(w, h, 40), i0 = S.elec * nt * nf;
-    const pic = raster(spc, [S.version, S.elec, theme.id].join(), nt, nf, (d) => {
+    const e = S.res.eeg, [, nt, nf] = e.spec.shape, b = timeBox(w, h, 40), i0 = this.my.elec * nt * nf;
+    const pic = raster(this.pic ??= {}, [S.version, this.my.elec, theme.id].join(), nt, nf, (d) => {
       const a = Float32Array.from(e.spec.subarray(i0, i0 + nt * nf)).sort(), lo = a[Math.floor(a.length * .05)], hi = a[Math.floor(a.length * .995)];
       for (let t = 0; t < nt; t++) for (let k = 0; k < nf; k++) { const c = rgb('amt', Math.max(0, (e.spec[i0 + t * nf + k] - lo) / (hi - lo))), q = ((nf - 1 - k) * nt + t) * 4; d[q] = c[0]; d[q + 1] = c[1]; d[q + 2] = c[2]; d[q + 3] = 255; }
     });
@@ -114,55 +112,57 @@ export const spectro = {
     g.imageSmoothingEnabled = false; g.drawImage(pic, X(0), b.t, X(nt * e.step) - X(0), b.b - b.t);
     axes(g, b, timeTicks(0, duration(), Math.max(3, w / 60)), [], clock, null, '', X, Y);
     for (const q of niceTicks(0, fm, Math.max(2, h / 50))) text(g, `${q} Hz`, b.l - 5, Math.max(Y(q), b.t + 5), { align: 'right' });
-    const B = e.bands[S.band]; for (const q of [B.lo, B.hi]) marker(g, [[b.l, Y(q)], [b.r, Y(q)]], ink.ink);
+    const B = e.bands[this.my.band]; for (const q of [B.lo, B.hi]) marker(g, [[b.l, Y(q)], [b.r, Y(q)]], ink.ink);
     cursor(g, X(S.t), b.t, b.b);
   },
-  hover(x, y, w, h) { const t = timeHit(x, w, 40), e = S.res.eeg, [, nt, nf] = e.spec.shape, b = timeBox(w, h, 40), k = Math.floor((b.b - y) / (b.b - b.t) * nf); if (t === null || k < 0 || k >= nf) return null; const i = Math.min(Math.round(t / e.step), nt - 1); return `${clock(t)}, ${e.sf[k].toFixed(1)} Hz<br><b>${(10 ** e.spec[S.elec * nt * nf + i * nf + k]).toPrecision(3)}</b> µV²/Hz`; },
-  click(x, y, w, h) { const t = timeHit(x, w, 40), e = S.res.eeg, b = timeBox(w, h, 40), q = (b.b - y) / (b.b - b.t) * e.sf[e.sf.length - 1]; if (t === null) return; const i = e.bands.findIndex((B) => q >= B.lo && q < B.hi); if (i >= 0) act.band(i); act.time(t); },
+  hover(x, y, w, h) { const t = timeHit(x, w, 40), e = S.res.eeg, [, nt, nf] = e.spec.shape, b = timeBox(w, h, 40), k = Math.floor((b.b - y) / (b.b - b.t) * nf); if (t === null || k < 0 || k >= nf) return null; const i = Math.min(Math.round(t / e.step), nt - 1); return `${clock(t)}, ${e.sf[k].toFixed(1)} Hz<br><b>${(10 ** e.spec[this.my.elec * nt * nf + i * nf + k]).toPrecision(3)}</b> µV²/Hz`; },
+  click(x, y, w, h) { const t = timeHit(x, w, 40), e = S.res.eeg, b = timeBox(w, h, 40), q = (b.b - y) / (b.b - b.t) * e.sf[e.sf.length - 1]; if (t === null) return; const i = e.bands.findIndex((B) => q >= B.lo && q < B.hi); if (i >= 0) this.my.act.band(i); this.my.act.time(t); },
 };
 
 // ---------------------------------------------------------- power spectrum
 export const psd = {
   draw(g, w, h) {
-    const e = S.res.eeg, nf = e.f.length, b = { l: 44, r: w - 14, t: 10, b: h - 34 }, a = Array.from(e.psd.subarray(S.elec * nf, (S.elec + 1) * nf), (p) => Math.log10(Math.max(p, 1e-6)));
+    const e = S.res.eeg, nf = e.f.length, b = { l: 44, r: w - 14, t: 10, b: h - 34 }, a = Array.from(e.psd.subarray(this.my.elec * nf, (this.my.elec + 1) * nf), (p) => Math.log10(Math.max(p, 1e-6)));
     let lo = 1e9, hi = -1e9; for (const p of e.psd) { const q = Math.log10(Math.max(p, 1e-6)); lo = Math.min(lo, q); hi = Math.max(hi, q); } lo = Math.floor(lo); hi = Math.ceil(hi);
-    const fm = e.f[nf - 1], X = (q) => b.l + q / fm * (b.r - b.l), Y = (p) => b.b - (p - lo) / (hi - lo) * (b.b - b.t), B = e.bands[S.band];
+    const fm = e.f[nf - 1], X = (q) => b.l + q / fm * (b.r - b.l), Y = (p) => b.b - (p - lo) / (hi - lo) * (b.b - b.t), B = e.bands[this.my.band];
     g.fillStyle = ink.grid; g.fillRect(X(B.lo), b.t, X(Math.min(B.hi, fm)) - X(B.lo), b.b - b.t);
     const ys = []; for (let p = lo; p <= hi; p++) ys.push(p);
     axes(g, b, niceTicks(0, fm, Math.max(3, w / 70)), ys, (q) => String(q), (p) => (p >= 0 && p < 4 ? String(10 ** p) : p < 0 && p > -3 ? String(10 ** p) : `1e${p}`), 'Hz', X, Y);
     const mean = Array.from({ length: nf }, (_, k) => { let s = 0; const c = e.psd.shape[0]; for (let i = 0; i < c; i++) s += Math.log10(Math.max(e.psd[i * nf + k], 1e-6)); return s / c; });
-    const u = sureOf('eeg')?.spectrum; if (u) { const m = S.elec * nf; g.beginPath(); a.forEach((p, k) => g.lineTo(X(e.f[k]), Y(p + Math.log10(u.high[m + k])))); for (let k = nf - 1; k >= 0; k--) g.lineTo(X(e.f[k]), Y(a[k] + Math.log10(u.low[m + k]))); g.closePath(); g.fillStyle = ink.eeg; g.globalAlpha = BAND; g.fill(); g.globalAlpha = 1; }
+    const u = result(S, 'eeg')?.spectrum; if (u) { const m = this.my.elec * nf; g.beginPath(); a.forEach((p, k) => g.lineTo(X(e.f[k]), Y(p + Math.log10(u.high[m + k])))); for (let k = nf - 1; k >= 0; k--) g.lineTo(X(e.f[k]), Y(a[k] + Math.log10(u.low[m + k]))); g.closePath(); g.fillStyle = ink.eeg; g.globalAlpha = BAND; g.fill(); g.globalAlpha = 1; }
     line(g, mean.map((p, k) => [X(e.f[k]), Y(p)]), ink.axis, 1.5); line(g, a.map((p, k) => [X(e.f[k]), Y(p)]), ink.eeg);
   },
-  hover(x, y, w) { const e = S.res.eeg, nf = e.f.length, q = (x - 44) / (w - 58) * e.f[nf - 1]; if (q < 0 || q > e.f[nf - 1]) return null; const k = Math.max(0, Math.min(nf - 1, Math.round(q / (e.f[1] - e.f[0])) - 1)), u = sureOf('eeg')?.spectrum; return `${e.f[k].toFixed(1)} Hz<br><b>${e.psd[S.elec * nf + k].toPrecision(3)}</b> µV²/Hz${u ? `<br>95% interval ${(e.psd[S.elec * nf + k] * u.low[S.elec * nf + k]).toPrecision(3)} to ${(e.psd[S.elec * nf + k] * u.high[S.elec * nf + k]).toPrecision(3)}` : ''}`; },
-  click(x, y, w) { const e = S.res.eeg, q = (x - 44) / (w - 58) * e.f[e.f.length - 1], i = e.bands.findIndex((B) => q >= B.lo && q < B.hi); if (i >= 0) act.band(i); },
+  hover(x, y, w) { const e = S.res.eeg, nf = e.f.length, q = (x - 44) / (w - 58) * e.f[nf - 1]; if (q < 0 || q > e.f[nf - 1]) return null; const k = Math.max(0, Math.min(nf - 1, Math.round(q / (e.f[1] - e.f[0])) - 1)), u = result(S, 'eeg')?.spectrum; return `${e.f[k].toFixed(1)} Hz<br><b>${e.psd[this.my.elec * nf + k].toPrecision(3)}</b> µV²/Hz${u ? `<br>95% interval ${(e.psd[this.my.elec * nf + k] * u.low[this.my.elec * nf + k]).toPrecision(3)} to ${(e.psd[this.my.elec * nf + k] * u.high[this.my.elec * nf + k]).toPrecision(3)}` : ''}`; },
+  click(x, y, w) { const e = S.res.eeg, q = (x - 44) / (w - 58) * e.f[e.f.length - 1], i = e.bands.findIndex((B) => q >= B.lo && q < B.hi); if (i >= 0) this.my.act.band(i); },
 };
 
 // --------------------------------------------------------------- scalp map
-const scl = {};
+// One number per electrode. Each electrode's usual level and spread is worked out once for each rhythm.
+const usual = new Map();
+export function scalpValues(my) {
+  const e = S.res.eeg, c = S.res.coupling, [, nc, nt] = e.power.shape, out = new Float32Array(nc);
+  if (my.scalp === 'fmri' && c && my.region >= 0) { const n = c.r.shape[2]; for (let i = 0; i < nc; i++) out[i] = c.r[(my.band * nc + i) * n + my.region]; return { out, kind: 'div', max: .8 }; }
+  const o = my.band * nc * nt;
+  if (my.scalp === 'now') {
+    const t = nowIndex(nt, e.step), key = `${S.version},${my.band}`;
+    if (!usual.has(key)) {
+      if (usual.size > 12) usual.clear(); const log = new Float32Array(nc * nt), base = []; usual.set(key, { log, base });
+      for (let i = 0; i < nc; i++) { let m = 0, s = 0; for (let k = 0; k < nt; k++) m += log[i * nt + k] = Math.log(e.power[o + i * nt + k] + 1e-9); m /= nt; for (let k = 0; k < nt; k++) s += (log[i * nt + k] - m) ** 2; base.push([m, Math.sqrt(s / nt) || 1]); }
+    }
+    const { log, base } = usual.get(key); for (let i = 0; i < nc; i++) out[i] = (log[i * nt + t] - base[i][0]) / base[i][1];
+    return { out, kind: 'div', max: 2.5 };
+  }
+  for (let i = 0; i < nc; i++) { let m = 0; for (let k = 0; k < nt; k++) m += e.power[o + i * nt + k]; out[i] = Math.sqrt(m / nt); }
+  return { out, kind: 'amt', max: Math.max(...out), min: 0 };
+}
 export const scalp = {
   geo(w, h) { const r = Math.min(w / 2 - 22, h / 2 - 16); return { cx: w / 2, cy: h / 2 + 5, r }; },
   xy(i, G) { const u = S.info.eeg.unit, x = u[i * 3], y = u[i * 3 + 1], z = u[i * 3 + 2], a = Math.acos(Math.max(-1, Math.min(1, z))) / (Math.PI * .56), l = Math.hypot(x, y) || 1; return [G.cx + x / l * a * G.r, G.cy - y / l * a * G.r]; },
-  values() {
-    const e = S.res.eeg, c = S.res.coupling, [, nc, nt] = e.power.shape, out = new Float32Array(nc);
-    if (S.scalp === 'fmri' && c && S.region >= 0) { const n = c.r.shape[2]; for (let i = 0; i < nc; i++) out[i] = c.r[(S.band * nc + i) * n + S.region]; return { out, kind: 'div', max: .8 }; }
-    const o = S.band * nc * nt;
-    if (S.scalp === 'now') {
-      const t = nowIndex(nt, e.step), key = `${S.version},${S.band}`;
-      if (this.key !== key) {   // each electrode's usual level and spread, worked out once
-        this.key = key; this.log = new Float32Array(nc * nt); this.base = [];
-        for (let i = 0; i < nc; i++) { let m = 0, s = 0; for (let k = 0; k < nt; k++) m += this.log[i * nt + k] = Math.log(e.power[o + i * nt + k] + 1e-9); m /= nt; for (let k = 0; k < nt; k++) s += (this.log[i * nt + k] - m) ** 2; this.base.push([m, Math.sqrt(s / nt) || 1]); }
-      }
-      for (let i = 0; i < nc; i++) out[i] = (this.log[i * nt + t] - this.base[i][0]) / this.base[i][1];
-      return { out, kind: 'div', max: 2.5 };
-    }
-    for (let i = 0; i < nc; i++) { let m = 0; for (let k = 0; k < nt; k++) m += e.power[o + i * nt + k]; out[i] = Math.sqrt(m / nt); }
-    return { out, kind: 'amt', max: Math.max(...out), min: 0 };
-  },
+  values() { return scalpValues(this.my); },
   draw(g, w, h) {
     const G = this.geo(w, h), V = this.values(), n = V.out.length, pts = Array.from({ length: n }, (_, i) => this.xy(i, G)), N = 72;
-    const pic = raster(scl, null, N, N, () => {}) && (() => {
-      const c = scl.c, q = c.getContext('2d'), im = q.createImageData(N, N);
+    const pic = (() => {
+      const c = this.pic ??= Object.assign(document.createElement('canvas'), { width: N, height: N }), q = c.getContext('2d'), im = q.createImageData(N, N);
       for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
         const x = G.cx + (b / (N - 1) * 2 - 1) * G.r, y = G.cy + (a / (N - 1) * 2 - 1) * G.r; let s = 0, t = 0;
         for (let i = 0; i < n; i++) { const d = ((pts[i][0] - x) ** 2 + (pts[i][1] - y) ** 2) / (G.r * G.r) + .004, k = 1 / (d * d); s += k * V.out[i]; t += k; }
@@ -175,12 +175,12 @@ export const scalp = {
     for (const s of [-1, 1]) { g.beginPath(); g.ellipse(G.cx + s * (G.r + 2), G.cy, 6, 17, 0, 0, 7); g.stroke(); }
     g.save(); g.beginPath(); g.arc(G.cx, G.cy, G.r, 0, 7); g.clip(); g.imageSmoothingEnabled = true; g.drawImage(pic, G.cx - G.r, G.cy - G.r, G.r * 2, G.r * 2); g.restore();
     g.beginPath(); g.arc(G.cx, G.cy, G.r, 0, 7); g.stroke();
-    pts.forEach(([x, y], i) => { const on = i === S.elec; g.beginPath(); g.arc(x, y, on ? 6 : 3, 0, 7); g.fillStyle = ink.ink; g.fill(); g.lineWidth = on ? 2.5 : 1; g.strokeStyle = ink.plot; g.stroke(); });
-    if (S.elec >= 0) { const [x, y] = pts[S.elec], s = S.info.eeg.names[S.elec]; g.font = 'bold ' + FONT; const m = g.measureText(s).width, L = x + 12 + m > G.cx + G.r ? x - 14 - m : x + 9; g.fillStyle = ink.plot; g.beginPath(); g.roundRect(L - 3, y - 9, m + 6, 18, 3); g.fill(); text(g, s, L, y + 1, { color: ink.ink, font: 'bold ' + FONT }); }
+    pts.forEach(([x, y], i) => { const on = i === this.my.elec; g.beginPath(); g.arc(x, y, on ? 6 : 3, 0, 7); g.fillStyle = ink.ink; g.fill(); g.lineWidth = on ? 2.5 : 1; g.strokeStyle = ink.plot; g.stroke(); });
+    if (this.my.elec >= 0) { const [x, y] = pts[this.my.elec], s = S.info.eeg.names[this.my.elec]; g.font = 'bold ' + FONT; const m = g.measureText(s).width, L = x + 12 + m > G.cx + G.r ? x - 14 - m : x + 9; g.fillStyle = ink.plot; g.beginPath(); g.roundRect(L - 3, y - 9, m + 6, 18, 3); g.fill(); text(g, s, L, y + 1, { color: ink.ink, font: 'bold ' + FONT }); }
   },
   at(x, y, w, h) { const G = this.geo(w, h); let b = -1, m = 484; S.info.eeg.names.forEach((_, i) => { const p = this.xy(i, G), d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < m) { m = d; b = i; } }); return b; },
-  hover(x, y, w, h) { const i = this.at(x, y, w, h); if (i < 0) return null; const V = this.values(); return `${esc(S.info.eeg.names[i])}<br><b>${S.scalp === 'fmri' && S.res.coupling ? 'r = ' + num(V.out[i]) : S.scalp === 'now' ? num(V.out[i], 1) + ' SD' : V.out[i].toFixed(1) + ' µV'}</b>`; },
-  click(x, y, w, h) { const i = this.at(x, y, w, h); if (i >= 0) act.elec(i); },
+  hover(x, y, w, h) { const i = this.at(x, y, w, h); if (i < 0) return null; const V = this.values(); return `${esc(S.info.eeg.names[i])}<br><b>${this.my.scalp === 'fmri' && S.res.coupling ? 'r = ' + num(V.out[i]) : this.my.scalp === 'now' ? num(V.out[i], 1) + ' SD' : V.out[i].toFixed(1) + ' µV'}</b>`; },
+  click(x, y, w, h) { const i = this.at(x, y, w, h); if (i >= 0) this.my.act.elec(i); },
 };
 
 // -------------------------------------------------------------- EEG traces
@@ -192,7 +192,7 @@ export const traces = {
     axes(g, b, timeTicks(W.start, W.start + dur - .4, 6), [], (t) => clock(t), null, '', X, null);
     const skip = Math.ceil(12 / rowH);
     for (let i = 0; i < nc; i++) {
-      const y = b.t + (i + .5) * rowH, on = i === S.elec; if (i % skip === 0 || on) text(g, N[i], b.l - 6, y, { align: 'right', color: on ? ink.ink : ink.t2, font: on ? 'bold ' + FONT : FONT });
+      const y = b.t + (i + .5) * rowH, on = i === this.my.elec; if (i % skip === 0 || on) text(g, N[i], b.l - 6, y, { align: 'right', color: on ? ink.ink : ink.t2, font: on ? 'bold ' + FONT : FONT });
       g.beginPath(); for (let k = 0; k < ns; k++) { const a = y - W.x[i * ns + k] / S.eegScale * rowH, x = b.l + k / ns * (b.r - b.l); k ? g.lineTo(x, a) : g.moveTo(x, a); }
       g.strokeStyle = on ? ink.eeg : ink.axis; g.lineWidth = on ? 1.75 : .9; g.stroke();
     }
@@ -203,24 +203,23 @@ export const traces = {
   },
   row(y, h) { const n = S.info.eeg.names.length, i = Math.floor((y - 6) / (h - 38) * n); return i >= 0 && i < n ? i : -1; },
   hover(x, y, w, h) { const W = S.eegWin, i = this.row(y, h); if (!W || i < 0 || x < 44) return null; const ns = W.x.shape[1], k = Math.floor((x - 44) / (w - 56) * ns); return k < 0 || k >= ns ? null : `${esc(S.info.eeg.names[i])} at ${(W.start + k / W.fs).toFixed(2)} s<br><b>${num(W.x[i * ns + k], 1)} µV</b>`; },
-  click(x, y, w, h) { const i = this.row(y, h); if (i >= 0) act.elec(i); },
+  click(x, y, w, h) { const i = this.row(y, h); if (i >= 0) this.my.act.elec(i); },
 };
 
 // ------------------------------------------------------- all-region heatmap
-const cpt = {};
 export const carpet = {
   draw(g, w, h) {
     const f = S.res.fmri, [n, nt] = f.ts.shape, o = f.order, b = timeBox(w, h, 26), X = (t) => b.l + t / duration() * (b.r - b.l);
-    const pic = raster(cpt, [S.version, theme.id].join(), nt, n, (d) => { for (let i = 0; i < n; i++) for (let t = 0; t < nt; t++) { const c = rgb('div', f.ts[o[i] * nt + t] / 2.5), k = (i * nt + t) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; } });
+    const pic = raster(this.pic ??= {}, [S.version, theme.id].join(), nt, n, (d) => { for (let i = 0; i < n; i++) for (let t = 0; t < nt; t++) { const c = rgb('div', f.ts[o[i] * nt + t] / 2.5), k = (i * nt + t) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; } });
     g.imageSmoothingEnabled = false; g.drawImage(pic, X(0), b.t, X(nt * f.tr) - X(0), b.b - b.t);
     const u = (b.b - b.t) / n; for (let i = 0; i < n; i++) { g.fillStyle = netCss(f.net[o[i]], f.nets); g.fillRect(b.l - 10, b.t + i * u, 6, u + .5); }
     axes(g, b, timeTicks(0, duration(), Math.max(3, w / 60)), [], clock, null, '', X, null);
-    if (S.region >= 0) { const z = Math.max(u, 3), y = b.t + (o.indexOf(S.region) + .5) * u - z / 2; g.strokeStyle = ink.ink; g.lineWidth = 1.5; g.strokeRect(b.l, y, b.r - b.l, z); }
+    if (this.my.region >= 0) { const z = Math.max(u, 3), y = b.t + (o.indexOf(this.my.region) + .5) * u - z / 2; g.strokeStyle = ink.ink; g.lineWidth = 1.5; g.strokeRect(b.l, y, b.r - b.l, z); }
     cursor(g, X(S.t), b.t, b.b);
   },
   row(y, h) { const o = S.res.fmri.order, i = Math.floor((y - 10) / (h - 44) * o.length); return i >= 0 && i < o.length ? o[i] : -1; },
   hover(x, y, w, h) { const t = timeHit(x, w, 26), i = this.row(y, h), f = S.res.fmri; if (t === null || i < 0) return null; const nt = f.ts.shape[1]; return `${esc(S.info.fmri.names[i])}, ${clock(t)}<br><b>${num(f.ts[i * nt + Math.min(Math.round(t / f.tr), nt - 1)], 1)} SD</b>`; },
-  click(x, y, w, h) { const t = timeHit(x, w, 26), i = this.row(y, h); if (t !== null && i >= 0) { act.region(i); act.time(t); } },
+  click(x, y, w, h) { const t = timeHit(x, w, 26), i = this.row(y, h); if (t !== null && i >= 0) { this.my.act.region(i); this.my.act.time(t); } },
 };
 
 // ------------------------------------------------------------ network ring
@@ -234,7 +233,7 @@ export const ring = {
     return { p, cx, cy, r };
   },
   draw(g, w, h) {
-    const f = S.res.fmri, n = f.net.length, { p, cx, cy, r } = this.pts(w, h), sel = S.region, fc = currentFC(), q = sureOf('net'), loose = (k) => q && (q.q ? q.q[k] >= 0.05 : q.keep[k] < 0.5);
+    const f = S.res.fmri, n = f.net.length, { p, cx, cy, r } = this.pts(w, h), sel = this.my.region, fc = currentFC(this.my), q = result(S, 'net'), loose = (k) => q && (q.q ? q.q[k] >= 0.05 : q.keep[k] < 0.5);
     const arc = (i, j, c, lw, al) => { if (loose(i * n + j)) g.setLineDash([4, 5]); g.globalAlpha = al; g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(...p[i]); g.quadraticCurveTo(cx + (p[i][0] + p[j][0] - 2 * cx) * .12, cy + (p[i][1] + p[j][1] - 2 * cy) * .12, ...p[j]); g.stroke(); g.globalAlpha = 1; g.setLineDash([]); };
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (f.adjacency[i * n + j] && i !== sel && j !== sel) arc(i, j, f.net[i] === f.net[j] ? netCss(f.net[i], f.nets) : ink.axis, 1, sel >= 0 ? .16 : .4);
     if (sel >= 0) for (let j = 0; j < n; j++) if (f.adjacency[sel * n + j]) arc(sel, j, css('div', fc[sel * n + j] / S.rmax), 2.5, .95);
@@ -244,23 +243,22 @@ export const ring = {
   },
   at(x, y, w, h) { const { p } = this.pts(w, h); let b = -1, m = 300; p.forEach((q, i) => { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < m) { m = d; b = i; } }); return b; },
   hover(x, y, w, h) { const i = this.at(x, y, w, h), f = S.res.fmri; return i < 0 ? null : `${esc(S.info.fmri.names[i])}<br>${esc(f.nets[f.net[i]])}<br><b>${f.degree[i]} links</b> kept`; },
-  click(x, y, w, h) { const i = this.at(x, y, w, h); if (i >= 0) act.region(i); },
+  click(x, y, w, h) { const i = this.at(x, y, w, h); if (i >= 0) this.my.act.region(i); },
 };
 
 // ------------------------------------------------------------- scan slices
-const slc = [{}, {}, {}];
+// my.cut: where the person moved the cuts to. It lasts until another region is chosen.
 export const slices = {
-  mm: null,
   layout(w, h) {
     const V = S.info.fmri.volume, d = V.image.shape, z = [0, 1, 2].map((i) => V.affine[i * 4 + i]), s = d.map((q, i) => q * z[i]);
     const k = Math.min((w - 24) / (s[1] + s[0] + s[0]), (h - 26) / Math.max(s[2], s[1])); let x = (w - k * (s[1] + 2 * s[0]) - 12) / 2;
     return [[1, 2, 0], [0, 2, 1], [0, 1, 2]].map(([a, b, c]) => { const r = { a, b, c, x, y: 4, w: s[a] * k, h: s[b] * k }; x += r.w + 6; return r; });
   },
-  centre() { const V = S.info.fmri.volume, x = S.info.fmri.xyz, p = this.mm || (S.region >= 0 ? [0, 1, 2].map((i) => x[S.region * 3 + i]) : [0, -18, 12]); return p.map((q, i) => Math.max(0, Math.min(V.image.shape[i] - 1, Math.round((q - V.affine[i * 4 + 3]) / V.affine[i * 4 + i])))); },
+  centre() { const V = S.info.fmri.volume, x = S.info.fmri.xyz, p = (this.my.cut?.region === this.my.region && this.my.cut.at) || (this.my.region >= 0 ? [0, 1, 2].map((i) => x[this.my.region * 3 + i]) : [0, -18, 12]); return p.map((q, i) => Math.max(0, Math.min(V.image.shape[i] - 1, Math.round((q - V.affine[i * 4 + 3]) / V.affine[i * 4 + i])))); },
   draw(g, w, h) {
-    const V = S.info.fmri.volume, d = V.image.shape, c = this.centre(), col = act.colors(), idx = [0, 0, 0], onScan = v('--on-scan');
+    const V = S.info.fmri.volume, d = V.image.shape, c = this.centre(), col = this.my.act.colors(), idx = [0, 0, 0], onScan = v('--on-scan');
     this.layout(w, h).forEach((r, q) => {
-      const W = d[r.a], H = d[r.b], cn = slc[q].c || (slc[q].c = document.createElement('canvas')); cn.width = W; cn.height = H; const cg = cn.getContext('2d'), im = cg.createImageData(W, H);
+      const W = d[r.a], H = d[r.b], cn = (this.pics ??= [])[q] || (this.pics[q] = document.createElement('canvas')); cn.width = W; cn.height = H; const cg = cn.getContext('2d'), im = cg.createImageData(W, H);
       idx[r.c] = c[r.c];
       for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) {
         idx[r.a] = i; idx[r.b] = j; const o = (idx[0] * d[1] + idx[1]) * d[2] + idx[2], m = V.image[o], l = V.label[o] - 1, k = ((H - 1 - j) * W + i) * 4;
@@ -275,5 +273,5 @@ export const slices = {
   },
   at(x, y, w, h) { const V = S.info.fmri.volume, d = V.image.shape, r = this.layout(w, h).find((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h); if (!r) return null; const c = this.centre(); c[r.a] = Math.floor((x - r.x) / r.w * d[r.a]); c[r.b] = d[r.b] - 1 - Math.floor((y - r.y) / r.h * d[r.b]); return { c, l: V.label[(c[0] * d[1] + c[1]) * d[2] + c[2]] - 1 }; },
   hover(x, y, w, h) { const q = this.at(x, y, w, h); return q && q.l >= 0 ? esc(S.info.fmri.names[q.l]) : null; },
-  click(x, y, w, h) { const q = this.at(x, y, w, h), V = S.info.fmri.volume; if (!q) return; if (q.l >= 0) act.region(q.l); this.mm = q.c.map((i, a) => i * V.affine[a * 5] + V.affine[a * 4 + 3]); act.redraw(); },
+  click(x, y, w, h) { const q = this.at(x, y, w, h), V = S.info.fmri.volume; if (!q) return; const at = q.c.map((i, a) => i * V.affine[a * 5] + V.affine[a * 4 + 3]); if (q.l >= 0) this.my.act.region(q.l); this.my.act.keep({ cut: { region: Math.max(this.my.region, 0), at } }); },
 };

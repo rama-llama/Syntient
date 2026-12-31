@@ -9,10 +9,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:ital,wght@0,400;0,600;1,400&display=swap">
-  <link rel="stylesheet" href="../assets/css/theme.css?v=7">
-  <link rel="stylesheet" href="../assets/css/site.css?v=7">
-  <link rel="stylesheet" href="../assets/css/workbench.css?v=7">
-  <script src="../assets/js/theme.js?v=7"></script>
+  <link rel="stylesheet" href="../assets/css/theme.css?v=8">
+  <link rel="stylesheet" href="../assets/css/site.css?v=8">
+  <link rel="stylesheet" href="../assets/css/workbench.css?v=8">
+  <script src="../assets/js/theme.js?v=8"></script>
 </head>
 <body class="wb plain">
   <a class="skip" href="#views">Skip to views</a>
@@ -21,7 +21,9 @@
     <nav class="switch" aria-label="Main"><a href="./" aria-current="page">Workbench</a><a href="../learn/lif/">Learn</a></nav>
     <h1 class="visually-hidden">Workbench</h1>
     <div class="wb-data" id="data-label"></div>
+    <button type="button" id="more-btn" class="btn">More</button>
     <div class="wb-actions">
+      <div class="sheet-head"><h2>More</h2><button type="button" class="btn" id="more-done">Done</button></div>
       <button type="button" id="add-btn" class="btn" hidden>Add a view</button>
       <details class="menu" id="data-menu"><summary class="btn">Data</summary><div class="menu-body">
         <button type="button" id="open-btn"><b>Open your files</b><span>neurons, fMRI, EEG or tables</span></button>
@@ -29,7 +31,7 @@
         <button type="button" id="s-scan"><b>Simulated fMRI and EEG</b><span>recorded together</span></button>
       </div></details>
       <details class="menu" id="arrange-menu" hidden><summary class="btn">Arrange</summary><div class="menu-body">
-        <button type="button" id="tidy"><b>Tidy up</b><span>close the gaps between views</span></button>
+        <button type="button" id="tidy"><b>Tidy up</b><span>pack modules close together</span></button>
         <button type="button" id="clear"><b>Clear the canvas</b><span>remove every view</span></button>
       </div></details>
       <details class="menu theme-menu"><summary class="btn">Theme</summary></details>
@@ -39,6 +41,7 @@
 
   <div class="wb-body">
     <aside class="wb-side" id="side" aria-label="Selection and settings">
+      <div class="sheet-head"><h2>Settings</h2><button type="button" class="btn" id="side-done">Done</button></div>
       <section id="sel-unit" hidden>
         <h2><label for="unit">Neuron</label></h2><select id="unit"></select>
         <p class="side-note" id="unit-note"></p>
@@ -88,11 +91,13 @@
         <label class="tick"><input type="checkbox" id="reref" checked> Average reference</label>
         <label id="offset-row">EEG time at the first scan (s)<input type="number" id="offset" value="0" step="0.5"></label>
       </details>
+      <p class="side-note only-phone">Only the settings your views use are listed here.</p>
       <p class="side-note" id="engine-note"></p>
     </aside>
 
     <main class="wb-main">
       <div id="views" class="wb-grid empty" tabindex="-1" aria-label="Canvas"></div>
+      <div id="over"></div>
       <div id="start" class="start"></div>
     </main>
     <aside id="gallery" class="gallery" aria-label="Add a view" hidden>
@@ -111,8 +116,14 @@
       <input type="range" id="time" min="0" max="1" step="0.1" value="0">
       <output id="time-out" for="time">0:00</output>
     </div>
-    <span class="wb-hint">Drag a view by its title.</span>
+    <span class="wb-hint">Drag a module by its title, or the background to look around.</span>
   </footer>
+  <div class="dock" id="dock" role="group" aria-label="Quick actions" hidden>
+    <button type="button" id="dock-set"><i></i><span id="dock-name">Settings</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+    <button type="button" id="dock-add">Add a view</button>
+    <button type="button" id="dock-undo" aria-label="Undo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3 3 6l3 3M3 6h6.500a3.200 3.200 0 0 1 0 6.400H6"/></svg></button>
+  </div>
+  <div class="shade" id="shade"></div>
 
   <div id="tip" class="plot-tip" hidden></div>
   <div id="said" class="said" role="status"></div>
@@ -141,6 +152,6 @@
       <div class="od-foot"><span></span><button type="button" class="btn" id="od-cancel">Cancel</button><button type="button" class="btn primary" id="od-go">Open</button></div>
     </form>
   </dialog>
-  <script type="module" src="../assets/js/wb/app.js?v=7"></script>
+  <script type="module" src="../assets/js/wb/app.js?v=8"></script>
 </body>
 </html>

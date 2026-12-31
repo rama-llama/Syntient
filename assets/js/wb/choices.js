@@ -1,0 +1,49 @@
+// What each card looks at. A card keeps its own choices (card.set, saved with the layout), never in the shared state.
+// A neuron, region, electrode or rhythm the card hasn't chosen follows the side panel. Anything else starts at its usual value.
+
+// These can follow the side panel
+export const FOLLOWS = ['unit', 'mate', 'region', 'elec', 'band', 'opt'];
+// These belong to the card alone
+export const USUAL = { span: 10, sort: 'depth', acg: 50, respShow: 'best', map: 'links', look: 'surface', elecs: true, scalp: 'now', clear: false, conn: 'whole', cut: null, turn: null, cam: null };
+// Turning a picture round, or moving through a scan, is remembered but isn't a step to undo
+export const QUIET = ['turn', 'cam', 'cut'];
+// These name something in one recording, so they mean nothing in another
+const TIED = ['unit', 'mate', 'region', 'elec', 'band', 'cut'];
+
+const list = (n) => (v) => Array.isArray(v) && v.length === n && v.every((x) => Number.isFinite(x) && Math.abs(x) < 1e4);
+const one = (...all) => (v) => all.includes(v), index = (v) => Number.isInteger(v) && v >= 0, flag = (v) => typeof v === 'boolean';
+const VALID = {
+  unit: index, mate: index, region: index, elec: index, band: index, opt: (v) => !!v && ['lif', 'after', 'group'].every((k) => flag(v[k])),
+  span: one(10, 60, 'all'), sort: one('depth', 'rate', 'area', 'prefers'), acg: one(50, 500), respShow: one('best', 'all'),
+  map: one('links', 'now', 'eeg', 'net', 'strength', 'hubs'), look: one('surface', 'glass'), elecs: flag, scalp: one('now', 'mean', 'fmri'), clear: flag, conn: one('whole', 'now'),
+  cut: (v) => !!v && index(v.region) && list(3)(v.at), turn: list(2), cam: list(3),
+};
+// Saved choices come from browser storage, so keep only the ones that make sense
+export function clean(raw) {
+  const out = {}; if (!raw || typeof raw !== 'object') return out;
+  for (const k of Object.keys(VALID)) if (Object.hasOwn(raw, k) && VALID[k](raw[k])) out[k] = k === 'opt' ? { lif: raw.opt.lif, after: raw.opt.after, group: raw.opt.group } : k === 'cut' ? { region: raw.cut.region, at: [...raw.cut.at] } : raw[k];
+  return out;
+}
+export const untie = (set) => Object.fromEntries(Object.entries(set).filter(([k]) => !TIED.includes(k)));
+
+// Everything a card's drawing needs: shared things (the recording, results, the time) read straight through to S,
+// and choices come from the card first. `get` returns the card's saved choices, `act` does things on its behalf.
+export function choices(S, get, act) {
+  const my = Object.create(S), of = (k, read) => Object.defineProperty(my, k, { get: read, enumerable: true, configurable: true });
+  for (const k of FOLLOWS) of(k, () => get()[k] ?? S[k]);
+  for (const k of Object.keys(USUAL)) of(k, () => get()[k] ?? USUAL[k]);
+  // EEG and fMRI can only be compared when both are open
+  of('map', () => (get().map === 'eeg' && !S.res?.coupling ? USUAL.map : get().map ?? USUAL.map)); of('scalp', () => (get().scalp === 'fmri' && !S.res?.coupling ? USUAL.scalp : get().scalp ?? USUAL.scalp));
+  // Model settings moved by hand were set for the neuron and parts in the side panel, so they only apply there
+  of('hand', () => ('unit' in get() || 'opt' in get() ? null : S.hand));
+  of('win', () => (my.conn === 'now' ? S.win : null));
+  of('own', () => get()); of('act', () => act);
+  return my;
+}
+// Results from Python, kept under a name that says what they're for, such as "neu|12"
+export const result = (S, name) => S.found?.get(name) ?? null;
+// Which recording this is, so a card's own neuron is never quietly used on a different one. A number only: nothing about the file is stored.
+export function print(info) {
+  const s = JSON.stringify([info.neu && [info.neu.names, info.neu.ticks.length, info.neu.duration], info.fmri && [info.fmri.names, info.fmri.volumes, info.fmri.tr], info.eeg && [info.eeg.names, info.eeg.seconds, info.eeg.fs]]);
+  let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0;
+}

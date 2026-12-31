@@ -20,7 +20,8 @@ from test_engine import fake_scan, nifti  # noqa: E402
 from test_neurons import nwb, trains  # noqa: E402
 
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-GPU = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+# Draws with the graphics chip on a Mac, and in software elsewhere, where there may not be one
+GPU = ["--ignore-gpu-blocklist", *(["--use-angle=metal", "--enable-gpu"] if sys.platform == "darwin" else ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])]
 
 
 say = lambda *a: print(*a, flush=True)
@@ -41,12 +42,24 @@ def tools(p):
         for i in ids:
             g.click(f"[data-id={i}]")
         g.click("#gallery-close")
+        g.keyboard.press("1")                    # fit everything on the screen, so every card can be clicked
 
     ids = lambda g: g.eval_on_selector_all(".view", "a => a.map(e => e.id.slice(2)).sort()")
     box = lambda g, i: g.locator(f"#v-{i}").bounding_box()
 
     settled = lambda q: q.wait_for_function("document.querySelectorAll('.sure').length && !document.querySelector('.sure[data-level=wait]')", timeout=30000)
     return page, add, ids, box, settled, problems
+
+
+def more(g, i, do):
+    g.click(f"#v-{i} .m"); g.click(f".pop button:has-text('{do}')")
+
+
+def export(g, what):
+    g.click("#export-menu summary")
+    with g.expect_download() as d:
+        g.click(f"#export-list button:has(b:text-is('{what}'))")
+    return Path(d.value.path()).read_text()
 
 
 def one_recording(p, URL):
@@ -77,20 +90,6 @@ def one_recording(p, URL):
     assert ids(g) == ["raster", "tuning", "types"]
     say("ok  layout is remembered, removing can be undone")
 
-    # 3. Move and resize, by mouse and by keyboard
-    g.click("#arrange-menu summary"); g.click("#clear"); add(g, "gaps", "rhythm")
-    a, r = box(g, "gaps"), box(g, "rhythm")
-    h = g.locator("#v-rhythm .grip").bounding_box()
-    g.mouse.move(h["x"] + 5, h["y"] + 9); g.mouse.down(); g.mouse.move(a["x"] + 12, a["y"] + 20, steps=6); g.mouse.up()
-    assert abs(box(g, "rhythm")["x"] - a["x"]) < 2 and box(g, "gaps")["y"] > a["y"] + 100
-    w = box(g, "rhythm")["width"]
-    c = box(g, "rhythm")
-    g.mouse.move(c["x"] + c["width"] - 5, c["y"] + c["height"] - 5); g.mouse.down(); g.mouse.move(c["x"] + c["width"] + 250, c["y"] + c["height"], steps=6); g.mouse.up()
-    assert box(g, "rhythm")["width"] > w + 100
-    g.focus("#v-gaps .grip"); g.keyboard.press("ArrowRight"); g.keyboard.press("Shift+ArrowRight")
-    assert box(g, "gaps")["x"] > a["x"] + 50 and box(g, "gaps")["width"] > a["width"] + 50
-    say("ok  cards move and resize")
-
     # 4. Views stay linked, and say what's planted in the sample
     g.click("#arrange-menu summary"); g.click("#clear"); g.click(".sets button >> nth=2")
     expect(g.locator("#v-links .foot")).to_contain_text("4 of 2,256")
@@ -100,7 +99,7 @@ def one_recording(p, URL):
     expect(g.locator("#unit")).to_have_value("1")
     expect(g.locator("#v-gaps .foot")).to_contain_text("two may be mixed together")
     expect(g.locator("#v-path .foot")).to_contain_text("halves of the trials agree")
-    g.wait_for_function("__wb.resp && __wb.resp.key === __wb.version + ',1'")
+    g.wait_for_function("__wb.found.has('resp|1')")
     g.select_option("#group", "gratings/")
     expect(g.locator("#v-tuning")).to_be_visible()
     g.wait_for_function("__wb.res.neu.trials.labels.length === 1")
@@ -122,8 +121,14 @@ def one_recording(p, URL):
         assert Path(t, "neurons.csv").exists(), out.stderr
     say("ok  views are linked, exports work")
 
+    assert not problems, problems
+
+
+def model_and_trust(p, URL):
+    page, add, ids, box, settled, problems = tools(p)
+
     # 5. The model neuron: fits, says what's missing, and the exported model runs
-    g.click("#arrange-menu summary"); g.click("#clear"); expect(g.locator("#sel-model")).to_be_hidden()
+    g = page(); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); expect(g.locator("#sel-model")).to_be_hidden()
     g.click(".sets button >> nth=3"); add(g, "volts")
     fitted = lambda: g.wait_for_function("document.querySelectorAll('.score tbody').length === 6 && !document.querySelector('#m-note').textContent", timeout=60000)
     miss = lambda: g.eval_on_selector_all(".score .no th", "a => a.map(e => e.textContent)")
@@ -166,7 +171,7 @@ def one_recording(p, URL):
     assert not problems, problems
 
 
-def files_and_looks(p, URL):
+def files(p, URL):
     page, add, ids, box, settled, problems = tools(p)
 
     # 6. Real file formats
@@ -192,7 +197,7 @@ def files_and_looks(p, URL):
     add(g, "brain", "matrix", "strongest", "signal", "ring", "carpet", "spectro", "scalp", "traces", "psd")
     assert g.locator("[data-id=raster]").count() == 0
     g.wait_for_timeout(1500); g.click("#v-matrix .seg button >> nth=1"); g.wait_for_function("__wb.win"); g.click('[aria-label="Remove Brain"]'); g.click(".said button"); g.wait_for_timeout(500)
-    g.click('#v-ring [title="Enlarge"]'); assert g.locator(".view:visible").count() == 1; g.keyboard.press("Escape"); assert g.locator(".view").count() == 10
+    more(g, "ring", "Enlarge"); assert g.locator(".view:visible").count() == 1; g.keyboard.press("Escape"); assert g.locator(".view").count() == 10
     settled(g); assert g.locator(".sure:visible").count() == 10; g.click("#v-scalp .seg button >> nth=1"); expect(g.locator("#v-scalp .sure")).to_contain_text("trongest at")
     say("ok  fMRI and EEG views")
 
@@ -208,10 +213,82 @@ def files_and_looks(p, URL):
         g.locator("#v-slices").screenshot(path=SHOTS / "slices.png")
     say("ok  scan slices")
 
-    # 8. Phone
-    g = page(); g.set_viewport_size(dict(width=390, height=844)); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); g.click(".sets button >> nth=1"); g.wait_for_timeout(500)
-    assert g.evaluate("document.documentElement.scrollWidth") <= 390
-    say("ok  fits a phone")
+    assert not problems, problems
+
+
+def free_canvas(p, URL):
+    page, add, ids, box, settled, problems = tools(p)
+    at = lambda g, i: g.evaluate("i => { const s = document.getElementById('v-' + i).style; return ['--x', '--y', '--w', '--h'].map(k => parseFloat(s.getPropertyValue(k))); }", i)
+    zoom = lambda g: int(g.inner_text(".pc").rstrip("%"))
+
+    def drag(g, what, dx, dy, where=(0.5, 0.5)):
+        q = g.locator(what).bounding_box(); x, y = q["x"] + q["width"] * where[0], q["y"] + q["height"] * where[1]
+        g.mouse.move(x, y); g.mouse.down(); g.mouse.move(x + dx / 2, y + dy / 2, steps=3); g.mouse.move(x + dx, y + dy, steps=3); g.mouse.up()
+
+    # 3. Move and resize by mouse and keyboard, on or off the dots, and undo it all
+    g = page(); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); add(g, "gaps", "rhythm"); settled(g)
+    a, r = at(g, "gaps"), at(g, "rhythm"); drag(g, "#v-rhythm h2", 0, 113); assert at(g, "rhythm")[1] == r[1] + 120 and at(g, "gaps") == a
+    drag(g, "#v-rhythm .corner", 60, 40); assert at(g, "rhythm")[2:] == [r[2] + 60, r[3] + 40]
+    g.click("text=Snap"); drag(g, "#v-rhythm h2", 7, 3); assert at(g, "rhythm")[:2] == [r[0] + 7, r[1] + 123]; g.click("text=Snap")
+    for _ in range(3): g.keyboard.press("ControlOrMeta+z")
+    assert at(g, "rhythm") == r; g.keyboard.press("ControlOrMeta+Shift+z"); assert at(g, "rhythm")[1] == r[1] + 120
+    g.focus("#v-gaps .grip"); g.keyboard.press("ArrowRight"); g.keyboard.press("Shift+ArrowDown"); assert at(g, "gaps") == [a[0] + 20, a[1], a[2], a[3] + 20]
+    g.mouse.move(1100, 700); g.keyboard.down("ControlOrMeta"); g.mouse.wheel(0, -100); g.keyboard.up("ControlOrMeta"); assert zoom(g) > 100
+    q = box(g, "gaps"); g.mouse.wheel(0, 50); g.wait_for_timeout(100); assert abs(box(g, "gaps")["y"] - q["y"] + 50) < 2
+    g.locator("#v-gaps .canvas-wrap").hover(); assert "%" in g.inner_text("#tip"); g.keyboard.press("0"); assert zoom(g) == 100
+    say("ok  cards move, resize, zoom and undo")
+
+    # 3b. The same view twice, each with its own neuron, kept with the card
+    g = page(); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); add(g, "tuning"); settled(g); more(g, "tuning", "Duplicate")
+    g.click("#v-tuning-2 .m"); g.select_option(".pop select", "12"); g.keyboard.press("Escape"); settled(g)
+    one, two = g.locator("#v-tuning .foot"), g.locator("#v-tuning-2 .foot"); expect(one).to_contain_text("Unit 3:"); expect(two).to_contain_text("Unit 13:"); expect(g.locator("#v-tuning-2 .sub")).to_have_text("Unit 13")
+    g.select_option("#unit", "5"); expect(one).to_contain_text("Unit 6:"); expect(two).to_contain_text("Unit 13:"); expect(g.locator("#view-list button")).to_contain_text("×2")
+    assert "Tuning curve 2. Neuron: Unit 13 (its own choice)" in export(g, "Python script"); rows = list(csv.reader(export(g, "How sure we are").splitlines())); assert len(rows) == 3 and "Unit 13" in str(rows[2]) and "Unit 6" in str(rows[1])
+    g.reload(); g.wait_for_selector("#v-tuning-2"); settled(g); expect(two).to_contain_text("Unit 13:"); expect(one).to_contain_text("Unit 3:")
+    more(g, "tuning", "Remove"); g.keyboard.press("Escape"); expect(g.locator("#sel-unit")).to_be_hidden()       # nothing follows the side panel now
+    g.click("#v-tuning-2 .m"); g.select_option(".pop select", ""); g.keyboard.press("Escape"); expect(two).to_contain_text("Unit 3:"); expect(g.locator("#sel-unit")).to_be_visible()
+    g.keyboard.press("ControlOrMeta+z"); expect(two).to_contain_text("Unit 13:")
+    say("ok  copies keep their own neuron")
+
+    # 3c. Several at once: select, line up, group, lock, collapse
+    g = page(); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); add(g, "gaps", "shape", "rhythm"); settled(g)
+    g.click("#v-gaps h2"); g.click("#v-shape h2", modifiers=["Shift"]); expect(g.locator(".chosen .n")).to_have_text("2 selected")
+    g.click(".chosen >> text=Align"); g.click("[aria-label='Left edges']"); g.keyboard.press("Escape"); assert at(g, "gaps")[0] == at(g, "shape")[0]; g.keyboard.press("ControlOrMeta+z"); assert at(g, "gaps")[0] != at(g, "shape")[0]
+    g.click(".chosen >> text=Group"); g.keyboard.type("Close up"); g.keyboard.press("Enter"); a, b, r = at(g, "gaps"), at(g, "shape"), at(g, "rhythm")
+    drag(g, ".grp button", 0, 100); assert at(g, "gaps")[1] == a[1] + 100 and at(g, "shape")[1] == b[1] + 100 and at(g, "rhythm") == r
+    more(g, "rhythm", "Lock"); drag(g, "#v-rhythm h2", 60, 60); assert at(g, "rhythm") == r; expect(g.locator("#said")).to_contain_text("locked")
+    more(g, "rhythm", "Collapse"); assert box(g, "rhythm")["height"] < 50 and g.locator("#v-rhythm .mk").inner_text().strip() and g.locator("#v-rhythm .sure").is_hidden()
+    g.reload(); g.wait_for_selector(".grp"); expect(g.locator(".grp")).to_have_text("Close up"); assert g.locator(".shut.locked").count() == 1
+    say("ok  align, group, lock and collapse")
+
+    # 3d. A layout saved before cards had ids still opens, looks the same, and the old copy stays as a backup
+    g = page(); g.goto(URL); old = '{"neurons":[{"id":"raster","x":0,"y":0,"w":8,"h":3},{"id":"gaps","x":8,"y":0,"w":4,"h":3},{"id":"tuning","x":0,"y":3,"w":4,"h":3}]}'
+    g.evaluate("o => { localStorage['neurobridge.canvas.v1'] = o; }", old); g.goto(URL + "?sample=neurons"); g.wait_for_selector("#v-raster"); assert ids(g) == ["gaps", "raster", "tuning"]
+    a, b, c = at(g, "raster"), at(g, "gaps"), at(g, "tuning"); assert a[1] == b[1] and b[0] == a[0] + a[2] + 20 and c[0] == a[0] and c[1] == a[1] + a[3] + 20 and b[0] + b[2] <= 1192
+    g.reload(); g.wait_for_selector("#v-raster"); assert at(g, "raster") == a and g.evaluate("localStorage['neurobridge.canvas.v1']") == old
+    say("ok  old layouts open")
+
+    # 3e. Twenty modules stay smooth while one is dragged
+    g = page(); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); add(g, *["raster", "response", "tuning", "rate", "pair", "gaps", "rhythm", "shape", "links", "path"] * 2); settled(g); g.wait_for_timeout(500)
+    q = g.locator("#v-gaps h2").bounding_box(); x, y = q["x"] + 8, q["y"] + 5; g.mouse.move(x, y); g.mouse.down()
+    g.evaluate("() => { window.gaps = []; let l = performance.now(); const f = (t) => { gaps.push(t - l); l = t; requestAnimationFrame(f); }; requestAnimationFrame(f); }")
+    for k in range(80): g.mouse.move(x + k * 4, y + k % 20 * 4)
+    f = sorted(g.evaluate("gaps")); g.mouse.up(); assert g.locator(".view").count() == 20 and f[int(len(f) * 0.9)] < 34, f[-10:]
+    say(f"ok  20 modules, one dragged: {f[len(f) // 2]:.0f} ms a frame, slowest {f[-1]:.0f} ms")
+
+    # 8. Phone: one column, sheets, and moving up and down
+    g = page(has_touch=True); g.set_viewport_size(dict(width=390, height=844)); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); g.click(".sets button >> nth=1"); settled(g)
+    assert g.evaluate("document.documentElement.scrollWidth") <= 390 and g.locator(".float:visible").count() == 0 and g.locator("#side").is_hidden()
+    order = lambda: g.eval_on_selector_all(".view", "a => a.map(e => e.id.slice(2))"); was = order(); more(g, was[1], "Move up"); assert order()[:2] == [was[1], was[0]]
+    g.click("#dock-undo"); assert order() == was; g.click("#dock-set"); g.select_option("#unit", "7"); g.click("#side-done"); expect(g.locator("#dock-name")).to_have_text("Unit 8"); expect(g.locator("#side")).to_be_hidden()
+    small = g.eval_on_selector_all(".view .tools button, .dock button, #more-btn", "a => a.filter(e => e.offsetParent && (e.offsetWidth < 40 || e.offsetHeight < 40)).length"); assert small == 0, small
+    g.click("#more-btn"); expect(g.locator("#export-menu")).to_be_visible(); g.keyboard.press("Escape"); expect(g.locator("#export-menu")).to_be_hidden()
+    say("ok  works on a phone")
+    assert not problems, problems
+
+
+def looks(p, URL):
+    page, add, ids, box, settled, problems = tools(p)
 
     # 9. Themes: chosen by keyboard, remembered on every page, followed by drawings and saved pictures
     HOME, dark, light = URL.replace("workbench/", ""), [(0x32, 0x36, 0x3D), (0x1B, 0x1D, 0x21)], [(0xE6, 0xE8, 0xEB), (0xF6, 0xF7, 0xF8)]
@@ -220,7 +297,7 @@ def files_and_looks(p, URL):
 
     def picture():
         with g.expect_download() as d:
-            g.click('[aria-label="Save Tuning curve as a picture"]')
+            more(g, "tuning", "Save picture")
         return [tuple(c) for c in g.evaluate("""async (b) => { const i = await createImageBitmap(await (await fetch('data:image/png;base64,' + b)).blob()), c = new OffscreenCanvas(i.width, i.height).getContext('2d', { willReadFrequently: true }); c.drawImage(i, 0, 0);
             return [[2, 2], [2, Math.round(40 * devicePixelRatio)]].map(([x, y]) => [...c.getImageData(x, y, 1, 1).data].slice(0, 3)); }""", base64.b64encode(Path(d.value.path()).read_bytes()).decode())]
     calls = []; g.on("request", lambda r: calls.append(r.url) if r.method == "POST" else None)
@@ -249,8 +326,9 @@ def files_and_looks(p, URL):
     if SHOTS:
         for scheme in ("dark", "light"):
             g = page(color_scheme=scheme); g.set_viewport_size(dict(width=1512, height=900)); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets")
-            add(g, "raster", "cells", "response", "tuning", "links"); g.evaluate("""() => { const h = JSON.parse(localStorage['neurobridge.canvas.v1']); const at = { raster: [0, 0, 8, 3], cells: [8, 0, 4, 3], response: [0, 3, 4, 3], tuning: [4, 3, 4, 3], links: [8, 3, 4, 3] }; h.neurons = Object.entries(at).map(([id, [x, y, w, h]]) => ({ id, x, y, w, h })); localStorage['neurobridge.canvas.v1'] = JSON.stringify(h); }""")
-            g.reload(); g.wait_for_selector("#v-links"); g.evaluate("__wb.t = 40"); g.fill("#time", "40"); settled(g); g.evaluate("document.activeElement.blur(); document.querySelector('#views').scrollTop = 0"); g.wait_for_timeout(1500); g.screenshot(path=SHOTS / f"workbench-{scheme}.png")
+            add(g, "raster", "cells", "response", "tuning", "links"); g.wait_for_timeout(400)
+            g.evaluate("""() => { const h = JSON.parse(localStorage['neurobridge.canvas.v2']), at = { raster: [0, 0, 820, 320], cells: [840, 0, 380, 320], response: [0, 340, 400, 350], tuning: [420, 340, 400, 350], links: [840, 340, 380, 350] }; h.neurons.items.forEach((i) => { [i.x, i.y, i.w, i.h] = at[i.view]; }); h.neurons.look = { x: 16, y: 16, z: 1 }; window.addEventListener('pagehide', () => { localStorage['neurobridge.canvas.v2'] = JSON.stringify(h); }); }""")
+            g.reload(); g.wait_for_selector("#v-links"); g.evaluate("__wb.t = 40"); g.fill("#time", "40"); settled(g); g.evaluate("document.activeElement.blur()"); g.wait_for_timeout(1500); g.screenshot(path=SHOTS / f"workbench-{scheme}.png")
     assert not problems, problems
 
 
@@ -264,9 +342,9 @@ def run(part, port):
         server.terminate()
 
 
-if __name__ == "__main__":       # the two halves don't depend on each other, so they run side by side
-    with ProcessPoolExecutor(2) as pool:
-        jobs = [pool.submit(run, one_recording, 8802), pool.submit(run, files_and_looks, 8804)]
+if __name__ == "__main__":       # the parts don't depend on each other, so they run side by side
+    with ProcessPoolExecutor(4) as pool:
+        jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate((free_canvas, model_and_trust, one_recording, looks, files))]
         for j in jobs:
             j.result()
     print("all passed")

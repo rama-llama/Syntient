@@ -9,7 +9,15 @@ One place to explore brain data, and to learn how it works. Everything runs on y
 
 ## Workbench
 
-The canvas starts empty. **Add a view** lists what the open data can show, each as a plain question. Views can be dragged, resized and removed, only the settings they need appear, and the layout is remembered in the browser. The **?** on each view says how to read it. The **How sure?** line under each view says how far to trust it.
+The canvas starts empty. **Add a view** lists what the open data can show, each as a plain question. Only the settings they need appear, and the layout is remembered in the browser. The **?** on each view says how to read it. The **How sure?** line under each view says how far to trust it.
+
+Each view is a module you can put anywhere:
+
+- **Move** a module by its title, and resize it from its corner. Drag the background to look around, and pinch or hold Ctrl or ⌘ while scrolling to zoom.
+- **Open the same view twice.** Choose **⋯ → Duplicate**, then give the copy its own neuron, region or electrode. Until you do, it follows the side panel.
+- **Work on several at once.** Hold Shift and click titles, or Shift-drag a box, to line up, space out, group, lock or collapse them.
+- **Undo** with Ctrl+Z or ⌘Z. Other keys: `1` fits everything, `2` fits what's selected, `0` is full size, `C` collapses, `L` locks, `E` enlarges. With a module's grip focused, arrow keys move it and Shift with arrows resizes it.
+- **On a phone** modules stack in one column, with settings at the bottom of the screen.
 
 | Neurons | fMRI | EEG |
 |---|---|---|
@@ -101,7 +109,7 @@ result = s.analyze(lo=0.01, hi=0.1)
 ```
 python/neurobridge/    analysis engine (NumPy, plus h5py for .nwb)
 python/tests/          checks against SciPy, scikit-learn, NetworkX and known answers
-assets/js/wb/          canvas.js and layout.js (the blank canvas), neurons.js and panels.js (views),
+assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), choices.js (what each module has chosen), neurons.js and panels.js (views),
                        sure.js (the "How sure?" line), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
 assets/css/theme.css   every color, font and corner, for dark and light
 wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm
@@ -151,7 +159,7 @@ python3 -m http.server 8000
 python3 python/tests/test_engine.py    # needs numpy, scipy, scikit-learn, networkx
 python3 python/tests/test_neurons.py   # needs h5py and scipy too
 python3 python/tests/test_sure.py      # intervals and false alarms on known answers
-node --test tests/*.test.mjs           # canvas layout, pair statistics, the model neuron, "How sure?" and themes
+node --test tests/*.test.mjs           # canvas layout, saved layouts, each module's choices, pair statistics, the model neuron, "How sure?" and themes
 python3 tests/e2e/workbench_e2e.py     # clicks through the workbench (needs playwright and Chrome)
 ```
 
