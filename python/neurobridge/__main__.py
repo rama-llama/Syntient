@@ -5,9 +5,11 @@ faster and can handle larger files. Listens on this computer only.
 """
 import argparse
 import json
+import re
 import struct
 import traceback
 import webbrowser
+from collections import OrderedDict
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
@@ -18,15 +20,42 @@ ROOT = Path(__file__).resolve().parents[2]
 CALLS = {"load_sample", "open", "analyze", "part", "eeg_window", "window_fc", "table",
          "neuron_response", "population_path", "model_drive",
          "neuron_sure", "population_sure", "network_sure", "eeg_sure", "erp_sure", "erp_power", "glm_shape", "compare", "cleanup", "cleanup_effect", "lfp_window", "spikes_and_waves", "load_lab", "series", "learn_table", "learn_score", "learn_luck", "learn_matter", "learn_more", "learn_through", "learn_groups", "send_files"}
-session, lock = Session(), Lock()
+START = {"load_sample", "open", "load_lab"}
+MOST = 6                                  # recordings open at once, one for each tab
 
 
-def call(name, args, blobs):
+class Tabs:
+    """One session for each browser tab. They must never share: a tab would get answers about another tab's recording."""
+    def __init__(self):
+        self.open, self.lock = OrderedDict(), Lock()
+
+    def get(self, tab, name):
+        with self.lock:
+            if tab not in self.open:
+                if name not in START:
+                    raise ValueError("This tab's recording isn't open any more. Open it again under Data.")
+                self.open[tab] = (Session(), Lock())
+            self.open.move_to_end(tab)
+            while len(self.open) > MOST:                  # the one used longest ago makes room
+                self.open.popitem(last=False)
+            return self.open[tab]
+
+    def close(self, tab):
+        with self.lock:
+            self.open.pop(tab, None)
+
+
+tabs = Tabs()
+
+
+def call(tab, name, args, blobs):
     if name not in CALLS:
         raise ValueError("Unknown request.")
     if name == "open":
         args["files"] = list(zip(args.pop("names"), blobs))
-    return getattr(session, name)(**args)
+    session, lock = tabs.get(tab, name)
+    with lock:
+        return pack(getattr(session, name)(**args))
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -51,7 +80,13 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if not self._local() or not self.path.startswith("/api/") or self.headers.get("X-NeuroBridge") != "1":
             return self.send_error(403)
+        tab = self.headers.get("X-NeuroBridge-Tab") or ""
+        if not re.fullmatch(r"[0-9a-f-]{8,64}", tab):
+            return self.send_error(400)
         body = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.path == "/api/close":
+            tabs.close(tab)
+            return self._send(200, b"")
         n = struct.unpack("<I", body[:4])[0]
         head = json.loads(body[4:4 + n])
         pos, blobs = 4 + n, []
@@ -59,9 +94,7 @@ class Handler(SimpleHTTPRequestHandler):
             blobs.append(body[pos:pos + size])
             pos += size
         try:
-            with lock:
-                out = pack(call(self.path[5:], head["args"], blobs))
-            self._send(200, out)
+            self._send(200, call(tab, self.path[5:], head["args"], blobs))
         except ValueError as e:
             self._send(400, str(e).encode())
         except Exception as e:

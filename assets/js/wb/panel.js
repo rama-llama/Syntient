@@ -28,7 +28,7 @@ export const hint = (t) => el('p', { className: 'side-note', textContent: t });
 
 // title(), sub(): read again on every sync. parts: what's in it. foot: its buttons. from: what gets the focus back. gone: runs when it closes.
 export function openPanel({ kind, title, sub, parts, foot, from, gone, find = 'Search settings' }) {
-  closePanel(false); const sheet = phone(), h = el('h2'), s = el('small'), done = el('button', { type: 'button', className: 'btn', textContent: 'Done', onclick: () => close(true) }), q = el('input', { type: 'search', className: 'find', placeholder: find, autocomplete: 'off', oninput: () => look() }), none = el('p', { className: 'side-note', hidden: true, textContent: 'Nothing matches. Try a simpler word.' });
+  closePanel(false); const sheet = phone(), h = el('h2'), s = el('small'), done = el('button', { type: 'button', className: 'btn', textContent: 'Done', onclick: () => close(true) }), q = el('input', { type: 'search', className: 'find', placeholder: find, autocomplete: 'off', oninput: () => look(), hidden: !find }), none = el('p', { className: 'side-note', hidden: true, textContent: 'Nothing matches. Try a simpler word.' });
   const bd = el('div', { className: 'bd' }, ...parts, none), box = el('aside', { className: `panel${sheet ? ' sheet' : ''}` }, el('div', { className: 'hd' }, el('div', {}, h, s), done), q, bd, el('div', { className: 'ft' }, ...foot)), shade = el('div', { className: 'shade' }); q.setAttribute('aria-label', 'Search settings');
   function look() { const w = q.value.trim().toLowerCase(); let any = !w; for (const r of bd.querySelectorAll('.r')) { r.hidden = !!w && !w.split(/\s+/).every((k) => r.dataset.words.includes(k)); any ||= !r.hidden; } for (const n of bd.querySelectorAll('.sec')) n.hidden = !!w && !n.querySelector('.r:not([hidden])'); for (const d of bd.querySelectorAll('details.more')) { d.hidden = !!w && !d.querySelector('.r:not([hidden])'); if (w) d.open = true; } for (const p of bd.querySelectorAll('.warns')) p.hidden = !!w; none.hidden = any; }
   function sync() { h.textContent = title(); s.textContent = sub(); box.setAttribute('aria-label', `${title()}: settings`); parts.forEach((p) => p.sync?.()); }
@@ -40,5 +40,5 @@ export function openPanel({ kind, title, sub, parts, foot, from, gone, find = 'S
   };
   shade.onclick = () => close(true); open = { kind, box, close, sync };
   if (sheet) { document.body.append(shade, box); box.setAttribute('role', 'dialog'); } else { document.querySelector('.wb-body').append(box); document.body.classList.add('picking'); }
-  sync(); (sheet ? done : q).focus({ preventScroll: true }); return open;
+  sync(); (sheet || !find ? done : q).focus({ preventScroll: true }); return open;
 }

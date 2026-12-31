@@ -744,3 +744,18 @@ dialog .side-note { margin: 12px 0 0; }
 .cheat > div { display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr) 48px; gap: 10px; align-items: center; padding: 3px 0; }
 .cheat i { display: block; height: 12px; }
 .cheat b { text-align: right; }
+
+/* Explain this view */
+.explain { display: grid; gap: 16px; }
+.ex h3 { font: 600 calc(15px * var(--text))/calc(20px * var(--text)) var(--sans); margin: 0 0 4px; color: var(--ink); }
+.ex p { margin: 0 0 6px; }
+.ex .main { font-weight: 600; border-left: 3px solid var(--main); padding-left: 10px; }
+.point { border: 0; background: none; padding: 2px 0; font: inherit; font-weight: 400; color: var(--text-2); text-decoration: underline; cursor: pointer; white-space: nowrap; }
+.point:disabled { text-decoration: none; cursor: default; opacity: .7; }
+.levels { padding: 2px 0 10px; }
+.papers { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: calc(14px * var(--text)); }
+.papers a { color: var(--ink); }
+.pointed { position: absolute; z-index: 3; pointer-events: none; border: 3px solid var(--main); border-radius: var(--corner); animation: pointed .5s ease-out; }
+@keyframes pointed { from { outline: 14px solid var(--main); outline-offset: 10px; opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .pointed { animation: none; } }
+@media (max-width: 860px) { .point { min-height: 32px; } }

@@ -355,6 +355,43 @@ class LocalServer(unittest.TestCase):
             server.server_close()
         self.assertEqual(len(set(got)), 1)
 
+    def test_tabs_never_share_a_recording(self):
+        """Two tabs, two recordings: each gets answers about its own. A tab whose recording is gone is told so."""
+        import http.client
+        import struct
+        from threading import Thread
+        from neurobridge.__main__ import MOST, Handler, Server
+        server = Server(("127.0.0.1", 0), Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+
+        def ask(tab, name, args, **more):
+            c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=60)
+            head = json.dumps(dict(args=args)).encode()
+            c.request("POST", f"/api/{name}", struct.pack("<I", len(head)) + head, {"X-NeuroBridge": "1", **({"X-NeuroBridge-Tab": tab} if tab else {}), **more})
+            r = c.getresponse()
+            return r.status, r.read()
+        one, two = "a" * 32, "b" * 32
+        try:
+            self.assertEqual(ask(one, "load_sample", dict(kind="neurons"))[0], 200)
+            self.assertEqual(ask(two, "load_sample", dict(kind="scan"))[0], 200)
+            self.assertIn(b"Unit 1", ask(one, "table", dict(what="neurons"))[1])
+            self.assertEqual(ask(one, "analyze", {})[0], 200)
+            code, said = ask(two, "neuron_sure", dict(unit=0, group=None))
+            self.assertNotEqual(code, 200)                                     # the scan's tab has no neurons, whatever the other one opened
+            self.assertEqual(ask(None, "load_sample", dict(kind="scan"))[0], 400)
+            self.assertEqual(ask("../../etc", "load_sample", dict(kind="scan"))[0], 400)
+            self.assertEqual(ask("c" * 32, "analyze", {}), (400, b"This tab's recording isn't open any more. Open it again under Data."))
+            self.assertEqual(ask(one, "close", {})[0], 200)
+            self.assertIn(b"isn't open any more", ask(one, "analyze", {})[1])
+            for k in range(MOST):
+                ask(f"{k}" * 32, "load_lab", {})
+            self.assertIn(b"isn't open any more", ask(two, "analyze", {})[1])      # used longest ago, so it made room
+            self.assertEqual(ask("0" * 32, "analyze", {})[0], 200)
+            self.assertEqual(ask(one, "load_sample", dict(kind="neurons"), Origin="http://evil.example")[0], 403)
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

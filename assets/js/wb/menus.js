@@ -2,7 +2,7 @@
 export const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const icon = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
 export const ICON = Object.fromEntries(Object.entries({
-  grip: 'M5.500 3.500h.01M5.500 8h.01M5.500 12.500h.01M10.500 3.500h.01M10.500 8h.01M10.500 12.500h.01', close: 'M4 4l8 8M12 4l-8 8', help: 'M6 6.200a2 2 0 1 1 2.900 1.800c-.6.300-.9.700-.9 1.400M8 12h.01',
+  why: 'M6 11.500h4M6.500 13.500h3M8 2.500a4.200 4.200 0 0 0-2.500 7.500c.4.400.6.900.6 1.500h3.800c0-.6.2-1.100.6-1.500A4.200 4.200 0 0 0 8 2.500z', grip: 'M5.500 3.500h.01M5.500 8h.01M5.500 12.500h.01M10.500 3.500h.01M10.500 8h.01M10.500 12.500h.01', close: 'M4 4l8 8M12 4l-8 8', help: 'M6 6.200a2 2 0 1 1 2.900 1.800c-.6.300-.9.700-.9 1.400M8 12h.01',
   more: 'M3.500 8h.01M8 8h.01M12.500 8h.01', lock: 'M4.500 7.500h7v5.500h-7zM6 7.500V5.200a2 2 0 0 1 4 0v2.300', undo: 'M6 3 3 6l3 3M3 6h6.500a3.200 3.200 0 0 1 0 6.400H6', redo: 'M10 3l3 3-3 3M13 6H6.500a3.200 3.200 0 0 0 0 6.400H10',
   minus: 'M3.500 8h9', plus: 'M8 3.500v9M3.500 8h9', open: 'M4 6l4 4 4-4', tick: 'M3.500 8.500l3 3 6-7',
   left: 'M2.500 2v12M5 4.500h8M5 9.500h5', middle: 'M8 2v12M3.500 4.500h9M5.500 9.500h5', right: 'M13.500 2v12M3 4.500h8M6 9.500h5', top: 'M2 2.500h12M4.500 5v8M9.500 5v5', centre: 'M2 8h12M4.500 3.500v9M9.500 5.500v5', bottom: 'M2 13.500h12M4.500 3v8M9.500 6v5',
