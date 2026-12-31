@@ -1,7 +1,7 @@
 // Draws the ports and cables, and lets people reconnect them: by dragging, or by pressing a port and choosing from a list.
 // The rules are in cables.js. A cable is drawn only where data really flows, so an input that nothing reaches has none.
-import * as K from './cables.js?v=9';
-import { el, menu, phone } from './menus.js?v=9';
+import * as K from './cables.js?v=10';
+import { el, menu, phone } from './menus.js?v=10';
 
 const NS = 'http://www.w3.org/2000/svg', KEY = 'neurobridge.cables', SHOW = [['all', 'All of them'], ['picked', 'Only the selected module’s'], ['none', 'None']];
 const svg = (tag, cls) => { const n = document.createElementNS(NS, tag); n.setAttribute('class', cls); return n; };

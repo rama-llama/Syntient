@@ -159,6 +159,87 @@ class Numbers(unittest.TestCase):
         np.testing.assert_allclose(neurons.smooth(np.full((2, 50), 3.0), 4), 3.0)
 
 
+class RealFiles(unittest.TestCase):
+    """Quirks found in public recordings, copied here with made-up numbers."""
+
+    def test_blank_stop_times_and_a_late_silent_start(self):
+        t0 = 350 + np.arange(40) * 5.0
+        s = Session()
+        i = s.open([("a.nwb", nwb([x + 355 for x in trains(4)], trials=dict(trials=dict(start_time=t0, stop_time=np.full(40, np.nan), side=np.tile([b"L", b"R"], 20), is_good=np.r_[np.ones(38), 0, 0]))))])["neu"]
+        t = s.neu["trials"]["trials"]
+        np.testing.assert_allclose(t["stop_time"] - t["start_time"], 5)
+        np.testing.assert_allclose(t["start_time"][0], 0, atol=0.01)            # the silence before is gone
+        self.assertLess(i["duration"], 206)
+        text = " ".join(s.notes)
+        for word in ("no stop time", "shifted", "marks 2 of 40"):
+            self.assertIn(word, text)
+        early = Session()
+        early.open([("a.nwb", nwb([x + 20 for x in trains(1, 100, 0.3)], electrodes=False))])     # a quiet neuron, not a late clock
+        self.assertFalse(any("shifted" in n for n in early.notes))
+
+    def test_waveforms_in_volts_with_the_rate_in_a_column(self):
+        w = np.zeros((3, 40))
+        w[:, 10], w[:, 22] = -8e-5, 3e-5
+        s = Session()
+        i = s.open([("a.nwb", nwb(trains(), dict(waveform_mean=w, waveform_sd=w * 0 + 1e-5, sampling_rate=np.full(3, 20000), cluster_depths=np.array([[5.0], [6], [7]]), phy_annotations=np.array([1, 2, 3]))))])["neu"]
+        self.assertAlmostEqual(i["waves"].min(), -80)
+        self.assertEqual((i["wave_unit"], i["wave_fs"], i["depth"], i["quality"]), ("µV", 20000, [5, 6, 7], ["mua", "good", "unsorted"]))
+        self.assertTrue(any("1 of 3 neurons" in n for n in s.notes))
+        i = Session().open([("a.nwb", nwb(trains(), dict(waveform_mean=w * 3e4)))])["neu"]                      # neither: say so
+        self.assertIsNone(i["wave_unit"])
+
+    def test_clock_steps_and_neurons_listed_twice(self):
+        a, b, c = trains(3, 300, 12)
+        self.assertIsNone(neurons.time_step([dict(spikes=x) for x in (a, b, c)]))
+        for step in (1e-3, 1 / 30000, 1 / 25000):
+            self.assertEqual(neurons.time_step([dict(spikes=np.unique(np.round(x / step)) * step + 0.0123) for x in (a, b, c)]), step)
+        u = [dict(spikes=x) for x in (a, b, np.sort(a[rng.random(len(a)) < 0.7] + 1e-4), c)]
+        got = neurons.listed_twice(u)
+        self.assertEqual([r[:2] for r in got], [[0, 2]])
+        self.assertGreater(got[0][2], 0.95)
+        s = neurons.make_sample()
+        self.assertEqual(neurons.listed_twice(s["units"]), [])
+
+    def test_place(self):
+        self.assertEqual(neurons._place("brain_region: ALM; brain_subregion: N/A; cortical_layer: 5; hemisphere: right"), "ALM, layer 5")
+        self.assertEqual(neurons._place('{"brain_region": "ALM", "hemisphere": "left"}'), "ALM")
+        self.assertEqual(neurons._place("VISp"), "VISp")
+
+    def test_lining_up_and_rare_kinds(self):
+        t0 = np.arange(5, 185, 3.0)
+        cue = t0 + rng.uniform(0.5, 1.2, 60)
+        cue[4] = np.nan
+        kind = np.array([b"a", b"b"] * 29 + [b"c", b"a"])
+        s = Session()
+        i = s.open([("a.nwb", nwb([np.sort(np.r_[cue[np.isfinite(cue)] + 0.1, x]) for x in trains(3, 190, 2)], trials=dict(trials=dict(start_time=t0, stop_time=t0 + 2, cue_time=cue, contrast=np.tile([.1, .5, .9], 20), kind=kind, photo_stim=np.tile([0.0, 1], 30), split=kind))))])["neu"]
+        self.assertEqual([(q["id"], q["label"]) for q in i["lines"]], [("cue_time", "cue")])
+        self.assertEqual([g["id"].split("/")[1] for g in i["groups"]], ["contrast", "kind", "photo_stim", "split", ""])
+        r = s.analyze(group="trials/kind@cue_time")["neu"]["trials"]
+        self.assertEqual((r["labels"], r["rare"], r["left"], r["at"]), (["a", "b"], "c", 1, "cue"))
+        self.assertEqual(len(r["start"]), 58)
+        q = s.neuron_response(0, "trials/kind@cue_time")
+        self.assertAlmostEqual(q["times"][q["mean"].mean(0).argmax()], 0.1, delta=0.021)                            # the spike 0.1 s after each cue
+        self.assertEqual(s.analyze(group="trials/kind@gone")["settings"]["group"], "trials/kind")
+        pack(s.info())
+
+    def test_drift_is_not_a_preference_when_trials_come_in_runs(self):
+        # neurons that wander slowly, and prefer nothing
+        n, wrong, plain = 240, [], []
+        for _ in range(6):
+            x = 8 + neurons.smooth(rng.standard_normal((60, n)), 12).T * 12 + rng.standard_normal((n, 60))
+            c = np.repeat(rng.integers(0, 2, 24), 10)
+            hot = (c == np.arange(2)[:, None]).astype(float)
+            per = hot.sum(1)
+            f, a = neurons._f_stat(x, hot, per), neurons.runs_matter(x, c, per, rng, 100)
+            by = np.stack([neurons._f_stat(x, hot[:, rng.permutation(n)], per) for _ in range(100)])
+            wrong.append(((by * a >= f).mean(0) < 0.05).mean())
+            plain.append(((by >= f).mean(0) < 0.05).mean())
+        self.assertGreater(np.mean(plain), 0.3)
+        self.assertLess(np.mean(wrong), 0.12)
+        c = np.tile(np.arange(4), 60)                     # an order that repeats exactly mustn't hide real tuning
+        self.assertTrue((neurons.runs_matter(np.eye(4)[c] * 9, c, np.full(4, 60.0), rng) == 1).all())
+
+
 class Planted(unittest.TestCase):
     def test_sample(self):
         s = Session()

@@ -56,7 +56,7 @@ Static site, no build step, ES modules.
 - The same view can be open many times. Find cards with `canvas.of('tuning')`, never by view name alone. Ids are `tuning`, `tuning-2`.
 - The canvas can be zoomed: turn pointer positions back into the drawing's own pixels (see `make` in `app.js`).
 - Layouts are saved in `neurobridge.canvas.v2`. The older `v1` is converted when needed and never deleted. Saved data is checked in `layout.js` and `choices.js`: add any new choice to `VALID` there.
-- Module, style and picture addresses end in `?v=9`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module, style and picture addresses end in `?v=10`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
 - After editing `wasm/*.c`, run `sh wasm/build.sh` (needs clang and wasm-ld) and commit the `.wasm` files.
 - Colors have meanings: orange neurons, pink second neuron, yellow trials, responses and input, blue fMRI, violet EEG, pale or dark grey model. Tests check that words are readable and that these look different to colorblind people. In light mode, draw trials with `--trial-line` and write with `--trial`. Check light and dark mode, and phone width.
@@ -65,6 +65,10 @@ Static site, no build step, ES modules.
 - Numbers quoted in the "How sure?" text (false alarm rates, links found in the sample) were measured. If you change a method in `sure.py`, measure again and update the text and README.
 - Never count fMRI samples as images or as waves kept by the filter. Use `connect.independent`, which gives a number for each pair (`neff`). Test anything new on slow (1/f) noise as well as even noise: even noise hid an 89% false alarm rate.
 - Spike times are whole ticks of 0.00001 s in JavaScript, and seconds in Python.
+- **Real files are messy.** `finish` in `neurons.py` handles blank stop times, late clocks, coarse clocks (`step`, `grid` in JavaScript) and neurons listed twice (`twins`), and adds a plain note for each. Fine-timing bars must be a whole number of clock steps (`pairGrid`): half-millisecond bars on 1 ms spikes gave 98% false alarms.
+- A grouping is `table/column`, or `table/column@moment` to line trials up with a moment inside them. Read it with `neurons.events`, never by hand. Say a condition with `kind()`, since a bare "0" means nothing.
+- Shuffling labels isn't fair when trials of one kind come in runs. `runs_matter` allows for drift. Do the same in any new test on trials.
+- `recordings/` holds public recordings for testing, with sources in `SOURCES.txt`. Git ignores it and every `.nwb`. Never commit, publish or force-add one, and check the license before adding another. Copy a quirk into a small made-up file for the tests (`RealFiles` in `test_neurons.py`).
 
 ## Run and test
 
@@ -90,7 +94,7 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 
 **Live on `main`**
 - fMRI and EEG views, linked in time and space
-- Neuron recordings: 13 views, opening `.nwb` and `.csv`
+- Neuron recordings: 13 views, opening `.nwb` and `.csv`. Checked on six real recordings (mouse and monkey, 4 to 778 neurons)
 - Model neuron next to a recorded one: 4 views, including the scorecard
 - "How sure are we?": an answer under all 28 views, drawn intervals, and an export
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
@@ -106,10 +110,12 @@ Run all five before pushing Workbench changes. Test new statistics on simulated 
 - It is well behind `main`, which has a new look since. Expect conflicts in every page, the styles and `README.md`.
 
 **Not proven yet**
-- No real recording has been analyzed, only simulated data and a tiny test `.nwb` file.
+- Six real recordings were opened, all from one archive. No published result has been reproduced yet, and no scientist has checked the answers. fMRI and EEG have still only seen simulated data.
+- "May be one neuron listed twice" was checked against probe depth in two files only. Two real neurons that fire together very tightly could be flagged.
+- Drift checks and the population path don't allow for trials that come in runs.
 - The free canvas and cables were tested in Chrome only, with made-up touches, not on a real phone, tablet, Safari or Firefox.
 - "Possible connections" often misses weak "fewer spikes" links.
-- "How sure?" was checked on simulated data only. Drift gives 6 to 8% false alarms for neurons with quick ups and downs. The rhythm check finds 7 of 11 planted rhythms.
+- "How sure?" on real spikes with nothing to find: Two neurons 4.5 to 5.5% false alarms, tuning 3 to 5%, response 5 to 8%, rise and fall together 5 to 8%, rhythm 0%. The drift check has only been measured on made-up neurons, where it gives 6 to 8% false alarms for neurons with quick ups and downs. The rhythm check finds 7 of 11 planted rhythms.
 - fMRI links were checked on made-up noise, even and slow, not on a real scan. Head movement and other sudden artifacts weren't simulated. Average-connection intervals hold the truth about 93% of the time, not 95%.
 - The scorecard marks about 2.6% of checks as misses even when the model is right.
 
@@ -119,8 +125,8 @@ One step at a time. For each: show the owner a short plan with risks, wait for a
 
 Done: neuron recordings, model neuron, "How sure are we?", Patchbay 1 (look and themes), 2a (free canvas) and a first version of 2b (cables).
 
-1. **Real recording check** ← next. Open one small public `.nwb`, try every neuron view, list what breaks or looks wrong, and fix it before step 2. The owner approves the file before it's downloaded. Never put the recording in the repo.
-2. **Finish cables (2b).** Still to build:
+1. ~~Real recording check~~ done
+2. **Finish cables (2b)** ← next. Still to build:
    - A Filter module that uses the existing fMRI and EEG filter settings and sends out the result. Two with different settings must work at once
    - Cables that carry a trial type or a stretch of time
    - Results kept per recording and settings, recalculating only what's downstream of a change, and ignoring late results from old connections

@@ -26,7 +26,9 @@ body:has(.wb-grid:not(.empty)) #export-menu > summary { background: var(--main);
 #over { display: contents; }
 
 .wb-side { overflow-y: auto; background: var(--surface); border-right: 1px solid var(--rule); padding: 16px; display: flex; flex-direction: column; gap: 20px; }
-.wb-side section { display: grid; gap: 7px; }
+.wb-side section, #line-row { display: grid; gap: 7px; }
+#line-row { margin-top: 9px; }
+#line-row[hidden], #line-note:empty, #group-note:empty { display: none; }
 .wb-side section[hidden], .set[hidden] { display: none; }
 .wb-side .seg button { padding: 6px 10px; font-size: 14px; }
 .side-note { font-size: 14px; line-height: 19px; color: var(--text-2); }
@@ -306,7 +308,7 @@ body:not([data-sheet=side], [data-sheet=more]) > #shade, .dock, .sheet-head, #mo
 .cover i { height: 4px; margin-top: 8px; background: linear-gradient(90deg, var(--plot) 40%, var(--main) 50%, var(--plot) 60%) 0 0 / 300% 100%; animation: slide 1.4s linear infinite; }
 .cover.stopped i { display: none; }
 @keyframes slide { from { background-position: 100% 0; } to { background-position: 0 0; } }
-.notes { position: fixed; right: 16px; bottom: 76px; z-index: 25; max-width: 28rem; background: var(--surface); border: 1px solid var(--field-edge); border-radius: var(--corner); padding: 14px; box-shadow: var(--shadow); display: grid; gap: 10px; justify-items: end; }
+.notes { position: fixed; right: 16px; bottom: 76px; z-index: 25; max-width: 28rem; background: var(--surface); border: 1px solid var(--field-edge); border-radius: var(--corner); padding: 14px; box-shadow: var(--shadow); display: grid; gap: 10px; justify-items: end; max-height: 60vh; overflow: auto; }
 .notes[hidden] { display: none; }
 .notes ul { margin: 0; padding-left: 18px; justify-self: start; }
 .said { position: fixed; left: 50%; bottom: 80px; translate: -50% 1rem; opacity: 0; pointer-events: none; z-index: 26; display: flex; gap: 14px; background: var(--ink); color: var(--surface); padding: 10px 15px; border-radius: var(--corner); transition: opacity .15s, translate .15s; }

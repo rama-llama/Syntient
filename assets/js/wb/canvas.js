@@ -1,11 +1,11 @@
 // The canvas: an empty space people add cards to, then move, resize, group and zoom as they like.
 // A card is one view with its own id, place and choices, so the same view can be open twice. The rules for moving things are in layout.js.
-import * as L from './layout.js?v=9';
-import { QUIET, clean, untie } from './choices.js?v=9';
-import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=9';
-import { SOURCE, below, isSource, link, recopy, relink, untangle } from './cables.js?v=9';
-import { PORT, PORT_OF } from './choices.js?v=9';
-import { createWires } from './wires.js?v=9';
+import * as L from './layout.js?v=10';
+import { QUIET, clean, untie } from './choices.js?v=10';
+import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=10';
+import { SOURCE, below, isSource, link, recopy, relink, untangle } from './cables.js?v=10';
+import { PORT, PORT_OF } from './choices.js?v=10';
+import { createWires } from './wires.js?v=10';
 
 const STORE = 'neurobridge.canvas.v2', OLD = 'neurobridge.canvas.v1', SNAP = 'neurobridge.snap', STEPS = [0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2], EDGE = 16;
 const mac = /Mac|iP/.test(navigator.platform), cmd = (k) => (mac ? `⌘${k}` : `Ctrl+${k}`), clamp = (v, a, b) => Math.max(a, Math.min(b, v));

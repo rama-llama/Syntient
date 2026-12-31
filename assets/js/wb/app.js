@@ -1,17 +1,17 @@
-import { startEngine } from './engine.js?v=9';
-import { Brain3D } from './brain3d.js?v=9';
-import * as P from './panels.js?v=9';
-import * as U from './neurons.js?v=9';
-import * as W from './model-views.js?v=9';
-import * as H from './sure.js?v=9';
-import { loadModel } from './model.js?v=9';
-import { loadPairs } from './pairs.js?v=9';
-import { createCanvas } from './canvas.js?v=9';
-import { choices, print, result } from './choices.js?v=9';
-import { KIND, inputs, outputs } from './cables.js?v=9';
-import { closeMenu, el, phone } from './menus.js?v=9';
-import { SKETCH } from './sketches.js?v=9';
-import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=9';
+import { startEngine } from './engine.js?v=10';
+import { Brain3D } from './brain3d.js?v=10';
+import * as P from './panels.js?v=10';
+import * as U from './neurons.js?v=10';
+import * as W from './model-views.js?v=10';
+import * as H from './sure.js?v=10';
+import { loadModel } from './model.js?v=10';
+import { loadPairs } from './pairs.js?v=10';
+import { createCanvas } from './canvas.js?v=10';
+import { choices, print, result } from './choices.js?v=10';
+import { KIND, inputs, outputs } from './cables.js?v=10';
+import { closeMenu, el, phone } from './menus.js?v=10';
+import { SKETCH } from './sketches.js?v=10';
+import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const { esc, num, clock } = P;
@@ -190,18 +190,19 @@ function sortPick(my) { const s = el('select', { ariaLabel: 'Order neurons' }); 
 function rasterBar(my) { const b = sortPick(my), g = seg('Time span', [['10', '10 s'], ['60', '1 min'], ['all', 'All']], () => my.span, (k) => my.act.set({ span: k === 'all' ? k : +k })), sync = b.sync; b.prepend(g); b.sync = () => { g.sync(); sync(); }; return b; }
 function responseBar(my) { const g = seg('Conditions', [['best', 'Preferred'], ['all', 'All']], () => my.respShow, (k) => my.act.set({ respShow: k })), y = g.sync; g.sync = () => { y(); g.hidden = S.res.neu.trials.labels.length < 2; }; return g; }
 const swatch = (c, t) => `<span><i class="key" style="background:${c}"></i>${esc(t)}</span>`;
-function condLegend() { const T = S.res.neu.trials; return T.labels.length < 2 || T.labels.length > 12 ? '' : el('span', { className: 'nets', innerHTML: T.labels.map((l, i) => swatch(U.condColor(i), l)).join('') }); }
-function responseFoot(my, p) { const T = S.res.neu.trials; if (T.labels.length < 2) return 'Band: 95% interval'; if (my.respShow === 'all') return condLegend(); const b = p.best(); return el('span', { className: 'nets', innerHTML: swatch('var(--trial-line)', `${T.labels[b]}, with 95% interval`) + swatch('var(--plot-axis)', 'average of the others') }); }
+function condLegend() { const T = S.res.neu.trials; return T.labels.length < 2 || T.labels.length > 12 ? '' : el('span', { className: 'nets', innerHTML: (U.kind(0) === T.labels[0] ? '' : `<span>${esc(T.title)}:</span>`) + T.labels.map((l, i) => swatch(U.condColor(i), l)).join('') }); }
+function responseFoot(my, p) { const T = S.res.neu.trials; if (T.labels.length < 2) return 'Band: 95% interval'; if (my.respShow === 'all') return condLegend(); const b = p.best(); return el('span', { className: 'nets', innerHTML: swatch('var(--trial-line)', `${U.kind(b)}, with 95% interval`) + swatch('var(--plot-axis)', 'average of the others') }); }
 function tuningFoot(my) {
   const t = S.res.neu.tuning, T = S.res.neu.trials, u = my.unit, yes = t.q[u] < 0.05;
-  return `${unitName(my)}: ${yes ? `prefers ${T.labels[t.best[u]]}` : 'no clear preference'}, adjusted p ${P.pval(t.q[u])}. Selectivity ${num(t.select[u])} (chance gives up to ${num(t.chance[u])}).`;
+  return `${unitName(my)}: ${yes ? `prefers ${U.kind(t.best[u])}` : 'no clear preference'}, adjusted p ${P.pval(t.q[u])}. Selectivity ${num(t.select[u])} (chance gives up to ${num(t.chance[u])}).`;
 }
 function gapsFoot(my) { const x = S.res.neu.short[my.unit] * 100; return `${unitName(my)}: ${x.toFixed(2)}% of gaps are under 1.5 ms. ${x > 0.5 ? 'That’s high for one neuron, so two may be mixed together.' : 'That fits a single neuron.'}`; }
 function pairFoot(my, p) {
-  if (my.mate < 0 || my.mate === my.unit) return ''; const d = p.data(), n = S.info.neu.names, a = esc(n[my.unit]), b = esc(n[my.mate]), lag = Math.abs(d.peak) / 2;
+  if (my.mate < 0 || my.mate === my.unit) return ''; const d = p.data(), n = S.info.neu.names, a = esc(n[my.unit]), b = esc(n[my.mate]), lag = +(Math.abs(d.peak) * d.ms).toFixed(1), same = U.twin(my.unit, my.mate);
+  if (same) return `${Math.round(same * 100)}% of the quieter one’s spikes match the other’s to within half a millisecond.`;
   return d.p < 0.05 ? `${b} fires ${d.more ? 'more' : 'less'} often ${lag ? `${lag} ms ${d.peak > 0 ? 'after' : 'before'}` : 'at the same moment as'} ${a} than chance explains (p ${P.pval(d.p)}).` : `Nothing here that chance can’t explain (p = ${P.pval(d.p)}).`;
 }
-function linksFoot() { const d = U.linkData(), n = d.found.length; return el('span', { className: 'nets', innerHTML: `${n ? '' : 'No links found. '}${swatch('var(--neu)', 'more spikes')}${swatch('var(--fmri)', 'fewer spikes')}<span>${n} of ${d.tested.toLocaleString()} pairs pass, with about 5% of those expected to be false.${d.units < S.info.neu.names.length ? ` Only the ${d.units} busiest neurons were checked.` : ''}</span>` }); }
+function linksFoot() { const d = U.linkData(), n = d.found.length; return el('span', { className: 'nets', innerHTML: `${n ? '' : 'No links found. '}${swatch('var(--neu)', 'more spikes')}${swatch('var(--fmri)', 'fewer spikes')}<span>${n} of ${d.tested.toLocaleString()} pairs pass, with about 5% of those expected to be false.${d.units < S.info.neu.names.length ? ` Only the ${d.units} busiest neurons were checked.` : ''}${d.twins ? ` ${d.twins === 1 ? 'One pair that looks' : `${d.twins} pairs that look`} like the same neuron twice ${d.twins === 1 ? 'was' : 'were'} left out.` : ''}</span>` }); }
 function pathFoot() { const q = result(S, 'path'); if (!q) return ''; const e = q.explained.map((v) => Math.round(v * 100)), a = q.agree && Math.min(...q.agree); return `Shows ${e.reduce((x, y) => x + y, 0)}% of the pattern. ${a === null ? '' : a > 0.7 ? `Two halves of the trials agree (r = ${num(a)} or better).` : `Two halves of the trials disagree (r as low as ${num(a)}), so don’t trust the shape.`}`; }
 
 function cellsPanel({ my }, body, head) {
@@ -320,7 +321,7 @@ function changed(fresh) {
   const on = live(), uses = new Set(on.flatMap((c) => [...c.q.uses.filter((k) => ['group', 'fmri', 'eeg'].includes(k)), ...takes(c).filter((k) => c.my.follows(k))])), set = (id, yes) => { $(id).hidden = !yes; }, i = S.info || {};
   if (has('brain') && i.eeg) uses.add('eeg');
   set('sel-region', i.fmri && uses.has('region')); set('set-fmri', i.fmri && uses.has('fmri')); set('sel-elec', i.eeg && uses.has('elec')); set('sel-band', i.eeg && uses.has('band')); set('set-eeg', i.eeg && uses.has('eeg'));
-  set('sel-unit', i.neu && uses.has('unit') && on.some((c) => c.q.uses.includes('unit'))); set('sel-mate', i.neu && uses.has('mate')); set('sel-group', i.neu && uses.has('group') && i.neu.groups.length > 1); set('sel-model', i.neu && uses.has('opt'));
+  set('sel-unit', i.neu && uses.has('unit') && on.some((c) => c.q.uses.includes('unit'))); set('sel-mate', i.neu && uses.has('mate')); set('sel-group', i.neu && uses.has('group') && (i.neu.groups.length > 1 || i.neu.lines?.length)); set('sel-model', i.neu && uses.has('opt'));
   document.body.classList.toggle('plain', !$('side').querySelector(':scope > :is(section, details):not([hidden])')); document.querySelector('.wb-time').hidden = !on.some(({ q }) => q.clock);
   const pairs = uses.has('mate'); if (pairs !== S.showMate) { S.showMate = pairs; if (S.res) canvas.of('raster').forEach((c) => c.v.full()); } if (S.res) pickMate();
   canvas.cards.forEach(({ sec }) => { if (!sec.dataset.seen) { sec.dataset.seen = '1'; watch.observe(sec); } }); start(); gallery(); viewBar();
@@ -379,7 +380,7 @@ function modelSide() {
 
 function sidebar() {
   const { fmri, eeg, neu } = S.info;
-  if (neu && S.res.neu) { const r = S.res.neu, u = S.unit, d = neu.depth[u]; $('unit').value = u; $('mate').value = S.mate; $('group').value = S.res.settings.group || ''; $('unit-note').textContent = [neu.area[u], d === null ? '' : `${d.toFixed(0)} µm along the probe`, `${num(r.rate[u], 1)} spikes per second`].filter(Boolean).join(', '); }
+  if (neu && S.res.neu) { const r = S.res.neu, u = S.unit, d = neu.depth[u]; $('unit').value = u; $('mate').value = S.mate; { const [g, at] = (S.res.settings.group || '').split('@'), left = r.trials?.left; $('group').value = g; lines(g, at); $('line-note').textContent = left ? `${left} trial${left > 1 ? 's' : ''} without it ${left > 1 ? 'are' : 'is'} left out.` : ''; $('group-note').textContent = r.trials?.rare ? `Left out, with fewer than 5 trials: ${r.trials.rare}.` : ''; } $('unit-note').textContent = [neu.area[u], d === null ? '' : `${d.toFixed(0)} µm along the probe`, `${num(r.rate[u], 1)} spikes per second`].filter(Boolean).join(', '); }
   if (neu) modelSide();
   if (fmri) { $('region').value = S.region; const f = S.res.fmri, i = S.region, x = fmri.xyz; $('region-note').textContent = i < 0 ? '' : `${f.nets[f.net[i]]}` + (fmri.placed ? `, at ${[0, 1, 2].map((k) => num(x[i * 3 + k], 0)).join(', ')} mm` : ''); }
   if (eeg) { $('elec').value = S.elec; $('elec-note').textContent = S.info.nearest && S.region >= 0 && S.elec === S.info.nearest[S.region] ? 'Closest to the selected region. EEG mixes signals from many places.' : ''; [...$('band').children].forEach((b, i) => b.setAttribute('aria-pressed', i === S.band)); }
@@ -390,7 +391,9 @@ const tipEl = $('tip');
 function tip(html, e) { if (!html) { tipEl.hidden = true; return; } tipEl.innerHTML = html; tipEl.hidden = false; const w = tipEl.offsetWidth, h = tipEl.offsetHeight; tipEl.style.left = Math.min(innerWidth - w - 8, e.clientX + 14) + 'px'; tipEl.style.top = (e.clientY + 16 + h > innerHeight ? e.clientY - h - 10 : e.clientY + 16) + 'px'; }
 
 // ----------------------------------------------------------------- analysis
-const settings = () => ({ lo: +$('lo').value, hi: +$('hi').value, kind: $('kind').value, density: $('density').value / 100, gsr: $('gsr').checked, eeg_lo: +$('eeg_lo').value, eeg_hi: +$('eeg_hi').value, reref: $('reref').checked, offset: +$('offset').value || 0, group: $('group').value || null });
+const settings = () => ({ lo: +$('lo').value, hi: +$('hi').value, kind: $('kind').value, density: $('density').value / 100, gsr: $('gsr').checked, eeg_lo: +$('eeg_lo').value, eeg_hi: +$('eeg_hi').value, reref: $('reref').checked, offset: +$('offset').value || 0, group: $('group').value ? $('group').value + ($('line').value ? `@${$('line').value}` : '') : null });
+// Trials can start at a moment inside them, such as a go cue, if the file has any for this table
+function lines(group, at) { const of = (S.info.neu?.lines || []).filter((q) => group.startsWith(`${q.table}/`)); $('line').replaceChildren(new Option('Their start', ''), ...of.map((q) => new Option(q.label[0].toUpperCase() + q.label.slice(1), q.id))); $('line').value = of.some((q) => q.id === at) ? at : ''; $('line-row').hidden = !of.length; }
 let lastGood = null;
 async function analyse(first) {
   const p = settings(); note('');
@@ -415,7 +418,7 @@ async function show(info) {
   const opts = (names) => names.map((n, i) => new Option(n, i));
   $('offset-row').hidden = !info.together;
   $('region').replaceChildren(...(info.fmri ? opts(info.fmri.names) : [])); $('elec').replaceChildren(...(info.eeg ? opts(info.eeg.names) : []));
-  $('unit').replaceChildren(...(info.neu ? opts(info.neu.names) : [])); $('mate').replaceChildren(...(info.neu ? opts(info.neu.names) : [])); $('group').replaceChildren(...(info.neu ? info.neu.groups.map((g) => new Option(g.label, g.id)) : []));
+  $('unit').replaceChildren(...(info.neu ? opts(info.neu.names) : [])); $('mate').replaceChildren(...(info.neu ? opts(info.neu.names) : [])); $('group').replaceChildren(...(info.neu ? info.neu.groups.map((g) => new Option(g.label, g.id)) : [])); $('line').value = '';
   S.region = -1; S.elec = info.eeg ? 0 : -1;
   if (info.fmri) { const x = info.fmri.xyz; let b = 0, m = 1e9; for (let i = 0; i < x.length / 3; i++) { const d = (x[i * 3] + 25) ** 2 + (x[i * 3 + 1] + 92) ** 2 + (x[i * 3 + 2] - 12) ** 2; if (d < m) { m = d; b = i; } } S.region = b; if (info.nearest) S.elec = info.nearest[b]; }
   const parts = []; if (info.fmri) parts.push(`${info.fmri.names.length} regions, ${info.fmri.volumes} scans, TR ${+info.fmri.tr.toFixed(3)} s`); if (info.eeg) parts.push(`${info.eeg.names.length} electrodes, ${clock(info.eeg.seconds)} at ${+info.eeg.fs.toFixed(1)} Hz`);
@@ -424,8 +427,11 @@ async function show(info) {
   exportMenu(); await analyse(true);
   if (!info.simulated) shownNotes(info);
 }
-function shownNotes(info) { const say = [...info.notes]; if (info.neu && (info.fmri || info.eeg)) say.push('The neurons and the scan share one time slider here, but nothing links their clocks. Only compare moments if they were recorded together.'); if (say.length) note(say); }
-function note(m) { const n = $('notes'), a = Array.isArray(m) ? m : m ? [m] : []; n.hidden = !a.length; n.replaceChildren(el('ul', {}, ...a.map((t) => el('li', { textContent: t }))), el('button', { type: 'button', className: 'btn', textContent: 'Close', onclick: () => { n.hidden = true; } })); }
+function shownNotes(info) { const say = [...info.notes]; if (info.neu && (info.fmri || info.eeg)) say.push('The neurons and the scan share one time slider here, but nothing links their clocks. Only compare moments if they were recorded together.'); if (say.length) { note(say); passing = true; } }
+// The notes from opening a file step aside at the next click elsewhere. The recording's module keeps them. Errors stay until closed.
+let passing = false;
+document.addEventListener('pointerdown', (e) => { if (passing && !$('notes').contains(e.target)) { passing = false; $('notes').hidden = true; } }, true);
+function note(m) { passing = false; const n = $('notes'), a = Array.isArray(m) ? m : m ? [m] : []; n.hidden = !a.length; n.replaceChildren(el('ul', {}, ...a.map((t) => el('li', { textContent: t }))), el('button', { type: 'button', className: 'btn', textContent: 'Close', onclick: () => { n.hidden = true; } })); }
 
 // ------------------------------------------------------------------- export
 function save(name, data, type) { const a = el('a', { href: URL.createObjectURL(new Blob([data], { type })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -541,7 +547,7 @@ function start() {
 
 // ------------------------------------------------------------------ gallery
 let where = null;
-function openGallery(at) { where = at || null; $('gallery').hidden = false; document.body.classList.add('picking'); $('find').value = ''; gallery(); $('find').focus(); }
+function openGallery(at) { if (passing) { passing = false; $('notes').hidden = true; } where = at || null; $('gallery').hidden = false; document.body.classList.add('picking'); $('find').value = ''; gallery(); $('find').focus(); }
 function closeGallery() { if ($('gallery').hidden) return; $('gallery').hidden = true; document.body.classList.remove('picking'); canvas.settle(); $(phone() ? 'dock-add' : 'add-btn').focus({ preventScroll: true }); }
 function gallery() {
   if ($('gallery').hidden || !S.info) return; const word = $('find').value.trim().toLowerCase(), box = $('gallery-list'), focus = document.activeElement?.dataset?.id, top = box.scrollTop; box.replaceChildren();
@@ -568,7 +574,7 @@ for (const k of Object.keys(KNOBS)) { $('m-' + k).oninput = (e) => { $(`m-${k}-o
 $('m-fit').onclick = () => { S.hand = null; modelSide(); wantModel(); };
 $('region').onchange = (e) => all.region(+e.target.value); $('elec').onchange = (e) => all.elec(+e.target.value);
 $('time').oninput = (e) => { if (playing) stop(); setTime(+e.target.value); }; $('play').onclick = play;
-for (const id of ['lo', 'hi', 'kind', 'gsr', 'eeg_lo', 'eeg_hi', 'reref', 'offset', 'density', 'group']) $(id).addEventListener('change', later);
+for (const id of ['lo', 'hi', 'kind', 'gsr', 'eeg_lo', 'eeg_hi', 'reref', 'offset', 'density', 'group', 'line']) $(id).addEventListener('change', later);
 $('density').oninput = () => { $('density-out').textContent = $('density').value + '%'; };
 function openDialog() { $('data-menu').open = false; sheet(); listFiles(); $('open-dialog').showModal(); }
 $('open-btn').onclick = openDialog; $('od-cancel').onclick = () => $('open-dialog').close(); $('od-go').onclick = openFiles; $('files').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };

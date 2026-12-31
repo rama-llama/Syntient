@@ -9,7 +9,11 @@ import re
 import numpy as np
 
 REFRACTORY = 0.0015     # a neuron can't fire twice in 1.5 ms
+_STEPS = (1e-3, 5e-4, 2e-4, 1e-4, 1 / 20000, 1 / 24000, 1 / 24414.0625, 1 / 25000, 1 / 30000, 1 / 32000)     # clocks that recordings use
 _LIKELY = ("direction", "orientation", "stim", "condition", "contrast", "frequency", "image", "type", "choice")
+_FEW = 5     # a kind of trial seen fewer times than this can't be compared with the others
+_EXTRA = ("photo", "opto", "laser")     # done to the animal, so rarely the first question
+_NOTES = ("split", "outlier", "include", "good", "valid", "bad", "held", "version", "iti", "session", "directory", "rep_num", "index")     # about the trial table itself
 
 
 # ------------------------------------------------------------------- reading
@@ -24,9 +28,23 @@ def _text(v):
 def _column(d):
     """A table column as a plain array: numbers stay numbers, the rest is text."""
     x = d[()]
+    if x.ndim == 2 and x.shape[1] == 1:
+        x = x[:, 0]
+    if x.dtype.kind == "b":
+        return np.where(x, "yes", "no").astype(object)
     if x.dtype.kind in "iufb":
         return x.astype(float)
     return np.array([_text(v) for v in x], dtype=object)
+
+
+def _place(text):
+    """Some files pack a whole description into the area, such as "brain_region: ALM; cortical_layer: 5". Keep the useful part."""
+    got = {k.lower(): v.strip() for k, v in re.findall(r"([A-Za-z_]+)\"?\s*:\s*\"?([^;,\"}]+)", text)}
+    region = next((v for k, v in got.items() if re.search(r"region|area", k) and "sub" not in k), None)
+    if not region:
+        return text
+    layer = next((v for k, v in got.items() if "layer" in k), "N/A")
+    return region if layer.upper() in ("N/A", "NA", "") else f"{region}, layer {layer}"
 
 
 def read_nwb(source):
@@ -47,8 +65,12 @@ def read_nwb(source):
         spikes = u["spike_times"][()].astype(float)
         begin = np.r_[0, end[:-1]]
         n = len(end)
-        cols = {k: _column(u[k]) for k in ("quality", "location", "unit_name", "depth", "cluster_id", "id") if k in u and u[k].ndim == 1 and len(u[k]) == n}
-        area, depth = cols.get("location"), cols.get("depth")
+        cols = {k: _column(u[k]) for k in ("quality", "KSLabel", "ks_label", "phy_annotations", "location", "unit_name", "depth", "cluster_depths", "cluster_depth", "cluster_id", "id", "sampling_rate")
+                if k in u and u[k].shape in ((n,), (n, 1))}
+        area, depth = cols.get("location"), next((cols[k] for k in ("depth", "cluster_depths", "cluster_depth") if k in cols and cols[k].dtype.kind == "f"), None)
+        good = next((cols[k] for k in ("quality", "KSLabel", "ks_label") if k in cols), None)
+        if good is None and "phy_annotations" in cols:
+            good = np.array([{0: "noise", 1: "mua", 2: "good", 3: "unsorted"}.get(int(v), "") if np.isfinite(v) else "" for v in cols["phy_annotations"]], dtype=object)
         e = h.get("general/extracellular_ephys/electrodes")
         pick = None
         if e is not None and "electrodes" in u:
@@ -71,7 +93,7 @@ def read_nwb(source):
         if name is None:
             ids = cols.get("id", np.arange(n))
             name = [f"Unit {int(i)}" for i in ids] if getattr(ids, "dtype", np.dtype(object)).kind == "f" else list(ids)
-        wave, sd, rate = None, None, None
+        wave, sd, rate, scale = None, None, None, None
         if "waveform_mean" in u and len(u["waveform_mean"]) == n:
             w = u["waveform_mean"]
             if w.ndim in (2, 3) and w.size < 5e7:
@@ -81,13 +103,29 @@ def read_nwb(source):
                     w = w[np.arange(n), :, best]
                     sd = sd[np.arange(n), :, best] if sd is not None else None
                 wave = w
+                # The format says volts, but many files store microvolts or no unit at all. Real spikes are tens to hundreds of microvolts.
+                tall = float(np.nanmedian(np.ptp(w, axis=1)))
+                if 2e-6 < tall < 0.01 and "volt" in _text(u["waveform_mean"].attrs.get("unit", "volts")).lower():
+                    wave, sd, scale = w * 1e6, sd * 1e6 if sd is not None else None, "µV"
+                elif 10 <= tall < 10000:
+                    scale = "µV"
             r = u["waveform_mean"].attrs.get("sampling_rate")
-            rate = float(r) if r is not None and np.isfinite(r) else None
+            if r is None and "sampling_rate" in cols and cols["sampling_rate"].dtype.kind == "f" and len(set(cols["sampling_rate"])) == 1:
+                r = cols["sampling_rate"][0]
+            rate = float(r) if r is not None and np.isfinite(r) and r > 0 else None
         units = [dict(name=str(name[i]), spikes=np.sort(spikes[begin[i]:end[i]]),
-                      area=str(area[i]) if area is not None else "", depth=float(depth[i]) if depth is not None and np.isfinite(depth[i]) else None,
-                      quality=_text(cols["quality"][i]) if "quality" in cols else "",
+                      area=_place(str(area[i])) if area is not None else "", depth=float(depth[i]) if depth is not None and np.isfinite(depth[i]) else None,
+                      quality=_text(good[i]) if good is not None else "", wave_unit=scale,
                       wave=wave[i] if wave is not None else None, wave_sd=sd[i] if sd is not None else None, wave_fs=rate)
                  for i in range(n)]
+        mixed = sum(bool(re.search(r"mua|multi|noise", q["quality"].lower())) for q in units)
+        if mixed:
+            notes.append(f"{mixed} of {n} neurons are marked in the file as noise or as several neurons mixed together. They're still shown, so check before relying on one.")
+        if "obs_intervals" in u and "obs_intervals_index" in u and n:
+            o = u["obs_intervals"][:int(u["obs_intervals_index"][0])]
+            seen, whole = float((o[:, 1] - o[:, 0]).sum()), float(o[:, 1].max() - o[:, 0].min()) if len(o) else 0.0
+            if whole and seen < 0.95 * whole:
+                notes.append(f"The neurons were only watched for {seen / whole:.0%} of the recording. Rates here are averages over all of it, so they read low.")
         trials = {}
         for k, g in (h["intervals"].items() if "intervals" in h else ()):
             if k in ("epochs", "invalid_times") or "start_time" not in g or not len(g["start_time"]):
@@ -133,8 +171,76 @@ def read_trial_table(head, rows):
     return out
 
 
+def time_step(units):
+    """The clock step spike times were stored in, in seconds, or None if they don't sit on one we know.
+
+    It matters for fine timing: times rounded to 1 ms leave every other half-millisecond bar empty.
+    """
+    s = np.concatenate([u["spikes"][:2000] for u in units[:40]])
+    s = s - units[0]["spikes"][0]
+    for step in _STEPS:
+        k = s / step
+        if (np.abs(k - np.round(k)) * step < 1.1e-6).mean() > 0.995:
+            return step
+    return None
+
+
+def listed_twice(units, within=0.00055, most=1500000):
+    """Pairs that are probably one neuron listed twice: too many spikes at the same moment. Returns [a, b, share of the quieter one's spikes]."""
+    n = len(units)
+    if n < 2:
+        return []
+    t, who = np.concatenate([u["spikes"] for u in units]), np.repeat(np.arange(n), [len(u["spikes"]) for u in units])
+    if len(t) > most:      # twenty stretches spread over the recording are plenty
+        piece = np.ptp(t) / 20
+        some = (t - t.min()) % piece < piece * most / len(t)
+        t, who = t[some], who[some]
+    o = np.argsort(t, kind="stable")
+    t, who = t[o], who[o]
+    both = np.zeros(n * n)
+    for k in range(1, 60):
+        near = np.flatnonzero(t[k:] - t[:-k] <= within)
+        if not len(near):
+            break
+        a, b = who[near], who[near + k]
+        both += np.bincount(np.minimum(a, b) * n + np.maximum(a, b), minlength=n * n)
+    per = np.bincount(who, minlength=n)
+    i, j = np.divmod(np.flatnonzero(both), n)
+    keep = (i != j) & (np.minimum(per[i], per[j]) >= 50)
+    i, j = i[keep], j[keep]
+    share = both[i * n + j] / np.minimum(per[i], per[j])
+    luck = 2 * within * np.maximum(per[i], per[j]) / max(np.ptp(t) * min(1, most / sum(len(u["spikes"]) for u in units)), 1e-9)
+    out = [[int(a), int(b), float(min(p, 1))] for a, b, p, q in zip(i, j, share, luck) if p > 0.25 + 2 * q]
+    return sorted(out, key=lambda r: -r[2])
+
+
+def fill_stops(t):
+    """Trials with no stop time are taken to last until the next one starts. Returns how many needed it."""
+    a, z = t["start_time"], t["stop_time"]
+    gap = np.isfinite(a) & ~np.isfinite(z)
+    if not gap.any() or np.isfinite(a).sum() < 2:
+        return 0
+    s = np.unique(a[np.isfinite(a)])
+    k = np.searchsorted(s, a[gap], side="right")
+    z = z.copy()
+    z[gap] = np.where(k < len(s), s[np.minimum(k, len(s) - 1)], a[gap] + np.median(np.diff(s)))
+    t["stop_time"] = z
+    return int(gap.sum())
+
+
 def finish(units, trials, notes):
     """Drop what can't be used, and work out the time span."""
+    trials = {k: dict(t) for k, t in trials.items()}
+    for k, t in trials.items():
+        m, nice = fill_stops(t), k.replace("_", " ")
+        if m:
+            notes.append(f"{m} of {len(t['start_time'])} rows in “{nice}” have no stop time. Each was taken to last until the next one starts.")
+        for c, v in t.items():      # rows the file's authors marked as not for use
+            bad = re.search(r"outlier|(^|_)bad($|_)", c.lower())
+            if (bad or re.search(r"(^|_)(good|valid|included?)($|_)", c.lower())) and not c.endswith("_time"):
+                no = np.isin(v.astype(str), ["yes", "1.0", "1", "True"] if bad else ["no", "0.0", "0", "False"]).sum()
+                if no:
+                    notes.append(f"The file marks {no} of {len(v)} rows in “{nice}” as not for use ({c.replace('_', ' ')}). They're still included here.")
     few = [u["name"] for u in units if len(u["spikes"]) < 20]
     units = [u for u in units if len(u["spikes"]) >= 20]
     if few:
@@ -145,25 +251,60 @@ def finish(units, trials, notes):
     if len(set(names)) < len(names):
         for i, u in enumerate(units):
             u["name"] = f"{u['name']} ({i + 1})"
+    step = time_step(units)
     first = min(u["spikes"][0] for u in units)
     last = max(u["spikes"][-1] for u in units)
-    if first < 0 or first > 600:    # clocks that don't start near zero
+    due = sum(len(u["spikes"]) for u in units) / max(last - first, 1e-9) * first     # spikes we'd have seen by then, had it been recording
+    begin = min([first] + [float(np.nanmin(t["start_time"])) for t in trials.values() if np.isfinite(t["start_time"]).any()])
+    if first < 0 or (first > 10 and due > 100):    # clocks that don't start near zero
+        first = begin if 0 <= first - begin < 60 else first
+        if step:
+            first = np.floor(first / step) * step
         for u in units:
             u["spikes"] = u["spikes"] - first
         for t in trials.values():
-            t["start_time"], t["stop_time"] = t["start_time"] - first, t["stop_time"] - first
+            moments = [c for c, v in t.items() if _is_time(c, v, t)]
+            for c in ("start_time", "stop_time", *moments):
+                t[c] = t[c] - first
         notes.append(f"Times were shifted by {-first:+.1f} s so the recording starts at zero.")
         last -= first
+    if step and step >= 5e-4:
+        notes.append(f"Spike times in this file are rounded to {step * 1e3:g} ms, so finer timing can't be seen, and short gaps are only rough.")
+    twins = listed_twice(units)
+    if twins:
+        name = lambda r: f"{units[r[0]]['name']} and {units[r[1]]['name']} ({r[2]:.0%})"
+        notes.append(f"{len(twins)} pair{'s' if len(twins) > 1 else ''} share so many spikes that they may be one neuron listed twice: " + ", ".join(name(r) for r in twins[:4]) + ("…" if len(twins) > 4 else "") + ".")
     good = {}
     for k, t in trials.items():
         ok = np.isfinite(t["start_time"]) & np.isfinite(t["stop_time"]) & (t["stop_time"] > t["start_time"])
         if ok.sum() >= 5:
             good[k] = {c: v[ok] for c, v in t.items()}
             last = max(last, float(good[k]["stop_time"].max()))
-    return dict(units=units, trials=good, notes=notes, duration=float(np.ceil(last * 10) / 10))
+    return dict(units=units, trials=good, notes=notes, duration=float(np.ceil(last * 10) / 10), step=step, twins=twins)
 
 
 # ---------------------------------------------------------------- conditions
+def _is_time(name, v, t):
+    """Does this column hold moments inside each trial, on the recording's own clock?"""
+    if name in ("start_time", "stop_time") or v.dtype.kind != "f":
+        return False
+    has = np.isfinite(v) & np.isfinite(t["start_time"]) & np.isfinite(t["stop_time"])
+    a, z = t["start_time"][has], t["stop_time"][has]
+    return bool(has.sum() >= 5 and np.ptp(a) > 5 * np.median(z - a) and ((v[has] >= a - 1e-6) & (v[has] <= z + 1e-6)).mean() > 0.95)
+
+
+def lineups(rec):
+    """Moments inside the trials, such as a go cue, that trials can be lined up with instead of their start."""
+    out = []
+    for t, c in rec["trials"].items():
+        for k, v in c.items():
+            if _is_time(k, v, c):
+                has = np.isfinite(v)
+                if (np.abs(v[has] - c["start_time"][has]) > 0.002).mean() > 0.5 and (c["stop_time"][has] - v[has] > 0.1).mean() > 0.8:
+                    out.append(dict(table=t, id=k, label=re.sub(r"[_ ]times?$", "", k).replace("_", " ")))
+    return out
+
+
 def groupings(rec):
     """Ways the trials can be sorted into conditions."""
     out = []
@@ -175,20 +316,37 @@ def groupings(rec):
             keep = np.isfinite(v) if v.dtype.kind == "f" else np.array([bool(x) and x != "null" for x in v])
             vals, count = np.unique(v[keep].astype(float) if v.dtype.kind == "f" else v[keep].astype(str), return_counts=True)
             if 2 <= len(vals) <= 40 and np.median(count) >= 3:
-                likely = next((i for i, w in enumerate(_LIKELY) if w in k.lower()), len(_LIKELY))
+                low = k.lower()
+                likely = 98 if any(w in low for w in _NOTES) else 90 if any(w in low for w in _EXTRA) else next((i for i, w in enumerate(_LIKELY) if w in low), len(_LIKELY))
                 out.append((likely, dict(id=f"{t}/{k}", label=f"{nice}: {k.replace('_', ' ')}", conditions=len(vals))))
         out.append((99, dict(id=f"{t}/", label=f"{nice}: all together", conditions=1)))
     return [g for _, g in sorted(out, key=lambda p: p[0])]
 
 
 def events(rec, group):
-    """Trials for one grouping: start, stop, cond (index), labels, and angles in degrees if the condition is a direction."""
+    """Trials for one grouping: start, stop, cond (index), labels, and angles in degrees if the condition is a direction.
+
+    group: "table/column", or "table/column@moment" to line trials up with a moment inside them. Each trial then starts there.
+    """
     table, col = group.split("/", 1)
-    t = rec["trials"][table]
+    t, at, left = rec["trials"][table], "", 0
+    if "@" in col and col.rsplit("@", 1)[1] in t:
+        col, at = col.rsplit("@", 1)
+        ok = np.isfinite(t[at]) & (t["stop_time"] - np.where(np.isfinite(t[at]), t[at], 0) > 0.01) & (t[at] >= t["start_time"] - 1e-6)
+        left = int((~ok).sum())
+        t = {k: v[ok] for k, v in {**t, "start_time": t[at]}.items()}
     n = len(t["start_time"])
-    keep, cond, labels, angle, title = np.ones(n, bool), np.zeros(n, int), ["All trials"], None, ""
+    keep, cond, labels, angle, title, rare = np.ones(n, bool), np.zeros(n, int), ["All trials"], None, "", ""
     if col:
         v, title = t[col], col.replace("_", " ")
+        known = np.isfinite(v) if v.dtype.kind == "f" else np.array([bool(x) and x != "null" for x in v])
+        what, of, many = np.unique(v[known] if v.dtype.kind == "f" else v[known].astype(str), return_inverse=True, return_counts=True)
+        if (many >= _FEW).sum() >= 2 and (many < _FEW).any():
+            seen = np.flatnonzero(known)
+            drop = many[of.reshape(-1)] < _FEW
+            rare = ", ".join(f"{x:g}" if v.dtype.kind == "f" else str(x) for x in what[many < _FEW][:4]) + ("…" if (many < _FEW).sum() > 4 else "")
+            v = v.copy()
+            v[seen[drop]] = np.nan if v.dtype.kind == "f" else ""
         if v.dtype.kind == "f":
             keep = np.isfinite(v)
             vals, c = np.unique(v[keep], return_inverse=True)
@@ -198,12 +356,12 @@ def events(rec, group):
         else:
             keep = np.array([bool(x) and x != "null" for x in v])
             vals, c = np.unique(v[keep].astype(str), return_inverse=True)
-            labels = list(vals)
+            labels = [str(x) for x in vals]
         cond = c.reshape(-1)
     start, stop = t["start_time"][keep], t["stop_time"][keep]
     order = np.argsort(start, kind="stable")
     return dict(start=start[order], stop=stop[order], cond=cond[order], labels=labels, angle=angle, title=title,
-                orientation="orientation" in col.lower() or (angle is not None and angle.max() < 180))
+                at=re.sub(r"[_ ]times?$", "", at).replace("_", " "), left=left, rare=rare, orientation="orientation" in col.lower() or (angle is not None and angle.max() < 180))
 
 
 # --------------------------------------------------------------- one neuron
@@ -222,7 +380,7 @@ def metrics(u, duration):
     s = u["spikes"]
     gaps = np.diff(s)
     both = gaps[:-1] + gaps[1:]
-    local = 3 * np.mean(((gaps[:-1] - gaps[1:]) / both)[both > 0] ** 2) if len(gaps) > 2 else np.nan
+    local = 3 * np.mean(((gaps[:-1] - gaps[1:])[both > 0] / both[both > 0]) ** 2) if len(gaps) > 2 else np.nan
     return dict(rate=len(s) / duration, short=float((gaps < REFRACTORY).mean()), lv=float(local),
                 cv=float(gaps.std() / gaps.mean()), width=spike_shape(u["wave"], u["wave_fs"]))
 
@@ -298,6 +456,32 @@ def _f_stat(x, onehot, per):
     return between / np.maximum(within, 1e-12) * (len(x) - len(per)) / max(len(per) - 1, 1)
 
 
+def in_runs(cond, per):
+    """Do trials of one kind follow each other more often than a random order would give?"""
+    luck = float(((per / per.sum()) ** 2).sum())
+    return bool((cond[1:] == cond[:-1]).mean() > luck + 2 * np.sqrt(luck * (1 - luck) / max(len(cond) - 1, 1)))
+
+
+def runs_matter(x, cond, per, rng, reps=200):
+    """How much slow drift inflates F when trials of one kind come in runs. 1 means not at all.
+
+    Sliding the labels along the trials keeps their runs but breaks their tie to the neuron. Shuffling breaks both.
+    The ratio of the two says how much of F comes from drift meeting runs.
+    """
+    n, k = len(cond), len(per)
+    if n < 20 or not in_runs(cond, per):
+        return np.ones(x.shape[1])
+    least = max(n // 20, 1)
+    hot = lambda c: (c == np.arange(k)[:, None]).astype(float)
+    turns = [np.roll(cond, s) for s in np.unique(np.linspace(least, n - least, reps).astype(int))]
+    turns = [c for c in turns if (c == cond).mean() < 0.9]       # an order that repeats can slide back onto itself
+    if not turns:
+        return np.ones(x.shape[1])
+    slid = np.mean([_f_stat(x, hot(c), per) for c in turns], axis=0)
+    mixed = np.mean([_f_stat(x, hot(rng.permutation(cond)), per) for _ in range(reps)], axis=0)
+    return np.maximum(slid / np.maximum(mixed, 1e-9), 1.0)
+
+
 def tuning(rec, group, reps=500):
     """Does each neuron's rate depend on the condition? Shuffles the labels to find out."""
     ev = events(rec, group)
@@ -328,14 +512,16 @@ def tuning(rec, group, reps=500):
     else:
         sel = lambda m: (m.max(1) - m.min(1)) / np.maximum(m.max(1) + m.min(1), 1e-9)
     f = _f_stat(x, hot, per)
+    drift = runs_matter(x, ev["cond"], per, np.random.default_rng(2))
     more, by_chance = np.ones(len(f)), []
     for _ in range(reps):
         h = hot[:, rng.permutation(len(x))]
-        more += _f_stat(x, h, per) >= f - 1e-9
+        more += _f_stat(x, h, per) * drift >= f - 1e-9
         by_chance.append(sel((h @ x / per[:, None]).T))
     from .connect import fdr
     p = more / (reps + 1)
-    out.update(p=p, q=fdr(p), select=sel(mean), chance=np.percentile(by_chance, 95, axis=0))
+    out.update(p=p, q=fdr(p), select=sel(mean), chance=np.minimum(np.percentile(by_chance, 95, axis=0) * np.sqrt(drift), 1))
+    out["runs"] = in_runs(ev["cond"], per)
     return out
 
 

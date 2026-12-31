@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import * as L from '../assets/js/wb/layout.js';
 import { clean, choices, print, result, untie } from '../assets/js/wb/choices.js';
 import * as P from '../assets/js/wb/pairs.js';
+import { pairGrid } from '../assets/js/wb/neurons.js';
 
 const c = (id, x, y, w = 300, h = 200, more) => ({ id, view: id.split('-')[0], x, y, w, h, z: 0, set: {}, ...more });
 const clash = (l) => l.some((a) => l.some((b) => a !== b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + L.tall(b) && b.y < a.y + L.tall(a)));
@@ -87,4 +88,12 @@ test('pairs: a planted 2 ms link is found, unrelated pairs rarely are', () => {
   const T = 20000000, a = train(2000, T), b = Int32Array.from([...train(2000, T), ...a.filter((_, i) => i % 8 === 0).map((t) => t + 200)]).sort();
   const j = P.jitterTest(a, b, 50, 50, 1000, 400, 1, 10); assert.ok(j.p < 0.01 && j.peak === 4 && j.more);
   let bad = 0; for (let k = 0; k < 100; k++) bad += P.jitterTest(train(1500, T), train(1500, T), 50, 50, 1000, 200, 1, 10, k + 1).p < 0.05; assert.ok(bad <= 12, String(bad));
+});
+test('pairs: spike times rounded to a coarse clock don’t look like timing', () => {
+  const T = 20000000, go = (x, y, q) => P.jitterTest(q.to(x, 0), q.to(y, 0), q.step, q.half, q.window, 200, 1, Math.max(1, Math.round(5 / q.ms))).p < 0.05;
+  for (const [grid, wide] of [[1e-3, 1], [1 / 25000, 0.52], [1 / 30000, 0.5], [null, 0.5]]) {
+    const q = pairGrid({ tick: 1e-5, grid }), u = grid ? grid / 1e-5 : 1, snap = (s) => Int32Array.from(s, (t) => Math.round(Math.round(t / u) * u)).sort(); assert.ok(Math.abs(q.ms - wide) < 1e-9 && Math.abs(q.half * q.ms - 25) <= q.ms, `${grid} ${q.ms}`);
+    let bad = 0; for (let k = 0; k < 40; k++) bad += go(snap(train(3000, T)), snap(train(3000, T)), q); assert.ok(bad <= 7, `${grid}: ${bad}`);
+    const a = train(2000, T), b = Int32Array.from([...train(2000, T), ...a.filter((_, i) => i % 8 === 0).map((t) => t + 200)]).sort(); assert.ok(go(snap(a), snap(b), q));
+  }
 });

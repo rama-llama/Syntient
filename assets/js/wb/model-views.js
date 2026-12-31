@@ -1,8 +1,8 @@
 // A model neuron beside the recorded one: what a simple neuron explains, and what it misses.
-import { niceTicks } from '../plot.js?v=9';
-import { BAND, ink, marker, text, line, axes, cursor, clock, num, esc } from './panels.js?v=9';
-import { train } from './neurons.js?v=9';
-import * as M from './model.js?v=9';
+import { niceTicks } from '../plot.js?v=10';
+import { BAND, ink, marker, text, line, axes, cursor, clock, num, esc } from './panels.js?v=10';
+import { kind, train, zero } from './neurons.js?v=10';
+import * as M from './model.js?v=10';
 
 let S;
 export function connect(state) { S = state; }
@@ -91,12 +91,12 @@ export const twin = {
       text(g, String(q.rows.length), b.l - 6, b.t + 6, { align: 'right' }); text(g, 'trials', b.l - 6, b.t + 20, { align: 'right' });
     }
     const top = Math.max(...q.hi, ...q.real, 1) * 1.05, Y = (v) => C.b - v / top * (C.b - C.t), at = (i) => X((i + 0.5) * 0.05); text(g, 'spikes/s', 4, C.t - 8);
-    axes(g, C, niceTicks(0, o.d.post, Math.max(3, w / 80)), niceTicks(0, top, 3), (t) => String(+t.toFixed(2)), String, 'seconds from start', X, Y);
+    axes(g, C, niceTicks(0, o.d.post, Math.max(3, w / 80)), niceTicks(0, top, 3), (t) => String(+t.toFixed(2)), String, zero(S.res.neu.trials), X, Y);
     g.beginPath(); q.hi.forEach((v, i) => g.lineTo(at(i), Y(v))); for (let i = q.lo.length - 1; i >= 0; i--) g.lineTo(at(i), Y(q.lo[i])); g.closePath(); g.globalAlpha = BAND; g.fillStyle = grey(); g.fill(); g.globalAlpha = 1;
     line(g, q.mid.map((v, i) => [at(i), Y(v)]), grey(), 1.5); line(g, Array.from(q.real, (v, i) => [at(i), Y(v)]), ink.neu);
   },
   hover(x, y, w, h) { const o = result(this.my); if (!o || o.few) return null; const q = twinData(o), b = this.boxes(w, h)[2]; if (y < b.t - 6 || x < b.l || x > b.r) return null; const i = Math.min(q.mid.length - 1, Math.floor((x - b.l) / (b.r - b.l) * o.d.post / 0.05)); return `${Math.round(i * 50)} to ${Math.round(i * 50 + 50)} ms<br>Recording <b>${q.real[i].toFixed(1)}</b> spikes per second<br>Model ${q.lo[i].toFixed(1)} to ${q.hi[i].toFixed(1)}`; },
-  foot() { const o = result(this.my); return o && !o.few ? `${legend(', with its 95% range')}<span>${S.res.neu.trials.labels.length > 1 ? esc(S.res.neu.trials.labels[o.best]) + ' trials. ' : ''}Averages use only trials the model never saw.</span>` : ''; },
+  foot() { const o = result(this.my); return o && !o.few ? `${legend(', with its 95% range')}<span>${S.res.neu.trials.labels.length > 1 ? 'Trials with ' + esc(kind(o.best)) + '. ' : ''}Averages use only trials the model never saw.</span>` : ''; },
 };
 
 // -------------------------------------------------------- inside the model

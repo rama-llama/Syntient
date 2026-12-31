@@ -56,13 +56,17 @@ Each view is a module you can put anywhere:
 
 Saved pictures carry the line too, and **Export → How sure we are** lists it for every view on the canvas.
 
-**Checks while opening:** scan timing in the header against the JSON file, atlas and scan in different spaces, regions lost or without names, left-right orientation, flat channels.
+**Trials.** **Group trials by** picks what to compare. Kinds with fewer than 5 trials are left out, and named. **Line trials up with** starts each trial at a moment inside it, such as a go cue or a picture appearing, when the file records one.
+
+**Checks while opening recordings of neurons:** missing stop times, clocks that start late, spike times rounded to a coarse step, spike shapes stored in volts, neurons that look listed twice, and neurons or trials the file marks as not for use. Notes say what was found, and what was done about it.
+
+**Checks while opening scans:** scan timing in the header against the JSON file, atlas and scan in different spaces, regions lost or without names, left-right orientation, flat channels.
 
 **Methods**
 
 - Neuron responses: averages with 95% intervals from resampling trials (400 times).
-- Tuning: one-way ANOVA F, with p values from shuffling condition labels 500 times, adjusted for testing every neuron. Selectivity is 1 minus circular variance for directions, or (max − min) / (max + min), shown beside what shuffled labels give.
-- Two neurons: correlogram against 1,000 surrogates that move each spike inside its own 10 ms window. The band holds 95% of surrogates at every delay at once.
+- Tuning: one-way ANOVA F, with p values from shuffling condition labels 500 times, adjusted for testing every neuron. Selectivity is 1 minus circular variance for directions, or (max − min) / (max + min), shown beside what shuffled labels give. When trials of one kind come in runs, slow drift can pass for a preference, so F is held to a higher bar. The bar comes from sliding the labels along the trials, which keeps the runs. On five real recordings with nothing to find, false alarms fell from as much as 26% to about 5%.
+- Two neurons: correlogram against 1,000 surrogates that move each spike inside its own 10 ms window. The band holds 95% of surrogates at every delay at once. Bars are a whole number of the file's clock steps. Spikes rounded to 1 ms get 1 ms bars, because half-millisecond ones gave false alarms 98% of the time. On real spikes slid past each other, false alarms are now 4.5 to 5.5% in six recordings. Pairs sharing over a quarter of their spikes to within half a millisecond, beyond what luck explains, are flagged as possibly one neuron listed twice, and left out of possible connections.
 - Model neuron: leaky integrate-and-fire with noise. It's given the neuron's average response from half the trials (shrunk toward flat by the share that noise explains), and its input is set so the average rate matches (Siegert's formula). Leak time, noise and rest after a spike are fitted to the gaps between spikes. Two optional parts: after-effects of each spike (4 ms push, 100 ms tiring) and the slow ups and downs shared by the other neurons.
 - Model scorecard: 60 runs of the fitted model, and the recording against the range where 99% of runs should land. Checks: response to the trials held back, trial-to-trial variability (Fano factor), evenness of gaps (local variation), bursts (gaps under 8 ms), strongest rhythm from 16 to 72 Hz, and drift over minutes. When the recording really came from this model, 5 of 192 checks failed (2.6%). Passing means the model is enough for that check, not that the neuron works that way. Recordings over 10 minutes use the first 10.
 - Possible connections: counts 1 to 4 ms after a spike against a smoothed baseline (Stark & Abeles, 2009). A link must also be stronger after than before. p values are adjusted across every pair.
@@ -91,6 +95,9 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - "How sure?" covers noise within this recording. It can't cover other people, other days, sorting mistakes or a badly placed atlas.
 - A possible connection is a pattern in timing, not proof of a synapse. Weak suppression is often missed.
 
+- Files often mark neurons as mixed, or trials as bad. The page tells you, but doesn't remove them.
+- Averages assume the neuron was watched the whole time. A note says so if the file shows it wasn't.
+
 - The scan should already be cleaned and aligned (for example with fMRIPrep). EEG recorded inside a scanner needs its scanner artifacts removed first.
 - The nearest electrode isn't the source of a region's activity. There is no source localization yet.
 - The brain surface is a drawing. Region positions are real, the folds aren't.
@@ -113,6 +120,16 @@ s = Session()
 s.open([("bold.nii.gz", open("bold.nii.gz", "rb").read())])
 result = s.analyze(lo=0.01, hi=0.1)
 ```
+
+### Tested on
+
+These public recordings were opened to test the Workbench. They aren't part of this project or this site. All are CC BY 4.0, from the [DANDI Archive](https://dandiarchive.org).
+
+- Gao et al. (2022), *A cortico-cerebellar loop for motor planning*, [000007](https://doi.org/10.48324/dandi.000007/0.220126.1903)
+- Economo & Svoboda (2022), *Mouse anterior lateral motor cortex (ALM) in delay response task*, [000006](https://doi.org/10.48324/dandi.000006/0.220126.1855)
+- Steinmetz et al. (2024), *Distributed coding of choice, action and engagement across the mouse brain*, [000017](https://doi.org/10.48324/dandi.000017/0.240329.1926)
+- Churchland & Kaufman (2022), *MC_Maze_Small*, [000140](https://doi.org/10.48324/dandi.000140/0.220113.0408)
+- Sohn & Jazayeri (2024), *DMFC_RSG*, [000130](https://doi.org/10.48324/dandi.000130/0.241017.1448)
 
 ### How it's built
 

@@ -192,6 +192,20 @@ def files(p, URL):
     expect(g.locator("#od-err")).to_contain_text("isn't a readable NWB file")
     say("ok  opens .nwb and .csv, and explains a bad file")
 
+    # 6b. Quirks from real recordings: a cue inside the trials, a rare kind, volts, 1 ms clocks, one neuron listed twice, no stop times
+    cue = t0 + np.tile([0.5, 0.9, 0.7], 20); cue[7] = np.nan; r = np.random.default_rng(3); snap = lambda s: np.unique(np.round(s, 3))
+    a, b, c = (snap(np.r_[x, cue[np.isfinite(cue)] + 0.05 + r.uniform(0, 0.1, 59)]) for x in trains(3, 190, 8)); kind = np.array([b"left", b"right"] * 29 + [b"odd", b"left"])
+    raw = nwb([a, b, a[r.random(len(a)) < 0.8], c], dict(waveform_mean=wave * 1e-6, sampling_rate=np.full(4, 30000)), dict(trials=dict(start_time=t0, stop_time=np.full(60, np.nan), cue_time=cue, kind=kind, dose=np.tile([1.0, 2.0], 30))))
+    g = page(); g.goto(URL); g.click(".choice >> nth=2"); g.set_input_files("#files", dict(name="odd.nwb", mimeType="application/octet-stream", buffer=raw)); g.click("#od-go"); g.wait_for_selector(".sets")
+    for word in ("no stop time", "rounded to 1 ms", "one neuron listed twice"): expect(g.locator("#notes")).to_contain_text(word)
+    g.click("#add-btn"); expect(g.locator("#notes")).to_be_hidden(); g.click("#gallery-close"); expect(g.locator("#v-from-neu")).to_contain_text("3 notes")          # the notes don't cover the list, and can be read again
+    add(g, "response", "tuning", "pair", "links", "shape", "types"); settled(g); g.select_option("#group", "trials/kind"); expect(g.locator("#group-note")).to_contain_text("odd"); settled(g)
+    g.select_option("#line", "cue_time"); expect(g.locator("#line-note")).to_contain_text("1 trial without it"); settled(g); assert g.evaluate("__wb.res.neu.trials.at") == "cue" and "trials/kind@cue_time" in export(g, "Python script")
+    expect(g.locator("#v-response .sure")).to_contain_text("cue"); g.select_option("#group", "trials/dose"); settled(g); assert g.input_value("#line") == "cue_time"; expect(g.locator("#v-response .foot")).to_contain_text("dose ")
+    g.select_option("#unit", "0"); g.select_option("#mate", "2"); expect(g.locator("#v-pair .sure")).to_contain_text("one neuron listed twice"); expect(g.locator("#v-links .foot")).not_to_contain_text("NaN"); g.select_option("#mate", "1"); expect(g.locator("#v-pair .sure")).to_contain_text("hance")
+    assert g.evaluate("[__wb.info.neu.wave_unit, Math.round(Math.min(...__wb.info.neu.waves))]") == ["µV", -80]
+    say("ok  quirks of real recordings")
+
     # 7. fMRI and EEG on the same canvas system
     g = page(); g.goto(URL + "?sample=scan"); g.wait_for_selector(".sets")
     add(g, "brain", "matrix", "strongest", "signal", "ring", "carpet", "spectro", "scalp", "traces", "psd")

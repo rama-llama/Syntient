@@ -314,7 +314,8 @@ class Session:
             sds = [q["wave_sd"] for q in u]
             out["neu"] = dict(names=[q["name"] for q in u], area=[q["area"] for q in u], quality=[q["quality"] for q in u],
                               depth=[q["depth"] for q in u], ticks=np.concatenate(t), start=np.cumsum([0] + [len(q) for q in t]), tick=TICK,
-                              duration=self.neu["duration"], groups=neurons.groupings(self.neu),
+                              duration=self.neu["duration"], groups=neurons.groupings(self.neu), lines=neurons.lineups(self.neu),
+                              grid=self.neu.get("step"), twins=self.neu.get("twins") or [], wave_unit=u[0].get("wave_unit", "µV"),
                               waves=np.stack(waves) if same else None, wave_sd=np.stack(sds) if same and all(q is not None for q in sds) else None,
                               wave_fs=u[0]["wave_fs"] if same else None)
         if self.fmri and self.eeg:
@@ -428,8 +429,11 @@ class Session:
     def _neurons(self, p):
         rec = self.neu
         ids = [g["id"] for g in neurons.groupings(rec)]
-        if p["group"] not in ids:
-            p["group"] = ids[0] if ids else None
+        table, _, at = (p["group"] or "").partition("@")
+        if table not in ids:
+            p["group"], at = ids[0] if ids else None, ""
+        if at and not any(q["id"] == at and p["group"].startswith(q["table"] + "/") for q in neurons.lineups(rec)):
+            p["group"] = table
         m = [neurons.metrics(u, rec["duration"]) for u in rec["units"]]
         bins = int(np.clip(rec["duration"] / 0.25, 50, 1500))
         rate = neurons.smooth(neurons.binned(rec, bins), 2.0)
