@@ -243,6 +243,14 @@ class Model(unittest.TestCase):
         self.assertGreater(np.corrcoef(got, want)[0, 1], 0.995)
         self.assertLess(np.abs((got - got.mean()) - (want - want.mean())).max(), 0.25)
 
+    def test_a_regular_pace_is_refused(self):
+        at = 4 + 8.0 * np.arange(24)
+        ev = dict(start=at, stop=at + 1, cond=np.arange(24) % 2, labels=["a", "b"])
+        y = 1000 + np.random.default_rng(6).standard_normal((3, 110))
+        with self.assertRaisesRegex(ValueError, "too regular a pace"):
+            glm.shape(y, 2.0, ev, 0)
+        self.assertEqual(glm.regions(y, 2.0, ev)["effect"].shape, (2, 3))
+
     def test_movement_is_taken_out(self):
         r = np.random.default_rng(5)
         ev = measure.when(r, 480, 1, False)

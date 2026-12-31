@@ -136,9 +136,12 @@ def shape(ts, tr, ev, region, move=None, first=0, last=None, lo=0.0, hi=np.inf, 
         lags = lags[:-1]
     x = np.concatenate([tents(ev["start"][ev["cond"] == i], images, tr, lags)[:, first:last] for i in range(k)])
     x = np.concatenate([x, _extra(n, move, first, ts if gsr else None)])
+    kept = waves(n, tr, lo, hi)
+    if np.linalg.matrix_rank(x @ kept[0]) < len(x):
+        raise ValueError("These events come at too regular a pace to pull their overlapping responses apart, so the shape can’t be drawn. “Regions that respond” can still be used.")
     scale, unit = units(ts[[region], first:last])
     whole = signal.detrend(ts[:, first:last].astype(float))
-    beta, se, df = fit(ts[[region], first:last].astype(float) * scale[:, None], x, waves(n, tr, lo, hi), whole)
+    beta, se, df = fit(ts[[region], first:last].astype(float) * scale[:, None], x, kept, whole)
     m = len(lags) * k
     mean, half = beta[0, :m].reshape(k, -1), (t95(df[0, :m]) * se[0, :m]).reshape(k, -1)
     # What the standard response would look like with the strength found for this region

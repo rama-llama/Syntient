@@ -542,6 +542,12 @@ def looks(p, URL):
         g.set_viewport_size(dict(width=390, height=844)); g.goto(where); g.wait_for_timeout(300); assert g.evaluate("document.documentElement.scrollWidth") <= 390, where
     say("ok  bar of views, lesson opening, and every page fits a phone")
 
+    # 10b. A font server that never answers doesn't hold anything up
+    for where in ("**://fonts.googleapis.com/**", "**://fonts.gstatic.com/**"):
+        g = page(); g.route(where, lambda r: None); g.goto(URL + "?sample=neurons", wait_until="commit"); g.wait_for_selector(".sets", timeout=15000); add(g, "raster"); settled(g)
+        g.goto(HOME + "learn/lif/", wait_until="commit"); expect(g.locator("#p-rate")).to_have_text("50", timeout=8000)
+    say("ok  starts without the fonts")
+
     if SHOTS:
         for scheme in ("dark", "light"):
             g = page(color_scheme=scheme); g.set_viewport_size(dict(width=1512, height=900)); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets")

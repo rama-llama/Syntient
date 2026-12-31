@@ -6,15 +6,15 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** `item-1-events`
-- **Done:** setup, including the WebAssembly linker
-- **Half finished:** item 1. The engine is done and tested (`events.py`, `evoked.py`, `glm.py`, planted events in the sample, session parts `ev`, `erp`, `glm`, calls `erp_sure`, `erp_power`, `glm_shape`)
-- **Next step:** the page. Views `events`, `erp`, `erpmap`, `power`, `active` (ranked regions), `bloodresp`, and a brain map of activation. An events recording module and cable, side panel settings, How sure, looks, sketches, exports, then the click-through tests
+- **Branch:** `main`
+- **Done:** setup, and item 1
+- **Half finished:** nothing
+- **Next step:** start item 2 on the branch `item-2-compare`
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
 
-- [ ] 1. Brain responses to events
+- [x] 1. Brain responses to events
 - [ ] 2. Compare two conditions
 - [ ] 3. Analysis settings and chart styles
 - [ ] 4. Commands and workspaces
@@ -54,6 +54,9 @@ Added as they are made, newest last.
 - 2026-12-31: EEG responses are tested by flipping trials. Power changes are tested against random moments in the same recording, because flipping gave up to 12% false alarms there.
 - 2026-12-31: The fMRI model shares its noise weights across regions. Letting each region set its own gave up to 21% of scans a false region. Now it is 4 to 6%.
 - 2026-12-31: Tests across kinds of event are adjusted for how many kinds there are.
+- 2026-12-31: Events and head movement are dropped when their recording is replaced by another of the same kind.
+- 2026-12-31: Installing on this computer never uses other accounts. If a GitHub step fails, it isn't retried: the owner gets the command to run, and building goes on.
+- 2026-12-31: Fonts load in the background. Before, a stalled font server stopped the whole Workbench from starting.
 
 ## Left out, and why
 

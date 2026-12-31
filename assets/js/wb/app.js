@@ -1,22 +1,22 @@
-import { startEngine } from './engine.js?v=12';
-import { Brain3D } from './brain3d.js?v=12';
-import * as P from './panels.js?v=12';
-import * as U from './neurons.js?v=12';
-import * as W from './model-views.js?v=12';
-import * as X from './event-views.js?v=12';
-import * as H from './sure.js?v=12';
-import { loadModel } from './model.js?v=12';
-import { loadPairs } from './pairs.js?v=12';
-import { createCanvas } from './canvas.js?v=12';
-import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=12';
-import { KIND, inputs } from './cables.js?v=12';
-import { createRuns } from './runs.js?v=12';
-import { closeMenu, el, phone } from './menus.js?v=12';
-import { SKETCH } from './sketches.js?v=12';
-import { closePanel, panelKind, syncPanel } from './panel.js?v=12';
-import { INK, lookPanel } from './look-panel.js?v=12';
-import { themes } from './theme-panel.js?v=12';
-import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=12';
+import { startEngine } from './engine.js?v=13';
+import { Brain3D } from './brain3d.js?v=13';
+import * as P from './panels.js?v=13';
+import * as U from './neurons.js?v=13';
+import * as W from './model-views.js?v=13';
+import * as X from './event-views.js?v=13';
+import * as H from './sure.js?v=13';
+import { loadModel } from './model.js?v=13';
+import { loadPairs } from './pairs.js?v=13';
+import { createCanvas } from './canvas.js?v=13';
+import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=13';
+import { KIND, inputs } from './cables.js?v=13';
+import { createRuns } from './runs.js?v=13';
+import { closeMenu, el, phone } from './menus.js?v=13';
+import { SKETCH } from './sketches.js?v=13';
+import { closePanel, panelKind, syncPanel } from './panel.js?v=13';
+import { INK, lookPanel } from './look-panel.js?v=13';
+import { themes } from './theme-panel.js?v=13';
+import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=13';
 
 const $ = (id) => document.getElementById(id);
 const { esc, num, clock } = P;
@@ -373,6 +373,7 @@ function holdOf(c) {
   const r = q.kind === EV || my.map === 'act' ? my.res[q.id === 'happened' ? 'ev' : q.of === E ? 'erp' : 'glm'] : null;
   if (r && (q.kind === EV || ['brain', 'slices'].includes(q.id)) && X.which(my, r) < 0) return { level: 'rough', text: `Too few “${my.ev}” events ${my.stretch ? 'in this stretch. Choose a longer one, or another kind.' : 'here. Choose another kind.'}` };
   if (r?.kept && r.kept[X.which(my, r)] < X.LEAST) return { level: 'rough', text: `Too few clean events. ${X.used(my)} Raise the limit for dropping trials under Events in the side panel, or clean the EEG first.` };
+  for (const [k] of H.needs(q.id, my)) { const f = recs[partOf(k)]?.found.get(k)?.failed; if (f) return { level: 'rough', text: f }; }        // it was asked for, and Python said why not
   if (!my.stretch || !recs.neu) return null; const T = my.res.neu.trials, few = (u) => (U.train(u, my).length < 20 ? { level: 'rough', text: `Only ${U.train(u, my).length} spikes from ${S.info.neu.names[u]} in this stretch, which is too few. Choose a longer one.` } : null);
   if (['response', 'tuning', 'path'].includes(q.id)) { if (!T) return { level: 'rough', text: 'Fewer than 5 trials fit inside this stretch. Choose a longer one.' }; if (q.id === 'tuning' && !my.res.neu.tuning.p) return { level: 'rough', text: 'Only one type of trial happens in this stretch, so there’s nothing to compare.' }; if (q.id === 'response' && my.cond && !T.labels.includes(my.cond)) return { level: 'rough', text: 'This stretch has too few trials of the type that’s plugged in.' }; }
   return (['response', 'tuning', 'gaps', 'rhythm', 'pair'].includes(q.id) && few(my.unit)) || (q.id === 'pair' && my.mate >= 0 && few(my.mate)) || null;
@@ -450,8 +451,8 @@ const wantWindow = latest(async () => {
 const want = latest(async () => {
   for (;;) {
     if (!S.res) return; const info = S.info, list = live().filter((c) => !c.my.hold).flatMap((c) => H.needs(c.q.id, c.my).map((n) => [...n, c.my.recs[partOf(n[0])]])).filter(([k, , , rec]) => !rec.found.has(k)), next = list.find(([k]) => /^(resp|path)/.test(k)) || list[0]; if (!next) return;
-    const [k, call, args, rec] = next; let r = null; try { r = await engine.call(call, args); } catch (e) { console.warn(e); } if (info !== S.info) continue;
-    rec.found.set(k, r); for (const c of live()) if (c.my.recs?.[partOf(k)] === rec && !c.my.hold && H.needs(c.q.id, c.my).some(([n]) => n === k)) c.v.full();
+    const [k, call, args, rec] = next; let r = null; try { r = await engine.call(call, args); } catch (e) { r = { failed: e.message || 'Something went wrong.' }; } if (info !== S.info) continue;
+    rec.found.set(k, r); for (const c of live()) if (c.my.recs?.[partOf(k)] === rec && (r?.failed || !c.my.hold) && H.needs(c.q.id, c.my).some(([n]) => n === k)) c.v.full();
   }
 });
 // Results for cards with a filter or a stretch of time plugged in. Only the parts that change are worked out, once for each setting.
@@ -687,6 +688,7 @@ canvas = createCanvas({ root: $('views'), over: $('over'), say, views: VIEWS, ma
 },  sure: (c) => (S.res && c.q.ok() ? H.verdict(c.q.id, c.my) : null) });
 
 // A new theme only repaints. Nothing is worked out again.
+document.fonts?.addEventListener?.('loadingdone', () => refresh());      // drawn with a standard font until these arrive
 P.refreshInk(); addEventListener('themechange', () => { P.refreshInk(); refresh(); canvas.wires.update(); syncPanel(); });
 const look = lookPanel({ canvas, say, reach: P.rmax });
 themes({ menu: document.querySelector('.theme-menu'), did: canvas.did, say, before() { sheet(); closeGallery(); }, room: () => canvas.see(), back: () => canvas.settle() });
@@ -715,7 +717,7 @@ $('dock-add').onclick = () => openGallery(); $('dock-undo').onclick = () => canv
 // Python starts loading straight away, so it's usually ready by the time something is chosen
 const cover = (t, m) => { $('cover-title').textContent = t; $('cover-text').textContent = m; $('cover').hidden = false; };
 const ready = (async () => {
-  const [{ engine: en, native }] = await Promise.all([startEngine((m) => { $('cover-text').textContent = m; }), loadPairs(), loadModel(), Promise.all(['', 'bold '].map((b) => document.fonts?.load(b + P.FONT))).catch(() => {})]);
+  const [{ engine: en, native }] = await Promise.all([startEngine((m) => { $('cover-text').textContent = m; }), loadPairs(), loadModel(), Promise.race([Promise.all(['', 'bold '].map((b) => document.fonts?.load(b + P.FONT))).catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))])]);
   engine = en; S.runs = createRuns((n, a) => engine.call(n, a)); $('engine-note').textContent = native ? 'Analysis is running in Python on this computer.' : 'Analysis is running in Python inside this page.';
 })();
 ready.catch((e) => console.error(e));

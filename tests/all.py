@@ -18,7 +18,8 @@ ENV = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **{k: "1" for k in ("OMP_NU
 
 
 def parts():
-    out = [("click-through", [PY, "tests/e2e/workbench_e2e.py"]), ("page", ["node", "--test", *map(str, sorted(ROOT.glob("tests/*.test.mjs")))])]
+    e2e = re.search(r"^    parts = \((.*)\)", (ROOT / "tests/e2e/workbench_e2e.py").read_text(), flags=re.M)[1].split(", ")
+    out = [(f"click-through {n}", [PY, "tests/e2e/workbench_e2e.py", n]) for n in e2e] + [("page", ["node", "--test", *map(str, sorted(ROOT.glob("tests/*.test.mjs")))])]
     for f in sorted((ROOT / "python/tests").glob("test_*.py")):
         text = f.read_text()
         for c in re.split(r"^class ", text, flags=re.M)[1:]:
@@ -43,7 +44,8 @@ if __name__ == "__main__":
     for name, code, took, text in done:
         if code:
             bad += 1
-            print(f"FAILED {name} ({took:.0f} s)\n{text[-3000:]}\n")
+            short = [q for q in text.splitlines() if "site-packages" not in q and "concurrent/futures" not in q and not re.fullmatch(r"[\s~^.]*", q)]
+            print(f"FAILED {name} ({took:.0f} s)\n" + "\n".join(q[:400] for q in short[-30:]) + "\n")
     slow = sorted(done, key=lambda d: -d[2])[:3]
     print(f"{len(done) - bad} of {len(done)} parts passed in {time.time() - start:.0f} s. Slowest: " + ", ".join(f"{n} {t:.0f} s" for n, _, t, _ in slow))
     sys.exit(1 if bad else 0)

@@ -1,6 +1,6 @@
 // 3D brain on the GPU (WebGL2, no dependencies). The folded surface is a
 // schematic drawn from maths, not a scan. Region centres are real coordinates.
-import { theme } from './color.js?v=12';
+import { theme } from './color.js?v=13';
 
 // ------------------------------------------------------------------- shape
 const P = new Uint8Array(512);
