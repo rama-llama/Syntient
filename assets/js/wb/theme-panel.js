@@ -1,8 +1,8 @@
 // The Theme menu's tiles, and the editor for every color, size and style. What's kept, and how it's checked, is in theme.js.
-import { el } from './menus.js?v=24';
-import { DATA, follow, problems, seen } from './check.js?v=24';
-import { MAPS } from './styles.js?v=24';
-import { closePanel, color, hint, more, openPanel, panelKind, pick, range, row, section, seg, syncPanel, text } from './panel.js?v=24';
+import { el } from './menus.js?v=25';
+import { DATA, follow, problems, seen } from './check.js?v=25';
+import { MAPS } from './styles.js?v=25';
+import { closePanel, color, hint, more, openPanel, panelKind, pick, range, row, section, seg, syncPanel, text } from './panel.js?v=25';
 
 const T = globalThis.neuroTheme, css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), now = () => Object.fromEntries(T.COLORS.map((k) => [k, css(k)]));
 const MODES = { dark: 'dark', light: 'light' };

@@ -1,8 +1,8 @@
 // Draws the ports and cables, and lets people reconnect them: by dragging, or by pressing a port and choosing from a list.
 // The rules are in cables.js. A cable is drawn only where data really flows, so an input that nothing reaches has none.
-import * as K from './cables.js?v=24';
-import { BLANK } from './own.js?v=24';
-import { el, menu, phone } from './menus.js?v=24';
+import * as K from './cables.js?v=25';
+import { BLANK } from './own.js?v=25';
+import { el, menu, phone } from './menus.js?v=25';
 
 const NS = 'http://www.w3.org/2000/svg', KEY = 'neurobridge.cables', SHOW = [['all', 'All of them'], ['picked', 'Only the selected module’s'], ['none', 'None']];
 const svg = (tag, cls) => { const n = document.createElementNS(NS, tag); n.setAttribute('class', cls); return n; };
@@ -15,7 +15,7 @@ const low = (t) => (/^(fMRI|EEG)/.test(t) ? t : t.toLowerCase());
 export function createWires({ plane, root, cards, get, data, carries, used, plug, follow, spot, say, hint, picked }) {
   const back = svg('svg', 'wires'), top = svg('svg', 'wires loose'), drawn = new Map(), made = new Map(); for (const s of [back, top]) { s.setAttribute('aria-hidden', 'true'); plane.append(s); }
   let show = 'all'; try { const v = localStorage.getItem(KEY); if (SHOW.some(([k]) => k === v)) show = v; } catch { /* storage blocked */ }
-  const item = (id) => cards.get(id)?.item, name = (id) => cards.get(id)?.name || '', ins = (id) => { const i = item(id); return i ? K.inputs(i.view, data(), i.set) : []; }, outs = (id) => K.outputs(item(id).view, data(), item(id).set).filter((k) => K.isSource(item(id)) || cards.get(id).my.on(k)), world = () => ({ items: get(), name, ins });
+  const item = (id) => cards.get(id)?.item, name = (id) => cards.get(id)?.name || '', ins = (id) => { const i = item(id); return i ? K.inputs(i.view, data(), i.set) : []; }, outs = (id) => K.outputs(item(id).view, data(), item(id).set).filter((k) => K.isSource(item(id)) || K.KIND[k].part || cards.get(id).my.on(k)), world = () => ({ items: get(), name, ins });
   const outName = (i, kind) => (i.view === 'custom' ? (i.set.code || BLANK).outs[+kind[3] - 1]?.[0] : null) || K.KIND[kind].name, pick = (kind) => (/^res\d$/.test(kind) ? +kind[3] : undefined);
   // Which module an input is plugged into: a card, the recording, or null
   const origin = (id, p) => { const f = K.link(item(id), p.id); if (f === 'off') return null; if (f && cards.has(f)) return f; const s = K.sourceOf(p.kind); return s && cards.has(s) ? s : null; };

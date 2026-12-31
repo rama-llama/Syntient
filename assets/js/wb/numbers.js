@@ -1,10 +1,11 @@
 // The numbers behind the built-in views, for charts and people's own modules: columns, or a grid. Only what's on the screen or right
 // behind it: nothing new is worked out here.
-import * as L from './lfp-view.js?v=24';
-import * as X from './event-views.js?v=24';
-import * as C from './compare-view.js?v=24';
-import { train } from './neurons.js?v=24';
-import { result } from './choices.js?v=24';
+import * as L from './lfp-view.js?v=25';
+import * as X from './event-views.js?v=25';
+import * as C from './compare-view.js?v=25';
+import * as D from './learn-view.js?v=25';
+import { train } from './neurons.js?v=25';
+import { result } from './choices.js?v=25';
 
 let S; export function connect(state) { S = state; }
 const n = (name, a) => ({ name, numbers: Float64Array.from(a, (v) => (v === null || v === undefined ? NaN : v)) }), w = (name, a) => ({ name, words: Array.from(a, (v) => String(v ?? '').slice(0, 120)) }), cols = (...columns) => ({ kind: 'columns', columns: columns.filter(Boolean) }), row = (a, i, m) => a.subarray(i * m, (i + 1) * m), grid = (a, rows, c) => ({ kind: 'grid', rows, cols: c, numbers: Float64Array.from(a) });
@@ -29,6 +30,8 @@ export const TABLE = {
   erp(my) { const r = my.res.erp, k = X.which(my, r), [, c, t] = r.mean.shape, at = (k * c + my.elec) * t, m = r.mean.subarray(at, at + t), h = r.half.subarray(at, at + t); return cols(n('time (s)', r.times), n('voltage (µV)', m), n('low 95%', m.map((v, i) => v - h[i])), n('high 95%', m.map((v, i) => v + h[i]))); },
   active(my) { const r = my.res.glm, k = X.which(my, r), m = S.info.fmri.names.length; return cols(w('region', S.info.fmri.names), n(`change (${r.unit})`, row(r.effect, k, m)), n('low 95%', row(r.lo, k, m)), n('high 95%', row(r.hi, k, m)), n('adjusted p', row(r.q, k, m))); },
   compare(my) { const q = C.got(my); if (!q) return null; if (!q.rank) return cols(n('time (s)', q.x), n('A', q.a), n('B', q.b), n('B minus A', q.diff), n('low 95%', q.lo), n('high 95%', q.hi)); const r = q.rank; return cols(w('what', Array.from(r.i.keys(), (k) => C.change(C.what(my), q, k).name)), n('A', r.a), n('B', r.b), n('B minus A', r.diff), n('low 95%', r.lo), n('high 95%', r.hi), n('adjusted p', r.q)); },
+  decode(my) { const q = D.answer(my).score; return !q ? null : cols(n('trial started (s)', q.start), w('really', Array.from(q.truth, (y) => q.labels[y])), w('it said', Array.from(q.guess, (y) => q.labels[y])), n('right', Array.from(q.truth, (y, i) => +(y === q.guess[i])))); },
+  groups(my) { const q = D.got(my, 'learn_groups'); return !q ? null : cols(q.of === 'neurons' ? w('neuron', Array.from(q.rows, (i) => S.info.neu.names[i])) : n('trial started (s)', q.start), n('first direction', q.across), n('second direction', q.up), w('group', Array.from(q.group, (g) => (q.p < 0.05 ? `Group ${g + 1}` : 'no clear groups')))); },
   around(my) { const q = L.got(my); return !q || q.few ? null : cols(n('ms from the spike', q.lag.map((v) => v * 1000)), n('wave (µV)', q.sta), n('chance, low', q.sta_lo), n('chance, high', q.sta_hi)); },
   follows(my) { const q = L.got(my); return !q || q.few ? null : cols(n('rhythm (Hz)', q.f), n('phase consistency', q.ppc), n('low 95%', q.lo), n('high 95%', q.hi), n('adjusted p', q.p)); },
 };

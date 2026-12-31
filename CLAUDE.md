@@ -46,6 +46,7 @@ Static site, no build step, ES modules.
 - `lfp-view.js`: spikes with brain waves (`lfp.py`). The `lfp` cable carries a channel (`chan`, -1 is the nearest clear one: read it with `chanOf`) and a rhythm (`hz`, 0 is the one followed most). `leaky` rhythms (near the neuron, or 50 Hz and up) are never called clear.
 - `lab.js` (rules, plans, starters), `lab-view.js` (its modules) and `lab-worker.js`: the simulation lab. `S.info.lab` is set, `from-neu` is the recorder and has inputs, and each run swaps the recording (`swap`) while the canvas stays. `wasm/lab.c` and `lab.py` must give the same spikes: change both, then run `test_lab.py --write`. What a part was told is `set.lab`.
 - `workbench/sandbox.html` (with `sandbox.js`, `custom.py`) runs people's own code. **Never weaken it:** no `allow-same-origin`, no `unsafe-eval` after the lock, nothing new in `ALLOW` without knowing what it does, and never run custom code in `engine-worker.js` or the local server. A new Pyodide version needs new fingerprints. Run the `hostile` tests after any change. `own.js` (rules, examples), `own-view.js` (editor, runner, Chart) and `numbers.js` (each view's numbers: list a new view there and in `HAS`). Answers are data, shown as text only.
+- `learn.js`, `learn-view.js`: machine learning (`tables.py` makes the table, `learn.py` learns). Anything that looks at the data goes inside `prepare` or a model, so it only sees training trials. Results and Find groups use the settings and results of the Features module above them.
 - `keys.js` (shortcuts), `spaces.js` (workspaces and their files) and `commands.js` (search) are pure rules, with `keys-panel.js` for changing shortcuts. A workspace file is refused if any field is unknown or odd, and never holds names from a recording: add a new per-recording choice to `TIED` in `choices.js`. A new action goes in `KEYS` and in `ACTS` (`canvas.js`) or `DO` (`app.js`).
 - `tune.js`: every analysis setting, with its tested range, as plain data. A card's changes are in `set.tune`. Read them with `my.tune('bin')`, and add `my.mark` to the name a result is kept under. A new setting needs measuring in `python/measure/settings.py` first (a test checks). `tune-panel.js` is its panel.
 - `compare-view.js`: Compare and What changed most? (`compare.py`). An input can take several kinds of cable (`any` in `PORT`): use `accepts` and `flowKind`, never `p.kind ===`. `changed` uses the results of the module above it.
@@ -71,13 +72,12 @@ Static site, no build step, ES modules.
 - The same view can be open many times. Find cards with `canvas.of('tuning')`, never by view name alone. Ids are `tuning`, `tuning-2`.
 - The canvas can be zoomed: turn pointer positions back into the drawing's own pixels (see `make` in `app.js`).
 - Layouts are saved in `neurobridge.canvas.v2`. The older `v1` is converted when needed and never deleted. Saved data is checked in `layout.js` and `choices.js`: add any new choice to `VALID` there.
-- Module, style and picture addresses end in `?v=24`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module, style and picture addresses end in `?v=25`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
 - After editing `wasm/*.c`, run `sh wasm/build.sh` with its name (needs clang and wasm-ld) and commit that `.wasm` file.
 - **Looks never change a result.** A card's look is in `set.style`. `P.styled` swaps `ink`, line widths and color maps while that card draws. An up-and-down axis must use `upright`, so a cut axis is always said, in the module, pictures and exports.
 - Ready-made themes change only the frame and main button, never the data colors. Anything from storage or a theme file goes through `clean` or `cleanStyle`. Colors in a panel that is still being dragged are in `T.shown` or `card.trying`.
-- Text sizes are `calc(15px * var(--text))`. A plain `px` size ignores the text size setting.
-- Colors have meanings: orange neurons, pink second neuron, yellow trials, responses and input, blue fMRI, violet EEG, pale or dark grey model. Tests check that words are readable and that these look different to colorblind people. In light mode, draw trials with `--trial-line` and write with `--trial`. Check light and dark mode, and phone width.
+- Text sizes are `calc(15px * var(--text))`. A plain `px` size ignores the text size setting. Colors have meanings: orange neurons, pink second neuron, yellow trials, responses and input, blue fMRI, violet EEG, pale or dark grey model. Tests check that words are readable and that these look different to colorblind people. In light mode, draw trials with `--trial-line` and write with `--trial`. Check light and dark mode, and phone width.
 - One filled button per screen. Titles 38px, buttons 42px, corners 3px, dots every 20px.
 - "Nothing found" must never read as proof of nothing. Say what could be missed.
 - If Python refuses a follow-up calculation, the reason is kept as `failed` and the card shows it. Never leave a card waiting.
@@ -101,6 +101,7 @@ python3 python/tests/test_clean.py       # numpy, scikit-learn
 python3 python/tests/test_lfp.py         # numpy, scipy, h5py
 python3 python/tests/test_lab.py         # numpy, scipy
 python3 python/tests/test_custom.py      # numpy
+python3 python/tests/test_learn.py       # numpy, scikit-learn
 node --test tests/*.test.mjs             # Node only
 python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses the GPU on a Mac
 ```
@@ -112,12 +113,10 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 *Updated 2026-12-31.*
 
 **Live on `main`**
-- fMRI and EEG views. Neuron recordings: 13 views (`.nwb`, `.csv`), checked on six real recordings. Model neuron: 4 views
-- "How sure are we?" under every view, drawn intervals, and an export
-- Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
-- Patchbay step 2a: the free canvas. Move, zoom, align, group, lock, collapse, duplicate and undo, choices kept with each card, and a phone layout
+- fMRI and EEG views. Neuron recordings: 13 views (`.nwb`, `.csv`), checked on six real recordings. Model neuron: 4 views. "How sure are we?" under every view, drawn intervals, and an export
+- Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only. Patchbay step 2a: the free canvas. Move, zoom, align, group, lock, collapse, duplicate and undo, choices kept with each card, and a phone layout
 - Patchbay step 3a: eight themes, a theme editor with warnings and fixes, theme files, and a look for each module.
-- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most? Item 3, settings, chart styles and log axes. Item 4, command bar, shortcuts, workspaces, movable panels. Item 5, EEG cleanup. Item 6, spikes with brain waves (4 views). Item 7, simulation lab. Item 8, your own modules and Chart
+- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most? Item 3, settings, chart styles and log axes. Item 4, command bar, shortcuts, workspaces, movable panels. Item 5, EEG cleanup. Item 6, spikes with brain waves (4 views). Item 7, simulation lab. Item 8, your own modules and Chart. Item 9, machine learning (5 modules)
 - Patchbay step 2b: cables. fMRI and EEG filters, stretches of time and trial types, each with its own kept results. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
 
 **On the `accounts` branch, not merged**
@@ -130,7 +129,7 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 **Not proven yet**
 - Six real recordings were opened, all from one archive. No published result has been reproduced yet, and no scientist has checked the answers. fMRI and EEG have still only seen simulated data.
 - "May be one neuron listed twice" was checked against probe depth in two files only. Two real neurons that fire together very tightly could be flagged.
-- Filters have only been tried on simulated fMRI and EEG. Trying many filters or stretches isn't corrected for, only warned about. An EEG file filtered before it was opened can still show a false rhythm at that filter's edge.
+- Filters and machine learning have only been tried on simulated data. Trying many filters or stretches isn't corrected for, only warned about. An EEG file filtered before it was opened can still show a false rhythm at that filter's edge.
 - EEG cleanup has only seen made-up EEG, where problems mix in more simply than on a real head.
 - LFP has only been seen in made-up files. How far real spikes leak isn't known. Settings were tested one at a time, never two together.
 - Compare and the event views have only seen simulated data. With kinds in runs, Compare misses about half of clear EEG differences. Small EEG responses are often missed with 20 trials: one 0.8 times the noise was found a third of the time.

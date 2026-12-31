@@ -1,8 +1,8 @@
 // The simulation lab on the page: runs what's on the canvas in its own worker, and draws the Neuron, Group of neurons, Input
 // and Synapse modules. The rules are in lab.js. What the recorder keeps goes to Python as a recording (python/neurobridge/lab.py).
-import { niceTicks } from '../plot.js?v=24';
-import { axes, clock, ink, line, marker, num, styled, text } from './panels.js?v=24';
-import { CELL, LINK, MODULES, countOf, isPart, kindOf, numbers, planOf, shown, tooBig, valueOf } from './lab.js?v=24';
+import { niceTicks } from '../plot.js?v=25';
+import { axes, clock, ink, line, marker, num, styled, text } from './panels.js?v=25';
+import { CELL, LINK, MODULES, countOf, isPart, kindOf, numbers, planOf, shown, tooBig, valueOf } from './lab.js?v=25';
 
 let S; export function connect(state) { S = state; }
 export { isPart };
@@ -15,7 +15,7 @@ export const gives = (my) => ({ cell: 'its spikes', pop: 'its spikes', input: `a
 // cards(): the modules. load(plan, found): gives Python what was recorded. told(): something about the run changed
 export function createLab({ cards, name, settings, load, told }) {
   let worker = null, turn = 0, key = null; const lab = { busy: false, done: 0, error: '', notes: [], out: null, plan: null, at: {}, from: [], fed: [] };
-  const start = () => { worker = new Worker(new URL('./lab-worker.js?v=24', import.meta.url), { type: 'module' }); worker.onerror = () => { lab.busy = false; lab.error = 'The simulator could not start. Reload the page.'; told(); }; };
+  const start = () => { worker = new Worker(new URL('./lab-worker.js?v=25', import.meta.url), { type: 'module' }); worker.onerror = () => { lab.busy = false; lab.error = 'The simulator could not start. Reload the page.'; told(); }; };
   const run = (id, plan) => new Promise((ok, no) => { if (!worker) start(); worker.onmessage = ({ data: m }) => { if (m.id !== turn) return; if (m.error) no(new Error(m.error)); else if (m.groups) ok(m); else { lab.done = m.done; if (lab.busy) told(true); } }; worker.postMessage({ id, plan }); });
   async function go(force) {
     const p = planOf(cards().map((c) => c.item), (i) => name(i.id), settings()), k = JSON.stringify(p.plan); if (k === key && !force) return; key = k; const mine = ++turn; Object.assign(lab, p, { done: 0 });
