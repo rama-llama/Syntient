@@ -1,6 +1,6 @@
 // The settings panel beside the canvas: search at the top, the usual settings first and the rest under "More". On a phone it's a
 // sheet at the bottom. The theme editor and each module's look are both one of these.
-import { ICON, el, phone } from './menus.js?v=15';
+import { ICON, el, phone } from './menus.js?v=17';
 
 let open = null;
 export const panelKind = () => open?.kind || '';

@@ -42,6 +42,7 @@ Static site, no build step, ES modules.
 - `app.js`: the `VIEWS` list (every view), `KINDS`, `STARTS` (starter sets), side controls and exports.
 - `neurons.js`, `panels.js` (fMRI and EEG), `model-views.js`: how views draw. Each has `draw(g, w, h)` and may have `hover`, `click`, `drag`. Every card gets its own copy, with its choices in `this.my`.
 - `event-views.js`: what happens after events. The engine is `events.py` (reading and sorting, in the same shape as trials), `evoked.py` (EEG) and `glm.py` (fMRI). Session parts `ev`, `erp`, `glm`. Kinds of event travel by name (`my.ev`), never by number.
+- `keys.js` (shortcuts), `spaces.js` (workspaces and their files) and `commands.js` (search) are pure rules, with `keys-panel.js` for changing shortcuts. A workspace file is refused if any field is unknown or odd, and never holds names from a recording: add a new per-recording choice to `TIED` in `choices.js`. A new action goes in `KEYS` and in `ACTS` (`canvas.js`) or `DO` (`app.js`).
 - `tune.js`: every analysis setting, with its tested range, as plain data. A card's changes are in `set.tune`. Read them with `my.tune('bin')`, and add `my.mark` to the name a result is kept under. A new setting needs measuring in `python/measure/settings.py` first (a test checks). `tune-panel.js` is its panel.
 - `compare-view.js`: Compare and What changed most? (`compare.py`). An input can take several kinds of cable (`any` in `PORT`): use `accepts` and `flowKind`, never `p.kind ===`. `changed` uses the results of the module above it.
 - `model.js`: fitting, running and scoring the model neuron. `python/neurobridge/model.py` is the slow reference it's checked against.
@@ -57,7 +58,7 @@ Static site, no build step, ES modules.
 
 **Adding a view:** write its drawing code, add an entry to `VIEWS` with `ask`, `help` and `uses`, add a sketch, list its inputs and outputs in `cables.js` (and in `TIMED` if it can use a stretch of time), add its answer to `VERDICT` in `sure.js` and its look to `LOOK` in `styles.js` (tests fail without them), then test it and list it in the README.
 
-**Easy to get wrong**
+**Easy to get wrong** (before changing an analysis or a file reader, also read `docs/pitfalls.md`)
 
 - **Choices belong to the card.** A view reads `my.unit`, never `S.unit`, and changes things through `my.act`. Without its own value, a card follows the side panel. A test checks this.
 - **Results belong to the card too.** Read `my.res`, never `S.res`, in anything that draws or judges. `S.res` is only the side panel's. Cached pictures use `my.res.fmri.v` (or `eeg`, `neu`) in their key. `holdOf` in `app.js` says why a card has nothing to show, and a held card never draws.
@@ -66,7 +67,7 @@ Static site, no build step, ES modules.
 - The same view can be open many times. Find cards with `canvas.of('tuning')`, never by view name alone. Ids are `tuning`, `tuning-2`.
 - The canvas can be zoomed: turn pointer positions back into the drawing's own pixels (see `make` in `app.js`).
 - Layouts are saved in `neurobridge.canvas.v2`. The older `v1` is converted when needed and never deleted. Saved data is checked in `layout.js` and `choices.js`: add any new choice to `VALID` there.
-- Module, style and picture addresses end in `?v=15`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module, style and picture addresses end in `?v=17`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
 - After editing `wasm/*.c`, run `sh wasm/build.sh` (needs clang and wasm-ld) and commit the `.wasm` files.
 - **Looks never change a result.** A card's look is in `set.style`. `P.styled` swaps `ink`, line widths and color maps while that card draws. An up-and-down axis must use `upright`, so a cut axis is always said, in the module, pictures and exports.
@@ -75,16 +76,7 @@ Static site, no build step, ES modules.
 - Colors have meanings: orange neurons, pink second neuron, yellow trials, responses and input, blue fMRI, violet EEG, pale or dark grey model. Tests check that words are readable and that these look different to colorblind people. In light mode, draw trials with `--trial-line` and write with `--trial`. Check light and dark mode, and phone width.
 - One filled button per screen. Titles 38px, buttons 42px, corners 3px, dots every 20px.
 - "Nothing found" must never read as proof of nothing. Say what could be missed.
-- Numbers quoted in the "How sure?" text (false alarm rates, links found in the sample) were measured. If you change a method in `sure.py`, measure again and update the text and README.
-- Random flips aren't fair to power in decibels, which is lopsided: compare with random moments instead (`differs_from_any_moment`). In the fMRI model, a region must never set its own noise weights: that gave 21% of scans a false region.
-- One stretch of A and one of B can't be told from drift: never `yes`. When kinds come in runs, the run is the unit (`compare.rows`), and with under 39 orders to shuffle there is no verdict.
 - If Python refuses a follow-up calculation, the reason is kept as `failed` and the card shows it. Never leave a card waiting.
-- After an EEG filter (`cut`), everything uses the filtered signal. Never test for a peak near a filter's edge (`passed` in `sure.spectrum`): it gave 90 to 100% false rhythms.
-- Never count fMRI samples as images or as waves kept by the filter. Use `connect.independent`, which gives a number for each pair (`neff`). Test anything new on slow (1/f) noise as well as even noise: even noise hid an 89% false alarm rate.
-- Spike times are whole ticks of 0.00001 s in JavaScript, and seconds in Python.
-- **Real files are messy.** `finish` in `neurons.py` handles blank stop times, late clocks, coarse clocks (`step`, `grid` in JavaScript) and neurons listed twice (`twins`), and adds a plain note for each. Fine-timing bars must be a whole number of clock steps (`pairGrid`): half-millisecond bars on 1 ms spikes gave 98% false alarms.
-- A grouping is `table/column`, or `table/column@moment` to line trials up with a moment inside them. Read it with `neurons.events`, never by hand. Say a condition with `kind()`, since a bare "0" means nothing.
-- Shuffling labels isn't fair when trials of one kind come in runs. `runs_matter` allows for drift. Do the same in any new test on trials.
 - `recordings/` holds public recordings for testing, with sources in `SOURCES.txt`. Git ignores it and every `.nwb`. Never commit, publish or force-add one, and check the license before adding another. Copy a quirk into a small made-up file for the tests (`RealFiles` in `test_neurons.py`).
 
 ## Run and test
@@ -117,7 +109,7 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only.
 - Patchbay step 2a: the free canvas. Move, zoom, align, group, lock, collapse, duplicate and undo, choices kept with each card, and a phone layout
 - Patchbay step 3a: eight themes, a theme editor with warnings and fixes, theme files, and a look for each module.
-- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most? Item 3, settings, chart styles and log axes
+- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most? Item 3, settings, chart styles and log axes. Item 4, command bar, shortcuts, workspaces, movable panels
 - Patchbay step 2b: cables. fMRI and EEG filters, stretches of time and trial types, each with its own kept results. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
 
 **On the `accounts` branch, not merged**

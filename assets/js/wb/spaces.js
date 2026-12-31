@@ -1,9 +1,9 @@
 // Workspaces: several named canvases for each kind of recording, and sharing one as a file. Pure rules: nothing here touches the page.
 // A workspace is where the modules are, how they're connected and set, the side panel's settings, and where the panels sit.
 // A file never holds recording data, file names or folder paths, and nothing in one is ever run.
-import { clean, untie } from './choices.js?v=15';
-import { cleanFrom, isSource } from './cables.js?v=15';
-import { restore } from './layout.js?v=15';
+import { clean, untie } from './choices.js?v=17';
+import { cleanFrom, isSource } from './cables.js?v=17';
+import { restore } from './layout.js?v=17';
 
 export const MOST = 20, KINDS = { neurons: 'neuron recordings', 'fmri+eeg': 'fMRI and EEG recordings', fmri: 'fMRI recordings', eeg: 'EEG recordings', mixed: 'neurons with a scan or EEG' };
 const num = (a, b) => (v) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b, flag = (v) => typeof v === 'boolean', one = (...all) => (v) => all.includes(v);
@@ -21,7 +21,7 @@ export function suspect(t) {
   if (/<\s*[a-z!/?]|&#|&[a-z]+;/i.test(t)) return 'HTML'; if (/=>|\$\{|\b(function|eval|import|require)\s*\(|\bon\w+\s*=|\{\s*\w+\s*:/i.test(t)) return 'code'; return '';
 }
 // Words that look like a file or a folder
-export const private_ = (t, names = []) => /\.(nwb|edf|bdf|nii|gz|csv|tsv|txt|json|par|mat|h5|hdf5|py|js|html?|zip)\b/i.test(t) || /(^|[\s"'(])(~|\.{1,2})?[/\\][\w.-]|\b[a-z]:\\/i.test(t) || names.some((n) => { const b = n.replace(/(\.\w{1,5})+$/, ''); return b.length > 2 && t.toLowerCase().includes(b.toLowerCase()); });
+export const private_ = (t, names = []) => /\.(nwb|edf|bdf|nii|gz|csv|tsv|txt|json|par|mat|h5|hdf5|py|js|html?|zip)\b/i.test(t) || /(^|[\s"'(])(~|\.{1,2})?[/\\][\w.-]|\b[a-z]:\\/i.test(t) || names.some((n) => { const b = n.split(/[/\\]/).pop().replace(/(\.\w{1,5})+$/, ''); return b.length > 2 && t.toLowerCase().includes(b.toLowerCase()); });
 
 const ITEM = ['id', 'view', 'x', 'y', 'w', 'h', 'z', 'locked', 'shut', 'group', 'from', 'set'], TOP = ['neurobridge', 'version', 'name', 'for', 'items', 'groups', 'stack', 'settings', 'panels'], WORDS = ['title', 'note', 'xl'];
 // A workspace as a file. names: what the open files are called, so they can be kept out. left: how many pieces of text were left out

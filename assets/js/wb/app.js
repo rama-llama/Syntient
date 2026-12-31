@@ -1,29 +1,29 @@
-import { startEngine } from './engine.js?v=15';
-import { Brain3D } from './brain3d.js?v=15';
-import * as P from './panels.js?v=15';
-import * as U from './neurons.js?v=15';
-import * as W from './model-views.js?v=15';
-import * as X from './event-views.js?v=15';
-import * as C from './compare-view.js?v=15';
-import * as H from './sure.js?v=15';
-import { loadModel } from './model.js?v=15';
-import { loadPairs } from './pairs.js?v=15';
-import { createCanvas } from './canvas.js?v=15';
-import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=15';
-import { KIND, inputs } from './cables.js?v=15';
-import { createRuns } from './runs.js?v=15';
-import { closeMenu, el, phone } from './menus.js?v=15';
-import { SKETCH } from './sketches.js?v=15';
-import { closePanel, panelKind, syncPanel } from './panel.js?v=15';
-import { INK, lookPanel } from './look-panel.js?v=15';
-import { tunePanel } from './tune-panel.js?v=15';
-import * as T_ from './tune.js?v=15';
-import { themes } from './theme-panel.js?v=15';
-import { KEYS, createKeys } from './keys.js?v=15';
-import { openKeys } from './keys-panel.js?v=15';
-import { createCommands } from './commands.js?v=15';
-import * as Y from './spaces.js?v=15';
-import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=15';
+import { startEngine } from './engine.js?v=17';
+import { Brain3D } from './brain3d.js?v=17';
+import * as P from './panels.js?v=17';
+import * as U from './neurons.js?v=17';
+import * as W from './model-views.js?v=17';
+import * as X from './event-views.js?v=17';
+import * as C from './compare-view.js?v=17';
+import * as H from './sure.js?v=17';
+import { loadModel } from './model.js?v=17';
+import { loadPairs } from './pairs.js?v=17';
+import { createCanvas } from './canvas.js?v=17';
+import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=17';
+import { KIND, inputs } from './cables.js?v=17';
+import { createRuns } from './runs.js?v=17';
+import { closeMenu, el, phone } from './menus.js?v=17';
+import { SKETCH } from './sketches.js?v=17';
+import { closePanel, panelKind, syncPanel } from './panel.js?v=17';
+import { INK, lookPanel } from './look-panel.js?v=17';
+import { tunePanel } from './tune-panel.js?v=17';
+import * as T_ from './tune.js?v=17';
+import { themes } from './theme-panel.js?v=17';
+import { KEYS, createKeys } from './keys.js?v=17';
+import { openKeys } from './keys-panel.js?v=17';
+import { createCommands } from './commands.js?v=17';
+import * as Y from './spaces.js?v=17';
+import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const { esc, num, clock } = P;
@@ -754,7 +754,7 @@ $('s-neurons').onclick = () => sample('neurons'); $('s-scan').onclick = () => sa
 $('add-btn').onclick = () => ($('gallery').hidden ? openGallery() : closeGallery()); $('gallery-close').onclick = closeGallery; $('find').oninput = gallery;
 $('tidy').onclick = () => { $('arrange-menu').open = false; sheet(); canvas.tidy(); }; $('clear').onclick = () => { $('arrange-menu').open = false; sheet(); canvas.clear(); };
 for (const t of [$('drop'), document.body]) { t.addEventListener('dragover', (e) => e.preventDefault()); t.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); if (!e.dataTransfer.files.length) return; if (!$('open-dialog').open) openDialog(); addFiles(e.dataTransfer.files); }); }
-document.addEventListener('click', (e) => document.querySelectorAll('details.menu[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
+document.addEventListener('click', (e) => { if (!e.target.isConnected) return; document.querySelectorAll('details.menu[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });     // a button that redrew its own menu is already gone
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (document.body.dataset.sheet) return sheet(); if (canvas.big) canvas.enlarge(canvas.big); else if (!$('open-dialog').open) closeGallery(); document.querySelectorAll('details.menu[open]').forEach((d) => { d.open = false; }); });
 
 // -------------------------------------------------------------- workspaces

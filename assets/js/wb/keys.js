@@ -1,6 +1,7 @@
 // Keyboard shortcuts: which there are, what they're set to, and whether two clash. Nothing here touches the page.
 // A combination is written "mod+shift+z". mod is ⌘ on a Mac and Ctrl elsewhere.
-const nav = globalThis.navigator, mac = /Mac|iP/.test(nav?.platform || ''), STORE = 'neurobridge.keys';
+export const mac = /Mac|iP/.test(globalThis.navigator?.platform || '');
+const STORE = 'neurobridge.keys';
 // first: works while the canvas is empty too. Anything without a key can be given one
 export const KEYS = [
   ['commands', 'Search everything', 'Anywhere', ['mod+k']], ['add', 'Add a view', 'Anywhere', ['a']], ['side', 'Show or hide the settings panel', 'Anywhere', ['mod+b']], ['foot', 'Show or hide the bottom bar', 'Anywhere', []], ['play', 'Play or pause', 'Anywhere', ['p']],

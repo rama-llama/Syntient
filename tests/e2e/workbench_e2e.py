@@ -231,7 +231,7 @@ def files(p, URL):
     assert not problems, problems
 
 
-def free_canvas(p, URL):
+def free_canvas_setup(p):
     page, add, ids, box, settled, problems = tools(p)
     at = lambda g, i: g.evaluate("i => { const s = document.getElementById('v-' + i).style; return ['--x', '--y', '--w', '--h'].map(k => parseFloat(s.getPropertyValue(k))); }", i)
     zoom = lambda g: int(g.inner_text(".pc").rstrip("%"))
@@ -239,6 +239,11 @@ def free_canvas(p, URL):
     def drag(g, what, dx, dy, where=(0.5, 0.5)):
         q = g.locator(what).bounding_box(); x, y = q["x"] + q["width"] * where[0], q["y"] + q["height"] * where[1]
         g.mouse.move(x, y); g.mouse.down(); g.mouse.move(x + dx / 2, y + dy / 2, steps=3); g.mouse.move(x + dx, y + dy, steps=3); g.mouse.up()
+    return page, add, ids, box, settled, problems, at, zoom, drag
+
+
+def free_canvas(p, URL):
+    page, add, ids, box, settled, problems, at, zoom, drag = free_canvas_setup(p)
 
     # 3. Move and resize by mouse and keyboard, on or off the dots, and undo it all
     g = page(); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); add(g, "gaps", "rhythm"); settled(g)
@@ -264,6 +269,11 @@ def free_canvas(p, URL):
     g.click("#v-tuning-2 .m"); g.select_option(".pop select", ""); g.keyboard.press("Escape"); expect(two).to_contain_text("Unit 3:"); expect(g.locator("#sel-unit")).to_be_visible()
     g.keyboard.press("ControlOrMeta+z"); expect(two).to_contain_text("Unit 13:")
     say("ok  copies keep their own neuron")
+    assert not problems, problems
+
+
+def free_canvas_more(p, URL):
+    page, add, ids, box, settled, problems, at, zoom, drag = free_canvas_setup(p)
 
     # 3c. Several at once: select, line up, group, lock, collapse
     g = page(); g.goto(URL + "?sample=neurons"); g.wait_for_selector(".sets"); add(g, "gaps", "shape", "rhythm"); settled(g)
@@ -368,7 +378,7 @@ def cables(p, URL):
     assert not problems, problems
 
 
-def data_modules(p, URL):
+def data_modules_setup(p):
     page, add, ids, box, settled, problems = tools(p)
     port = lambda g, card, side, kind: g.locator(f"#v-{card} .port.{side}[data-port={kind}]")
     sure, fed, foot = (lambda g, c: g.locator(f"#v-{c} .sure")), (lambda g, c: g.locator(f"#v-{c} .fed")), (lambda g, c: g.locator(f"#v-{c} .foot"))
@@ -382,6 +392,11 @@ def data_modules(p, URL):
 
     def stretch(g, a, b):
         g.evaluate("""([a, b]) => { const e = document.querySelectorAll('#v-stretch input[type=range]'), s = (i, v) => { e[i].value = v; e[i].dispatchEvent(new Event('input')); e[i].dispatchEvent(new Event('change')); }; if (b > +e[0].value + 5) { s(1, b); s(0, a); } else { s(0, a); s(1, b); } }""", [a, b]); g.wait_for_timeout(60); settled(g)
+    return page, add, ids, box, settled, problems, port, sure, fed, foot, text, plug, band, stretch
+
+
+def data_modules(p, URL):
+    page, add, ids, box, settled, problems, port, sure, fed, foot, text, plug, band, stretch = data_modules_setup(p)
 
     # 12. Two filters at once, each with its own results. The third copy keeps the recording's
     g = page(); g.goto(URL + "?sample=scan"); g.wait_for_selector(".sets"); add(g, "matrix", "matrix", "matrix", "strongest", "bold", "bold"); settled(g); plain = text(g, "matrix")
@@ -410,6 +425,11 @@ def data_modules(p, URL):
     g.reload(); g.wait_for_selector("#v-matrix-3"); settled(g); assert [text(g, c) for c in ("matrix", "matrix-2", "matrix-3")] == three
     g.evaluate("""() => { const e = document.querySelectorAll('#v-bold input'); for (const v of [0.03, 0.06, 0.08, 0.04]) { e[1].value = v; e[1].dispatchEvent(new Event('change')); } }"""); g.wait_for_timeout(900); settled(g); assert text(g, "matrix-2") == three[1]          # quick changes: the last one wins
     say("ok  bad ranges, unplugging, deleting, undo and reload")
+    assert not problems, problems
+
+
+def data_modules_more(p, URL):
+    page, add, ids, box, settled, problems, port, sure, fed, foot, text, plug, band, stretch = data_modules_setup(p)
 
     # 12d. An EEG filter reaches everything after it, and a rhythm it removed is said to be gone
     g = page(); g.goto(URL + "?sample=scan"); g.wait_for_selector(".sets"); add(g, "psd", "scalp", "strongest", "spectro", "traces", "waves", "brain", "stretch"); settled(g)
@@ -571,8 +591,9 @@ if __name__ == "__main__":       # the parts don't depend on each other, so they
     sys.path.insert(0, str(Path(__file__).parent))
     from compare_part import comparing
     from events_part import event_files, events
+    from spaces_part import workspaces
     from tuning_part import tuning
-    parts = (free_canvas, model_and_trust, one_recording, cables, data_modules, appearance, looks, files, events, event_files, comparing, tuning)
+    parts = (free_canvas, model_and_trust, one_recording, cables, data_modules, data_modules_more, free_canvas_more, appearance, looks, files, events, event_files, comparing, tuning, workspaces)
     wanted = [q for q in sys.argv[1:] if not Path(q).is_dir()]         # names of parts, to run only those
     with ProcessPoolExecutor(8) as pool:
         jobs = [pool.submit(run, part, 8802 + 2 * k) for k, part in enumerate(parts) if not wanted or part.__name__ in wanted]
