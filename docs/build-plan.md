@@ -172,6 +172,16 @@ Build the items below in this order.
 - Check against known results and a slow Python reference. Warn when the time step is too big.
 - Include starter examples, such as a balanced network and a rhythm made by inhibition.
 
+Design (2026-12-31):
+
+- **Data, Simulation lab** opens an empty canvas of its own, with its own saved layout. The recorder is the recording's module, now with inputs. What it records becomes the open recording, so every neuron view works on it unchanged and says it's simulated. It never mixes with a real recording.
+- Modules: Neuron, Group of neurons, Input, Synapse. Cables: input current, synapse, neurons. Loops are allowed, because networks have them. A group takes two inputs and three synapses. A recorder with nothing plugged in records everything.
+- `wasm/lab.c` runs it in its own worker. `python/neurobridge/lab.py` is the slow reference and what the exported script runs. Both give exactly the same spikes: random numbers come from (seed, stream, step), and `exp` is written out the same way in both.
+- Real units (mV, pA, nS, ms). Neurons: leaky, adaptive exponential, Izhikevich (2007 form), Hodgkin-Huxley. Synapses: conductance, with short-term change (Tsodyks and Markram) or spike-timing learning (pairs).
+- Inputs: steady, noisy, random spikes, steps of several strengths (these become trials) and a rhythm.
+- The time step is judged by running each neuron alone at this step and at an eighth of it, and comparing how often they fire.
+- Starters: one neuron, steps and a tuning curve, balanced network, a rhythm made by inhibition, a synapse that learns.
+
 ### Item 8: Build your own modules
 
 - A Python editor with Run and Stop, named and typed inputs and outputs that become ports, plain errors with line numbers, and time, memory and output limits.
