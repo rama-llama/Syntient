@@ -1,7 +1,7 @@
 // Where cards sit on the canvas, in pixels at 100% zoom. Pure functions: every one returns a new list.
 // A card is { id, view, x, y, w, h, z, set } and may be locked, shut (only its title shows) or in a group.
-import { clean } from './choices.js?v=24';
-import { cleanFrom, isSource, untangle } from './cables.js?v=24';
+import { clean } from './choices.js?v=25';
+import { cleanFrom, isSource, untangle } from './cables.js?v=25';
 
 export const GRID = 20, GAP = 20, MIN_W = 240, MIN_H = 160, TITLE = 40, MOST = 60, ASIDE = 300;   // ASIDE: a recording's width, and room for its cables
 const FAR = 20000, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), up = (v) => Math.ceil(v / GRID) * GRID;

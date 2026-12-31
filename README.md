@@ -68,6 +68,13 @@ Each view is a module you can put anywhere:
 - Up to 1,000 neurons and 400,000 connections. 1,000 neurons for 10 seconds took 1.4 seconds in Chrome on the laptop it was built on. The recorder keeps up to 300 neurons.
 - It says when the time step is too big, and by how much. **Luck** sets the random numbers, so the same number gives the same run.
 
+**Machine learning.** Can what happened be read out of the recording? The **Read it out** starter connects the pieces:
+
+- **Features** turns the recording into a table, one row for each trial: every neuron's firing rate, EEG rhythms or voltage, or each region's fMRI response. Filters, cleanup and time stretches plugged into it count.
+- **Labels** says what to tell apart, and **Model** what does the learning: nearest average, logistic regression, linear discriminant, ridge regression, a small neural network, or just guessing.
+- **Results** shows how often it's right on trials it never saw, what it mixes up, its mistakes, which inputs matter, when in the trial it works, whether more data would help, and every step, including why a score on its own training trials means nothing. It counts how many ways you've tried.
+- **Find groups** looks for trials, or neurons, that are alike, and says whether they're clearer than a cloud with no groups.
+
 **Your own modules.** Add **Your own module** and write a few lines of Python, or start from one of six examples. What goes in becomes ports on its left: spikes, trials, an fMRI or EEG signal, or numbers from another module. What comes out becomes ports on its right. NumPy and Python's own library are there. Errors say which line.
 
 - **Chart** draws the numbers behind another module, yours or a built-in one: lines, dots, bars, how values spread, or a heat map. While a Chart is on the canvas, modules with numbers to give show a port for them. Most views have one. The ones that don't are the 3D brain and slices, population path, two neurons, possible connections, spike shape and types, raw EEG and LFP, preferred phase, and the model neuron.
@@ -167,6 +174,10 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 
   The page runs `wasm/lab.c`. `python/neurobridge/lab.py` does the same sums slowly, and the tests check that both give exactly the same spikes. It was also checked against the leaky neuron's formula, SciPy's own solution of the two adapting neurons, the squid axon's known firing rate, and the steady state of a tiring synapse. The balanced network fires irregularly (variation near 1) with almost no link between neurons (0.02). The rhythm slows from 43 to 29 Hz when inhibition lasts twice as long, and disappears without inhibition.
 - Your own modules run in `workbench/sandbox.html`, a frame with no origin of its own, behind two walls. The browser's: no saved data, no page, and no network. The frame fetches Python, checks every file's SHA-256, shuts the network off, and only then makes a fresh worker for each run. Ours: while the code runs, Python's WebAssembly may only call for time, files and memory, so there's no way from Python into JavaScript. If the browser doesn't enforce the first wall, nothing starts. `tests/e2e/hostile_part.py` attacks each wall by itself: 20 ways of calling out, 15 tricks for getting from Python to the browser, forged answers, endless loops, and memory and file bombs.
+- Machine learning: balanced accuracy over five blocks of time. Scaling, choosing inputs, squeezing (PCA) and tuning see training trials only, again for each block. Trials are never split, runs of one kind stay together, and training trials within one trial or 2 seconds of the test block are left out. The p value repeats all of it on shuffled labels, whole runs at a time when there are runs: 200 times, or 100 for logistic regression and 60 for the network. A neuron listed twice counts once. Under 8 trials of a kind, or 3 runs, is refused. Under 20, or 5 runs, is a rough guide.
+
+  Measured on 200 made-up recordings each (`python/measure/learning.py`): with nothing to find, 0 to 6% false alarms over 18 combinations of noise (even, slow, drift), labels (mixed, in runs) and models. Intervals held the truth 93 to 97% of the time. With 80 trials, a difference that a perfect model would read 69% right was found 48 to 69% of the time. Filtering the whole recording first didn't raise scores or false alarms. Results match scikit-learn's.
+- Find groups: k-means with 2 to 6 groups, compared with 200 sets from a smooth cloud of the same shape and 200 spread evenly, which is what slow drift looks like. False groups: 0 to 1%. Three clear groups were found 98% of the time, faint ones 24%. Against the smooth cloud alone, drift gave false groups 47% of the time.
 - Compare: every difference is B minus A with a 95% interval. Numbers for each neuron, region or electrode use Welch's t, adjusted for everything compared. Curves and maps shuffle the labels 400 times and judge touching points together. When one kind of trial comes in runs, each run counts once, or whole runs are shuffled, and with too few runs the page gives no verdict. Two correlations are compared on Fisher's z, counting independent samples in each stretch, with Zou's (2007) interval for the difference.
 
   Measured on made-up data with nothing different (`python/measure/compare.py`): false alarms were 1 to 6% for rates, one neuron's response, EEG after events and spectra, 0 to 6% for scalp maps, links and activation. In runs they were 1 to 6%, but a real EEG difference was found only 40 to 48% of the time there, because runs leave fewer ways to shuffle. Two single stretches of a neuron that slowly drifts gave a false difference up to 100% of the time, which is why they are never called clear.
@@ -194,6 +205,7 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
 - LFP was only tested on made-up recordings, where spikes leak into nearby electrodes in a simple way. The 100 µm rule comes from there. A real neuron may leak further. A link between spikes and waves can also come from trials that move both, or from far away.
 - A simulation shows what a model does, not what a brain does. The lab's neurons are points, without branches, and it doesn't make brain waves (LFP). Learning from spike timing depends on many choices that brains may make differently.
 - The sandbox was attacked in Chrome only, by us. Nobody outside has tried to break it yet.
+- Reading something out of a recording doesn't show that the brain uses it. Which inputs matter isn't tested, and inputs that share information hide each other. Over time always uses nearest average or linear discriminant, to be quick.
 - The nearest electrode isn't the source of a region's activity. There is no source localization yet.
 - The brain surface is a drawing. Region positions are real, the folds aren't.
 - The sample is simulated. This is a research tool and isn't for diagnosis.
@@ -290,6 +302,7 @@ python3 python/tests/test_clean.py     # EEG cleanup on recordings with a known 
 python3 python/tests/test_lfp.py       # reading LFP, and spikes that do and don't follow it
 python3 python/tests/test_lab.py       # the simulation lab against formulas, SciPy and the fast version
 python3 python/tests/test_custom.py    # what wraps people's own code
+python3 python/tests/test_learn.py     # machine learning against scikit-learn, for leaks, and on known answers
 python3 tests/all.py                   # all of these at once, side by side
 ```
 

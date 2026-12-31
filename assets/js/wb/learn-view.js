@@ -1,11 +1,11 @@
 // Machine learning on the page: Features, Labels, Model, Results and Find groups. The rules are in learn.js, and the sums in
 // python/neurobridge/learn.py. Results and Find groups use the data their Features module does, with its filters and stretch of time.
-import { niceTicks } from '../plot.js?v=24';
-import { BAND, axes, clock, esc, ink, line, marker, num, pval, styled, text } from './panels.js?v=24';
-import { rgb } from './color.js?v=24';
-import { contrast } from './check.js?v=24';
-import { result } from './choices.js?v=24';
-import { MODELS, PICKS, TABLES, TABS, USUAL, learnerWords, usualTable } from './learn.js?v=24';
+import { niceTicks } from '../plot.js?v=25';
+import { BAND, axes, clock, esc, ink, line, marker, num, pval, styled, text } from './panels.js?v=25';
+import { rgb } from './color.js?v=25';
+import { contrast } from './check.js?v=25';
+import { result } from './choices.js?v=25';
+import { MODELS, PICKS, TABLES, TABS, USUAL, learnerWords, usualTable } from './learn.js?v=25';
 
 let S; export function connect(state) { S = state; }
 const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; }, pc = (v) => `${Math.round(v * 100)}%`, plural = (k, one) => `${k.toLocaleString('en')} ${one}${k === 1 ? '' : 's'}`, low = (t) => (/^(EEG|fMRI)/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
@@ -100,8 +100,8 @@ export function decodePanel(card, body, bar) {
 export const groups = {
   box: (w, h) => ({ l: 40, r: w - 14, t: 14, b: h - 32 }),
   draw(g, w, h) {
-    const q = got(this.my, 'learn_groups'); if (!q) return text(g, 'Working…', w / 2, h / 2, { align: 'center' }); const b = this.box(w, h), ends = (a) => { const lo = Math.min(...a), hi = Math.max(...a), p = (hi - lo) * 0.06 || 1; return [lo - p, hi + p]; }, [x0, x1] = ends(q.x), [y0, y1] = ends(q.y), X = (v) => b.l + (v - x0) / (x1 - x0) * (b.r - b.l), Y = (v) => b.b - (v - y0) / (y1 - y0) * (b.b - b.t), tones = [ink.neu, ink.fmri, ink.trial, ink.eeg, ink.mate, ink.model], yes = q.p < 0.05; axes(g, b, [], [], null, null, '', X, Y); text(g, 'the two directions the rows differ in most', (b.l + b.r) / 2, b.b + 16, { align: 'center' });
-    this.at = Array.from(q.x, (v, i) => [X(v), Y(q.y[i]), i]); for (const [x, y, i] of this.at) { g.beginPath(); g.arc(x, y, 3.4, 0, 7); g.fillStyle = yes ? tones[q.group[i] % 6] : ink.axis; g.fill(); }
+    const q = got(this.my, 'learn_groups'); if (!q) return text(g, 'Working…', w / 2, h / 2, { align: 'center' }); const b = this.box(w, h), ends = (a) => { const lo = Math.min(...a), hi = Math.max(...a), p = (hi - lo) * 0.06 || 1; return [lo - p, hi + p]; }, [x0, x1] = ends(q.across), [y0, y1] = ends(q.up), X = (v) => b.l + (v - x0) / (x1 - x0) * (b.r - b.l), Y = (v) => b.b - (v - y0) / (y1 - y0) * (b.b - b.t), tones = [ink.neu, ink.fmri, ink.trial, ink.eeg, ink.mate, ink.model], yes = q.p < 0.05; axes(g, b, [], [], null, null, '', X, Y); text(g, 'the two directions the rows differ in most', (b.l + b.r) / 2, b.b + 16, { align: 'center' });
+    this.at = Array.from(q.across, (v, i) => [X(v), Y(q.up[i]), i]); for (const [x, y, i] of this.at) { g.beginPath(); g.arc(x, y, 3.4, 0, 7); g.fillStyle = yes ? tones[q.group[i] % 6] : ink.axis; g.fill(); }
   },
   hover(x, y) { const q = got(this.my, 'learn_groups'); if (!q || !this.at) return null; const b = this.at.map((p) => [(p[0] - x) ** 2 + (p[1] - y) ** 2, p[2]]).sort((a, c) => a[0] - c[0])[0]; if (!b || b[0] > 200) return null; const i = b[1]; return `${q.of === 'neurons' ? esc(S.info.neu.names[q.rows[i]]) : `${esc(q.labels[q.y[i]])}, at ${clock(q.start[i])}`}${q.p < 0.05 ? `<br>Group ${q.group[i] + 1}` : ''}`; },
 };
@@ -119,7 +119,7 @@ export function verdict(id, my, say, wait, warn) {
   const { score: q, luck: l } = answer(my), m = learner(my), n = count(my); if (!q) return wait; const many = n > 1 ? ` You’ve tried ${n} ways of doing this on this recording. The best of several looks better than it really is.` : '', how = `Balanced accuracy: how often it’s right for each kind, averaged, on trials it never learned from. Chance is ${pc(q.chance)}.`;
   if (m.model === 'guess') return say('raw', `Guessing gets ${pc(q.score)} right.`, `${MODELS.guess.about} ${how}`); if (!l) return wait; const base = `${pc(q.score)} right (95% interval ${pc(q.lo)} to ${pc(q.hi)}). Chance is ${pc(q.chance)}`;
   if (l.p === null) return say('rough', `${base}. Too few runs to test.`, `${how} Trials of one kind come in runs, and there are only ${q.units} of them, too few to tell from slow drift.${many}`);
-  const yes = l.p < 0.05 && q.lo > q.chance, test = `The p value comes from doing all of it again ${l.orders} times with the kinds shuffled. On made-up recordings with nothing to find, this raised a false alarm 0 to 7% of the time, with slow drift and runs too, and the interval held the truth 93 to 97% of the time. With 80 trials, a clear difference was still missed about 4 times in 10.`;
+  const yes = l.p < 0.05 && q.lo > q.chance, test = `The p value comes from doing all of it again ${l.orders} times with the kinds shuffled. On made-up recordings with nothing to find, this raised a false alarm 0 to 6% of the time, with slow drift and runs too, and the interval held the truth 93 to 97% of the time. With 80 trials, a clear difference was still missed about 4 times in 10.`;
   return say(q.few ? 'rough' : yes ? 'yes' : l.p < 0.05 || q.lo > q.chance ? 'no' : 'none', `${base}, p ${pval(l.p)}.${q.few ? ' Few trials.' : ''}`, `${how} ${q.few ? 'With under 20 trials of a kind, or few runs, the score can move a lot by luck. ' : ''}${test}${many} ${yes ? BRAIN : warn}`);
 }
 export const triedWords = (my) => { const n = count(my); return n > 1 ? `${n} tried` : ''; };

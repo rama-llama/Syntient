@@ -1,11 +1,11 @@
 // What each card looks at. A card keeps its own choices (card.set, saved with the layout), never in the shared state.
 // A neuron, region, electrode or rhythm the card hasn't chosen follows the side panel. Anything else starts at its usual value.
 
-import { cleanStyle } from './styles.js?v=24';
-import { cleanLab } from './lab.js?v=24';
-import { cleanChart, cleanOwn, cleanPicks } from './own.js?v=24';
-import { TABS, cleanKinds, cleanLearner, cleanTable } from './learn.js?v=24';
-import * as T from './tune.js?v=24';
+import { cleanStyle } from './styles.js?v=25';
+import { cleanLab } from './lab.js?v=25';
+import { cleanChart, cleanOwn, cleanPicks } from './own.js?v=25';
+import { TABS, cleanKinds, cleanLearner, cleanTable } from './learn.js?v=25';
+import * as T from './tune.js?v=25';
 
 // Where a module's data comes in (cables.js has the rules). keys: the choices that come with it, and what they're called where they come from.
 export const PORT = { spikes: { kind: 'spikes', keys: { unit: 'unit' } }, mate: { kind: 'spikes', name: 'Second neuron', tone: 'mate', keys: { mate: 'unit' } }, trials: { kind: 'trials', keys: {} }, fmri: { kind: 'fmri', keys: { region: 'region' } }, eeg: { kind: 'eeg', keys: { elec: 'elec', band: 'band', moment: 'moment' } }, model: { kind: 'model', keys: { opt: 'opt' } }, type: { kind: 'type', keys: { cond: 'pickedType' } }, time: { kind: 'time', keys: {} }, events: { kind: 'events', keys: { ev: 'ev' } }, lfp: { kind: 'lfp', keys: { chan: 'chan', hz: 'hz' } },

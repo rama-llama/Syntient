@@ -396,4 +396,4 @@ def groups(X, most=6, reps=200, seed=0):
     p, z, mid, wide = best
     k = int(z.argmax())
     names = np.argsort(np.argsort(-np.bincount(split[k], minlength=k + 2), kind="stable"))          # the biggest group is number 1
-    return dict(p=p, k=k + 2, group=names[split[k]].astype(np.int32), spread=real, cloud=mid, cloud_sd=wide, x=D[:, 0], y=D[:, 1], shown=float((d[:2] ** 2).sum() / (d ** 2).sum()), n=n, inputs=int(Z.shape[1]))
+    return dict(p=p, k=k + 2, group=names[split[k]].astype(np.int32), spread=real, cloud=mid, cloud_sd=wide, across=D[:, 0], up=D[:, 1], shown=float((d[:2] ** 2).sum() / (d ** 2).sum()), n=n, inputs=int(Z.shape[1]))
