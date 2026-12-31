@@ -7,15 +7,15 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 ## Where I am
 
 - **Branch:** `main`
-- **Done:** setup, and item 1
+- **Done:** setup, and items 1 and 2
 - **Half finished:** nothing
-- **Next step:** start item 2 on the branch `item-2-compare`
+- **Next step:** start item 3 on the branch `item-3-settings`
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
 
 - [x] 1. Brain responses to events
-- [ ] 2. Compare two conditions
+- [x] 2. Compare two conditions
 - [ ] 3. Analysis settings and chart styles
 - [ ] 4. Commands and workspaces
 - [ ] 5. EEG cleanup
@@ -57,6 +57,7 @@ Added as they are made, newest last.
 - 2026-12-31: Events and head movement are dropped when their recording is replaced by another of the same kind.
 - 2026-12-31: Installing on this computer never uses other accounts. If a GitHub step fails, it isn't retried: the owner gets the command to run, and building goes on.
 - 2026-12-31: Fonts load in the background. Before, a stalled font server stopped the whole Workbench from starting.
+- 2026-12-31: Compare is one module that shows ten measures itself, rather than a switch on ten other views. The difference is always B minus A. Connections can only be compared between stretches of time, because a few seconds after each event is too little to work out a connection.
 
 ## Left out, and why
 

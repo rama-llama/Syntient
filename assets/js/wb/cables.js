@@ -3,13 +3,13 @@
 // A module's inputs are on its left and its outputs on its right. Without a cable of its own, an input takes everything
 // from the recording. A card keeps where else its data comes from in `from`: { spikes: 'raster' } means "the neuron chosen
 // in the Spike raster", and 'off' means nothing is plugged in. A card passes on the one neuron, region, electrode or model it's about.
-import { FILTERS, PORT, PORT_OF, isTool } from './choices.js?v=13';
+import { FILTERS, PORT, PORT_OF, accepts, isTool } from './choices.js?v=14';
 
-export { PORT, isTool };
+export { PORT, accepts, isTool };
 // kind: what the cable carries. tone: its color. one: how to say what a module passes on.
-export const KIND = { spikes: { name: 'Spikes', tone: 'neu', one: 'neuron' }, trials: { name: 'Trials', tone: 'trial-line' }, fmri: { name: 'fMRI signals', tone: 'fmri', one: 'region' }, eeg: { name: 'EEG signals', tone: 'eeg', one: 'electrode' }, model: { name: 'Model parts', tone: 'model', one: 'model' }, type: { name: 'Trial type', tone: 'trial-line', one: 'trial type' }, time: { name: 'Stretch of time', tone: 'text-2', one: 'stretch of time' }, events: { name: 'Events', tone: 'trial-line', one: 'kind of event' } };
+export const KIND = { spikes: { name: 'Spikes', tone: 'neu', one: 'neuron' }, trials: { name: 'Trials', tone: 'trial-line' }, fmri: { name: 'fMRI signals', tone: 'fmri', one: 'region' }, eeg: { name: 'EEG signals', tone: 'eeg', one: 'electrode' }, model: { name: 'Model parts', tone: 'model', one: 'model' }, type: { name: 'Trial type', tone: 'trial-line', one: 'trial type' }, time: { name: 'Stretch of time', tone: 'text-2', one: 'stretch of time' }, events: { name: 'Events', tone: 'trial-line', one: 'kind of event' }, either: { name: 'Something to compare', tone: 'text-2', one: 'choice' }, versus: { name: 'Comparison', tone: 'text-2', one: 'comparison' } };
 // These come from no recording. Without a cable, this is what a card uses instead
-export const FREE = { model: 'the side panel', type: 'the type the neuron prefers', time: 'the whole recording' };
+export const FREE = { model: 'the side panel', type: 'the type the neuron prefers', time: 'the whole recording', either: 'what’s chosen in the module' };
 // Recordings are modules too. They only give.
 export const SOURCE = { 'from-neu': ['spikes', 'trials'], 'from-fmri': ['fmri'], 'from-eeg': ['eeg'], 'from-events': ['events'] };
 export const isSource = (i) => Object.hasOwn(SOURCE, i.view ?? i);
@@ -17,13 +17,17 @@ export const sourceOf = (kind) => Object.keys(SOURCE).find((s) => SOURCE[s].incl
 
 // What each view passes on, whatever its settings
 const NEU = ['raster', 'cells', 'response', 'tuning', 'rate', 'population', 'pair', 'links', 'gaps', 'rhythm', 'shape', 'types'], MODEL = ['score', 'twin', 'both', 'volts'], FMRI = ['matrix', 'strongest', 'signal', 'ring', 'carpet', 'slices'], EEG = ['spectro', 'scalp', 'traces', 'psd'];
-export const GIVES = { ...SOURCE, path: [], brain: ['fmri', 'eeg'], ...Object.fromEntries([...NEU.map((v) => [v, ['spikes']]), ...MODEL.map((v) => [v, ['spikes', 'model']]), ...FMRI.map((v) => [v, ['fmri']]), ...EEG.map((v) => [v, ['eeg']])]), strongest: ['fmri', 'eeg'], signal: ['fmri', 'eeg'], tuning: ['spikes', 'type'], bold: ['fmri'], waves: ['eeg'], stretch: ['time'], happened: ['events'], erp: ['eeg', 'events'], erpmap: ['eeg', 'events'], evpower: ['eeg', 'events'], active: ['fmri', 'events'], evshape: ['fmri', 'events'] };
+export const GIVES = { ...SOURCE, path: [], brain: ['fmri', 'eeg'], ...Object.fromEntries([...NEU.map((v) => [v, ['spikes']]), ...MODEL.map((v) => [v, ['spikes', 'model']]), ...FMRI.map((v) => [v, ['fmri']]), ...EEG.map((v) => [v, ['eeg']])]), strongest: ['fmri', 'eeg'], signal: ['fmri', 'eeg'], tuning: ['spikes', 'type'], bold: ['fmri'], waves: ['eeg'], stretch: ['time'], happened: ['events'], erp: ['eeg', 'events'], erpmap: ['eeg', 'events'], evpower: ['eeg', 'events'], active: ['fmri', 'events'], evshape: ['fmri', 'events'], compare: ['versus'], changed: ['spikes', 'fmri', 'eeg'] };
+// Which kind of cable runs from this view into this input
+export const flowKind = (port, view) => (PORT[port].any || [PORT[port].kind]).find((k) => GIVES[view]?.includes(k)) || PORT[port].kind;
 // Views that can look at only a stretch of time. The rest draw the whole recording along a time axis, or use averages made before the file was saved.
 export const TIMED = ['cells', 'response', 'tuning', 'path', 'pair', 'links', 'gaps', 'rhythm', 'brain', 'matrix', 'strongest', 'ring', 'slices', 'scalp', 'psd', 'erp', 'erpmap', 'evpower', 'active', 'evshape'];
 
 // What a view really uses with the settings it has now. A "?" means it can do without.
 // data: { trials, fmri, eeg, both }, what the open recording has (both: fMRI and EEG can be compared). set: the card's own choices.
 // type, time: true when a module on the canvas can send a trial type or a stretch of time, so those inputs only show when they're of use.
+// What a Compare module compares when nothing has been chosen yet
+export const whatOf = (d, set) => set.what || (d.fmri ? (d.events ? 'active' : 'links') : d.eeg ? (d.events ? 'erp' : 'spectrum') : 'rate');
 const USES = {
   response: () => ['spikes', 'trials', 'type?'], tuning: () => ['spikes', 'trials'], path: () => ['spikes', 'trials'], twin: () => ['spikes', 'trials', 'model?', 'type?'],
   raster: () => ['spikes', 'trials?'], cells: () => ['spikes', 'trials?'], rate: () => ['spikes', 'trials?'], population: () => ['spikes', 'trials?'],
@@ -32,6 +36,7 @@ const USES = {
   brain: (d, set) => (d.fmri ? ['fmri', (set.elecs !== false || (d.both && set.map === 'eeg')) && 'eeg?', set.map === 'act' && 'events?'] : ['eeg']), slices: (d, set) => ['fmri', d.both && set.map === 'eeg' && 'eeg?', set.map === 'act' && 'events?'],
   strongest: (d) => ['fmri', d.both && 'eeg?'], signal: (d) => ['fmri', d.both && 'eeg?'], scalp: (d, set) => ['eeg', d.both && set.scalp === 'fmri' && 'fmri?'],
   bold: () => ['fmri'], waves: () => ['eeg'], stretch: () => [],
+  compare: (d, set) => [...({ rate: ['spikes', 'trials?'], response: ['spikes', 'trials'], links: ['fmri'], strongest: ['fmri'], onbrain: ['fmri'], active: ['fmri', 'events'], actbrain: ['fmri', 'events'], spectrum: ['eeg', 'events?'], bands: ['eeg', 'events?'], erp: ['eeg', 'events'] }[whatOf(d, set)]), 'a?', 'b?'], changed: () => ['versus'],
   happened: () => ['events'], erp: () => ['eeg', 'events'], erpmap: () => ['eeg', 'events'], evpower: () => ['eeg', 'events'], active: () => ['fmri', 'events'], evshape: () => ['fmri', 'events'],
 };
 export function inputs(view, data, set = {}) {
@@ -40,7 +45,7 @@ export function inputs(view, data, set = {}) {
   if (TIMED.includes(view)) list.push('time?');
   return list.filter(Boolean).map((t) => { const id = t.replace('?', ''), { kind, name, tone } = PORT[id]; return { id, kind, name: name || KIND[kind].name, tone: tone || KIND[kind].tone, need: !t.endsWith('?') }; }).filter((p) => (['type', 'time'].includes(p.kind) ? data[p.kind] : p.need || data[p.kind] !== false));
 }
-export const outputs = (view, data) => GIVES[view].filter((k) => (k === 'time' || (k === 'type' ? data.trials !== false : data[k] !== false)) && !(k === 'eeg' && ['strongest', 'signal'].includes(view) && !data.both));
+export const outputs = (view, data) => GIVES[view].filter((k) => (['time', 'versus'].includes(k) || (k === 'type' ? data.trials !== false : data[k] !== false)) && !(k === 'eeg' && ['strongest', 'signal'].includes(view) && !data.both));
 
 // ------------------------------------------------------------------ links
 export const link = (i, port) => i.from?.[port] ?? null;                             // null: the recording
@@ -53,6 +58,11 @@ function reaches(items, a, b, kind, seen = new Set()) {
   if (a === b) return true; if (seen.has(b)) return false; seen.add(b); const i = find(items, b);
   return !!i && portsOf(kind).some((p) => { const f = link(i, p); return f && f !== 'off' && reaches(items, a, f, kind, seen); });
 }
+// A comparison takes one kind of data in and gives another out, so a circle through one can change kind on the way
+function circles(items, a, b, seen = new Set(), mixed = false) {
+  const i = find(items, b); mixed ||= ['compare', 'changed'].includes(i?.view); if (a === b) return mixed; if (!i || seen.has(b)) return false; seen.add(b);
+  return Object.values(i.from || {}).some((f) => f !== 'off' && circles(items, a, f, seen, mixed));
+}
 // These cards and every card that takes something from them
 export function below(items, ids) { const out = new Set(ids); for (let n = -1; n !== out.size;) { n = out.size; for (const i of items) if (Object.values(i.from || {}).some((f) => out.has(f))) out.add(i.id); } return [...out]; }
 
@@ -63,13 +73,13 @@ export function relink(i, port, to) {
   const { from: _, ...rest } = i; return { ...rest, set, ...(Object.keys(from).length && { from }) };
 }
 // Not every view has a place for a trial type or a stretch of time
-const fits = (view, p) => (p === 'time' ? TIMED.includes(view) : p === 'type' ? ['response', 'twin'].includes(view) : true);
+const fits = (view, p) => (p === 'time' ? TIMED.includes(view) : p === 'type' ? ['response', 'twin'].includes(view) : ['a', 'b'].includes(p) ? view === 'compare' : p === 'versus' ? view === 'changed' : true);
 // Saved links aren't trusted, and cards come and go: drop any that lead nowhere, carry the wrong thing or make a loop
 export function untangle(items, others = []) {
   const all = [...items, ...others]; let out = items.map((i) => {
-    if (!i.from) return i; let k = i; for (const [p, f] of Object.entries(i.from)) { const s = f === 'off' ? null : find(all, f); if (!Object.hasOwn(PORT, p) || isSource(i) || (f === 'off' ? Object.hasOwn(FREE, p) : !fits(i.view, p) || !s || isSource(s) || !!FILTERS[i.view] || s.id === i.id || !GIVES[s.view]?.includes(PORT[p].kind))) k = relink(k, p, null); } return k;
+    if (!i.from) return i; let k = i; for (const [p, f] of Object.entries(i.from)) { const s = f === 'off' ? null : find(all, f); if (!Object.hasOwn(PORT, p) || isSource(i) || (f === 'off' ? Object.hasOwn(FREE, p) : !fits(i.view, p) || !s || isSource(s) || !!FILTERS[i.view] || s.id === i.id || !GIVES[s.view]?.some((g) => accepts(p, g)))) k = relink(k, p, null); } return k;
   });
-  for (const i of out) for (const [p, f] of Object.entries(i.from || {})) if (f !== 'off' && reaches([...out, ...others], i.id, f, PORT[p].kind)) out = out.map((o) => (o.id === i.id ? relink(o, p, null) : o));
+  for (const i of out) for (const [p, f] of Object.entries(i.from || {})) if (f !== 'off' && (reaches([...out, ...others], i.id, f, PORT[p].kind) || circles([...out, ...others], i.id, f))) out = out.map((o) => (o.id === i.id ? relink(o, p, null) : o));
   return out;
 }
 export const cleanFrom = (raw) => { const out = {}; if (raw && typeof raw === 'object') for (const p of Object.keys(PORT)) if (Object.hasOwn(raw, p) && typeof raw[p] === 'string' && /^[a-z]+(-\d{1,4})?$/.test(raw[p])) out[p] = raw[p]; return Object.keys(out).length ? out : null; };
@@ -85,12 +95,13 @@ export function refuse({ items, name, ins }, from, to) {
   if (a.id === b.id) return 'A module can’t feed itself.';
   if (isSource(b)) return 'Data starts at the recording, so nothing plugs into it.';
   if (b.view === 'stretch') return 'A stretch of time is chosen here, so nothing plugs into it.';
-  if (from.kind === 'time' && !TIMED.includes(b.view)) return `${name(b.id)} always uses the whole recording.`;
-  if (from.kind === 'type' && !fits(b.view, 'type')) return `${name(b.id)} doesn’t look at one type of trial.`;
-  if (!p || p.kind !== from.kind) { const takes = list([...new Set(all.map((q) => low(KIND[q.kind].name)))]); return p && all.some((q) => q.kind === from.kind) ? `That input takes ${low(KIND[p.kind].name)}. This cable carries ${what}.` : `${name(b.id)} uses ${takes}. This cable carries ${what}.`; }
+  if (from.kind === 'time' && !TIMED.includes(b.view) && b.view !== 'compare') return `${name(b.id)} always uses the whole recording.`;
+  if (from.kind === 'type' && !fits(b.view, 'type') && b.view !== 'compare') return `${name(b.id)} doesn’t look at one type of trial.`;
+  if (!p || !accepts(p.id, from.kind)) { const takes = list([...new Set(all.flatMap((q) => (PORT[q.id].any || [q.kind]).map((k) => low(KIND[k].name))))]); return p && all.some((q) => accepts(q.id, from.kind)) ? `That input takes ${list((PORT[p.id].any || [p.kind]).map((k) => low(KIND[k].name)))}. This cable carries ${what}.` : `${name(b.id)} uses ${takes}. This cable carries ${what}.`; }
   if (isSource(a)) return '';
   if (FILTERS[b.view]) return isTool(a.id) ? 'Filters don’t stack. Set the whole range in one filter.' : 'A filter works on the recording itself, so plug the recording in.';
   if (reaches(items, b.id, a.id, from.kind)) return `That would go round in a circle: ${name(a.id)} already gets its ${KIND[from.kind].one} from ${name(b.id)}.`;
+  if (circles(items, b.id, a.id, new Set(), ['compare', 'changed'].includes(b.view))) return `That would go round in a circle: ${name(a.id)} already depends on ${name(b.id)}.`;
   const other = { spikes: 'mate', mate: 'spikes' }[p.id]; if (other && all.some((q) => q.id === other) && link(b, other) === a.id) return `Both inputs would get the same neuron. ${name(b.id)} compares two different ones.`;
   return '';
 }

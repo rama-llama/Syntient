@@ -44,6 +44,8 @@ if __name__ == "__main__":
     for name, code, took, text in done:
         if code:
             bad += 1
+            text = re.sub(r"Aria snapshot:.*?(?=\n\"\"\"|\Z)", "", text, flags=re.S)          # the whole page, spelled out
+            text = text.split("The above exception was the direct cause")[0]
             short = [q for q in text.splitlines() if "site-packages" not in q and "concurrent/futures" not in q and not re.fullmatch(r"[\s~^.]*", q)]
             print(f"FAILED {name} ({took:.0f} s)\n" + "\n".join(q[:400] for q in short[-30:]) + "\n")
     slow = sorted(done, key=lambda d: -d[2])[:3]

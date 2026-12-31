@@ -3,7 +3,7 @@ import json
 import re
 from types import SimpleNamespace
 import numpy as np
-from . import connect, events, evoked, glm, layout, model, neurons, readers, sample, signal, sure
+from . import compare as versus, connect, events, evoked, glm, layout, model, neurons, readers, sample, signal, sure
 
 BANDS = [("Delta", 1, 4), ("Theta", 4, 8), ("Alpha", 8, 13), ("Beta", 13, 30), ("Gamma", 30, 45)]
 DEFAULTS = dict(lo=0.01, hi=0.1, gsr=False, kind="correlation", density=0.1,
@@ -22,6 +22,25 @@ LEFT = 0.5       # a rhythm counts as filtered out when less than this share of 
 TICK = 1e-5     # spike times are sent as whole numbers of this many seconds
 _YEO = {"vis": "Visual", "sommot": "Motor", "dorsattn": "Dorsal attention", "salventattn": "Salience",
         "limbic": "Limbic", "cont": "Control", "default": "Default"}
+
+
+x_end = lambda x, fs: x.shape[1] / fs
+
+
+def _rank(r):
+    """Rows of a comparison, the clearest change first."""
+    o = np.argsort(-np.abs(r["t"]), kind="stable")
+    return dict(i=o, j=np.full(len(o), -1), tested=len(o), passed=int((r["q"] < 0.05).sum()), **{k: r[k][o] for k in ("a", "b", "diff", "lo", "hi", "q")})
+
+
+def _peaks(r):
+    """For a map: where each row differs most, and the p value of the clump that point is in (1 if it is in none)."""
+    at = np.abs(r["t"]).argmax(1)
+    row = np.arange(len(at))
+    o = np.argsort(-np.abs(r["t"][row, at]), kind="stable")
+    row, at = row[o], at[o]
+    p = np.array([r["clumps"][k - 1]["p"] if k else 1.0 for k in r["map"][row, at]])
+    return dict(i=row, j=at, tested=len(o), passed=int((p < 0.05).sum()), q=p, **{k: r[k][row, at] for k in ("a", "b", "diff", "lo", "hi")})
 
 
 class Session:
@@ -713,6 +732,130 @@ class Session:
         w = max(int(round(seconds / tr)), 8)
         i = int(np.clip(round((t - t0) / tr) - w // 2, 0, max(z.shape[1] - w, 0)))
         return dict(fc=connect.corr(z[:, i:i + w]), start=t0 + i * tr, end=t0 + min(i + w, z.shape[1]) * tr)
+
+    # --------------------------------------------------------------- compare
+    def compare(self, what, a, b, unit=0, ev=None, settings=None):
+        """Is B different from A? a, b: ["type", a kind of trial], ["event", a kind of event] or ["time", from, to].
+
+        what: rate (every neuron), response (one neuron), links (fMRI connections), active (fMRI response to events),
+        spectrum or bands (EEG rhythms), or erp (EEG after events). Every difference is B minus A.
+        """
+        p, kind = self._used(settings), a[0]
+        if kind != b[0]:
+            raise ValueError("A and B have to be the same sort of thing: two trial types, two kinds of event, or two stretches of time.")
+        if list(a) == list(b):
+            raise ValueError("A and B are the same, so there is nothing to compare.")
+        p["stretch"] = None
+        spans = [(float(s[1]), float(s[2])) for s in (a, b)] if kind == "time" else None
+        can = dict(rate=("type", "time"), response=("type", "time"), links=("time",), active=("event",), spectrum=("event", "time"), bands=("event", "time"), erp=("event", "time"))
+        if kind not in can[what]:
+            words = dict(type="two trial types", event="two kinds of event", time="two stretches of time")
+            raise ValueError(f"This can’t be compared between {words[kind]}. Use {' or '.join(words[k] for k in can[what])} instead.")
+        out = getattr(self, "_versus_" + ("eeg" if what in ("spectrum", "bands") else what))(p, a, b, spans, what=what, unit=unit, ev=ev)
+        n = out.pop("n")
+        q = dict(out, what=what, kind=kind, n=n, one=kind == "time", warn=versus.warnings(*n, out.pop("of", "trials"), spans))
+        q.pop("of", None)
+        return q
+
+    def _sides(self, ev, a, b):
+        for s in (a, b):
+            if s[1] not in ev["labels"]:
+                raise ValueError(f"Too few “{s[1]}” to compare. At least 5 are needed.")
+        return ev["labels"].index(a[1]), ev["labels"].index(b[1])
+
+    def _versus_rate(self, p, a, b, spans, **_):
+        if spans:
+            x, c = versus.rates_by_time(self.neu, spans)
+        else:
+            ev = neurons.events(self.neu, p["group"])
+            x, c = versus.rates_by_trial(self.neu, ev, *self._sides(ev, a, b))
+        r = versus.rows(x, c, runs=False if spans else None)
+        return dict(r, rank=_rank(r), n=(int((~c).sum()), int(c.sum())))
+
+    def _versus_response(self, p, a, b, spans, unit=0, **_):
+        ev, s = neurons.events(self.neu, p["group"]), self.neu["units"][unit]["spikes"]
+        if spans:
+            k = [(ev["start"] >= q[0]) & (ev["stop"] <= q[1]) for q in spans]
+            keep, c = k[0] ^ k[1], k[1]
+        else:
+            i, j = self._sides(ev, a, b)
+            keep, c = np.isin(ev["cond"], (i, j)), ev["cond"] == j
+        c = c[keep]
+        if min(c.sum(), (~c).sum()) < versus.LEAST:
+            raise ValueError("Fewer than 5 trials on one side. Choose longer stretches.")
+        x, t = versus.responses(s, ev["start"][keep], ev["stop"][keep], c)
+        r = versus.maps(x, c, np.zeros((0, 2), int), runs=False if spans else None)
+        return dict(r, x=t, rank=None, n=(int((~c).sum()), int(c.sum())))
+
+    def _versus_links(self, p, a, b, spans, **_):
+        if p["kind"] == "partial":
+            raise ValueError("Partial correlation has no simple interval, so two stretches can’t be compared with it. Switch the measure to Correlation.")
+        q = [self._part("fmri", {**p, "stretch": s}).out for s in spans]
+        r = versus.links(q[0]["fc"], q[1]["fc"], q[0]["neff"].astype(float), q[1]["neff"].astype(float))
+        i, j = np.triu_indices(len(r["a"]), 1)
+        o = np.argsort(-np.abs(r["t"][i, j]), kind="stable")[:2000]
+        i, j = i[o], j[o]
+        rank = dict(i=i, j=j, tested=len(r["a"]) * (len(r["a"]) - 1) // 2, passed=int((r["q"][np.triu_indices(len(r["a"]), 1)] < 0.05).sum()), **{k: r[k][i, j] for k in ("a", "b", "diff", "lo", "hi", "q")})
+        return dict(r, rank=rank, order=q[0]["order"], n=tuple(int(round((s[1] - s[0]) / self.fmri["tr"])) for s in spans), of="images")
+
+    def _versus_active(self, p, a, b, spans, **_):
+        q = self._part("glm", p)
+        i, j = self._sides(q.ev, a, b)
+        r = versus.activation(self.fmri["ts"], self.fmri["tr"], q.ev, i, j, **q.how)
+        return dict(r, rank=_rank(r), n=(int(q.out["count"][i]), int(q.out["count"][j])), of="events")
+
+    def _versus_eeg(self, p, a, b, spans, what, **_):
+        fs, by = self.eeg["fs"], p["offset"] if self.together else 0.0
+        if spans:
+            x = self.eeg["x"] - self.eeg["x"].mean(0) if p["reref"] else self.eeg["x"]
+            if p["cut"]:
+                x = signal.bandpass_fir(x, fs, p["eeg_lo"], p["eeg_hi"])
+            pw, f, c = versus.spectra_by_time(x, fs, [(s[0] + by, s[1] + by) for s in spans])
+            of = "blocks"
+        else:
+            q = self._part("erp", p)
+            i, j = self._sides(dict(labels=q.out["labels"]), a, b)
+            keep = np.isin(q.trials["cond"], (i, j))
+            at, c = q.at[keep], (q.trials["cond"] == j)[keep]
+            ok = at + 1.0 <= x_end(q.x, fs)
+            pw, f = versus.spectra(q.x, fs, at[ok], 1.0)
+            c, of = c[ok], "events"
+        if min(c.sum(), (~c).sum()) < versus.LEAST:
+            raise ValueError("Fewer than 5 clean events on one side.")
+        n = (int((~c).sum()), int(c.sum()))
+        runs = False if spans else None
+        if what == "bands":
+            every = [q for q in BANDS if q[1] < fs / 2 - 1]
+            r = versus.rows(versus.bands(pw, f, [(lo, hi) for _, lo, hi in every]), c, runs)
+            nc = len(self.eeg["names"])
+            rank = _rank(r)
+            rank.update(i=rank["i"] % nc, j=rank["i"] // nc)
+            shape = lambda v: v.reshape(len(every), nc) if isinstance(v, np.ndarray) and v.size == nc * len(every) else v
+            return dict({k: shape(v) for k, v in r.items()}, rank=rank, n=n, of=of)
+        r = versus.maps(versus.decibels(pw), c, evoked.neighbours(self.eeg["unit"], self.eeg["placed"]), runs=runs)
+        return dict(r, x=f, rank=_peaks(r), n=n, of=of)
+
+    def _versus_erp(self, p, a, b, spans, ev=None, **_):
+        q = self._part("erp", p)
+        cond = q.trials["cond"]
+        if spans:
+            i = q.out["labels"].index(ev) if ev in q.out["labels"] else 0
+            at = q.at - (p["offset"] if self.together else 0.0)
+            k = [(cond == i) & (at >= s[0]) & (at < s[1]) for s in spans]
+            keep, c = k[0] ^ k[1], k[1]
+        else:
+            i, j = self._sides(dict(labels=q.out["labels"]), a, b)
+            keep, c = np.isin(cond, (i, j)), cond == j
+        c = c[keep]
+        if min(c.sum(), (~c).sum()) < versus.LEAST:
+            raise ValueError("Fewer than 5 clean events on one side.")
+        e, t = evoked.coarser(q.trials["e"][keep], q.trials["t"], self.eeg["fs"])
+        after = t > 0
+        r = versus.maps(e[..., after], c, evoked.neighbours(self.eeg["unit"], self.eeg["placed"]), runs=False if spans else None)
+        rank = _peaks(r)
+        whole = versus.welch(e.reshape(len(e), -1), c)
+        r.update({k: v.reshape(e.shape[1:]) for k, v in whole.items()})
+        return dict(r, x=t, first=int(np.flatnonzero(after)[0]), rank=rank, n=(int((~c).sum()), int(c.sum())), of="events")
 
     # ----------------------------------------------------------------- export
     def table(self, what, settings=None):

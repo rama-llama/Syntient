@@ -67,8 +67,8 @@ test('choices: a neuron chosen in one recording is not used on another', () => {
   const neu = (n, d) => ({ neu: { names: Array.from({ length: n }, (_, i) => `Unit ${i + 1}`), ticks: { length: n * 10 }, duration: d } }); assert.equal(print(neu(4, 60)), print(neu(4, 60))); assert.notEqual(print(neu(4, 60)), print(neu(4, 61)));
 });
 test('choices: views read a card’s own choices from the card, never from the shared state', () => {
-  const read = (f) => fs.readFileSync(new URL(`../assets/js/wb/${f}`, import.meta.url), 'utf8'), only = 'map|look|elecs|scalp|clear|conn|span|sort|acg|respShow|cut|turn|cam', both = `unit|mate|region|elec|band|opt|hand|${only}`;
-  for (const f of ['neurons.js', 'panels.js', 'model-views.js', 'sure.js', 'brain3d.js']) assert.deepEqual([...read(f).matchAll(new RegExp(`(?<![\\w.])S\\.(?:${f === 'model-views.js' ? only : both})\\b`, 'g'))].map((m) => `${f}: ${m[0]}`), []);
+  const read = (f) => fs.readFileSync(new URL(`../assets/js/wb/${f}`, import.meta.url), 'utf8'), only = 'map|look|elecs|scalp|clear|conn|span|sort|acg|respShow|cut|turn|cam|evShow|what|show', both = `unit|mate|region|elec|band|opt|hand|ev|moment|${only}`;
+  for (const f of ['neurons.js', 'panels.js', 'model-views.js', 'event-views.js', 'compare-view.js', 'sure.js', 'brain3d.js']) assert.deepEqual([...read(f).matchAll(new RegExp(`(?<![\\w.])S\\.(?:${f === 'model-views.js' ? only : both})\\b`, 'g'))].map((m) => `${f}: ${m[0]}`), []);
   assert.deepEqual([...read('app.js').matchAll(new RegExp(`(?<![\\w.])S\\.(?:${only})\\b`, 'g'))].map((m) => m[0]), []);
   for (const f of ['neurons.js', 'panels.js', 'sure.js']) assert.deepEqual([...read(f).matchAll(/(?<![\w.])S\.res\.\w+/g)].map((m) => `${f}: ${m[0]}`), []);      // results come from the card too, since a filter may be plugged in
 });
