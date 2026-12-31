@@ -62,7 +62,7 @@ if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 40
     sets = [("everything", ALL, 300), ("everything, 2 minutes", ALL, 120), ("nothing wrong", (), 300), ("only blinks", ("blink",), 300), ("only a heartbeat", ("heart",), 300)]
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 4) - 2)) as pool:
-        jobs = [(1000 + i, parts, sec) for _, parts, sec in sets for i in range(n)]
+        jobs = [(5000 + i, parts, sec) for _, parts, sec in sets for i in range(n)]
         done = list(pool.map(one, jobs))
     for i, (name, parts, _) in enumerate(sets):
         r = done[i * n:(i + 1) * n]

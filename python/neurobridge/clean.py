@@ -172,9 +172,9 @@ def judge(unmix, mix, x, fs, unit, placed=True):
             kind = "blink"
         elif placed and why["side"] > .8 and why["slow"] > .45:
             kind = "eyes"
-        elif steady > .5 and sharp > 2.5:
+        elif steady > .5 and sharp > 1.5:
             kind = "heart"
-        elif fast[k] > 1.0:
+        elif fast[k] > .5:            # brain parts measured 0.14 at most
             kind = "electrode" if peak > .7 else "muscle"
         elif peak > .8:
             kind = "electrode"
