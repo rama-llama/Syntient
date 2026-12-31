@@ -23,7 +23,7 @@ Each view is a module you can put anywhere:
 **Cables** show where each module's data comes from. An open recording is a module too, with an output for each kind of data it holds.
 
 - **Pass a choice on.** Drag from a module's right side to another module, for example from Spike raster to Tuning curve. The second now uses the neuron chosen in the first, and is worked out again whenever that changes. Regions, electrodes, the second neuron and the model's settings travel the same way.
-- **What a cable carries.** The recording's data, with any filter it came through, plus the choice made in the module it comes from. A stretch of time only applies to the modules it's plugged into. A cable doesn't carry a module's results, such as a tuning curve's numbers.
+- **What a cable carries.** The recording's data, with any filter it came through, plus the choice made in the module it comes from. A stretch of time only applies to the modules it's plugged into. Most cables don't carry a module's results. The ones that do say so: cleaned EEG, a simulation's parts, features and models for machine learning, and the numbers that go to a Chart or to your own module.
 - **Filter the data.** Add an **fMRI filter** or **EEG filter**, set its range, and plug it into a view. That view, and anything it feeds, is worked out again from what gets through. Two filters can feed two copies of a view side by side. The side panel's EEG range only changes the EEG recording view, but an EEG filter changes everything after it.
 - **Clean the EEG.** Add **EEG cleanup**. It finds power line noise, bad electrodes, blinks, eye movements, muscle and heartbeat, says why it thinks so, and suggests what to do. You tick what goes. Plug it into any EEG view, or into an EEG filter. **Before and after** shows what changed and how much of each rhythm went. Your recording is never changed. To practice, open **Simulated messy EEG** under Data.
 - **Use part of the recording.** Add a **Time stretch**, choose a start and an end, and plug it into another module's time input. Views that draw the whole recording along a time axis don't take one.
@@ -44,6 +44,8 @@ Each view is a module you can put anywhere:
 | **With brain waves:** the raw waves, the wave around spikes, rhythms the spikes follow, preferred phase | | |
 | Model neuron: scorecard, next to the recording, gaps, inside the model | | |
 | | **After events:** regions that respond, fMRI after events, activation on the 3D brain and slices | **After events:** EEG after events, EEG map after events, rhythms after events |
+
+Compare, machine learning, Chart, your own modules and the simulation lab are described below.
 
 **Events.** Open a table of event times next to an EEG or fMRI recording to see what happens after each kind of event. **Event times** shows them, and passes the kind you click along a cable. Under **Events** in the side panel you can correct a time offset, choose the baseline, and set how big a swing makes a trial bad. Every EEG view says how many trials were used and how many were dropped.
 
@@ -257,7 +259,9 @@ These public recordings were opened to test the Workbench. They aren't part of t
 python/neurobridge/    analysis engine (NumPy, plus h5py for .nwb)
 python/tests/          checks against SciPy, scikit-learn, NetworkX and known answers
 assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), keys.js, commands.js and spaces.js (shortcuts, search and workspaces), cables.js (what can connect to what), wires.js (drawing and moving cables), runs.js (results kept for each set of settings), choices.js (what each module has chosen), neurons.js, panels.js and event-views.js (views),
-                       sure.js (the "How sure?" line), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
+                       sure.js (the "How sure?" line), explain-text.js, explain.js and explain-view.js (Explain this view), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js,
+                       tune.js (analysis settings), compare-view.js, clean-view.js, lfp-view.js, lab.js and lab-view.js (simulations), learn.js and learn-view.js (machine learning),
+                       own.js, own-view.js and sandbox.js (your own modules, kept apart in workbench/sandbox.html), tools.js (scripts for other tools), svg.js
 assets/css/theme.css   every color, font and corner, for eight themes in dark and light
 wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm
 wasm/lab.c             the simulation lab, compiled to assets/js/wb/lab.wasm (gives the same spikes as python/neurobridge/lab.py)
@@ -363,4 +367,4 @@ Things to verify by hand before showing this to other students:
 - Lesson 2: Hodgkin–Huxley
 - Accounts, saved progress across devices, leaderboards
 - Python foundations track for students who've never coded
-- Workbench: machine learning on any view's data
+- Workbench: run the exported MNE, Nilearn, Brian2 and NEURON scripts in those tools, test on real fMRI and EEG, and have a scientist review the explanations

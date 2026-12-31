@@ -83,6 +83,7 @@ def check_electrodes(x, fs, unit, placed=True):
     fast = np.log(np.maximum(bandpass_fir(x, fs, 25.0, min(45.0, .45 * fs)).std(1), 1e-6)) - np.log(np.maximum(y.std(1), 1e-6))
     hiss = (fast - np.median(fast)) / spread(fast)
     same = np.ones(len(x))
+    beside = np.ones(len(x))          # how many times louder than the three nearest electrodes
     if placed and len(x) >= 8:         # does its signal look like what its neighbours say it should be?
         near = np.zeros((len(x), k))
         for i in range(len(x)):
@@ -93,11 +94,12 @@ def check_electrodes(x, fs, unit, placed=True):
             a, b = w[i] - w[i].mean(-1, keepdims=True), guess - guess.mean(-1, keepdims=True)
             near[i] = (a * b).sum(-1) / np.maximum(np.sqrt((a ** 2).sum(-1) * (b ** 2).sum(-1)), 1e-9)
         same = np.median(near, 1)
+        beside = np.array([np.exp(level[i] - np.median(level[np.argsort(np.linalg.norm(unit - unit[i], axis=1))[1:4]])) for i in range(len(x))])
     out = []
     for i in range(len(x)):
-        # Loud isn't bad by itself: a strong rhythm is loud too. It also has to hiss, or not look like its neighbours. Without that, the
-        # three electrodes with the strongest alpha were called bad in the ordinary sample, and rebuilding them took the alpha away
-        strange = hiss[i] > 1 or same[i] < .6 or not placed
+        # Loud isn't bad by itself: a strong rhythm is loud too. It also has to hiss, look unlike its neighbours, or be much louder than the
+        # nearest three (a wrong gain). Without that, the three electrodes with the strongest alpha were called bad in the ordinary sample
+        strange = hiss[i] > 1 or same[i] < .6 or beside[i] > 1.8 or not placed
         why = ("flat" if flat[i] > .2 else "noisy" if (hiss[i] > 4 and loud[i] > 1.5) or (loud[i] > 5 and strange) or (same[i] < .3 and loud[i] > 2.5) else "loose" if same[i] < .25 and np.median(same) > .45 else "")
         out.append(dict(why=why, flat=float(flat[i]), loud=float(np.exp(level[i] - np.median(level))), hiss=float(hiss[i]), same=float(same[i])))
     return out
