@@ -1,5 +1,5 @@
 // Search everything: every action, view, module and setting in one list. find() is pure; the rest is the dialog.
-import { el } from './menus.js?v=27';
+import { el } from './menus.js?v=28';
 
 const low = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '');
 // Every word typed has to be somewhere in an entry. Matches at the start of its name come first, then in its name, then in its description

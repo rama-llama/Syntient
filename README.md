@@ -23,7 +23,7 @@ Each view is a module you can put anywhere:
 **Cables** show where each module's data comes from. An open recording is a module too, with an output for each kind of data it holds.
 
 - **Pass a choice on.** Drag from a module's right side to another module, for example from Spike raster to Tuning curve. The second now uses the neuron chosen in the first, and is worked out again whenever that changes. Regions, electrodes, the second neuron and the model's settings travel the same way.
-- **What a cable carries.** The recording's data, with any filter it came through, plus the choice made in the module it comes from. A stretch of time only applies to the modules it's plugged into. A cable doesn't carry a module's results, such as a tuning curve's numbers.
+- **What a cable carries.** The recording's data, with any filter it came through, plus the choice made in the module it comes from. A stretch of time only applies to the modules it's plugged into. Most cables don't carry a module's results. The ones that do say so: cleaned EEG, a simulation's parts, features and models for machine learning, and the numbers that go to a Chart or to your own module.
 - **Filter the data.** Add an **fMRI filter** or **EEG filter**, set its range, and plug it into a view. That view, and anything it feeds, is worked out again from what gets through. Two filters can feed two copies of a view side by side. The side panel's EEG range only changes the EEG recording view, but an EEG filter changes everything after it.
 - **Clean the EEG.** Add **EEG cleanup**. It finds power line noise, bad electrodes, blinks, eye movements, muscle and heartbeat, says why it thinks so, and suggests what to do. You tick what goes. Plug it into any EEG view, or into an EEG filter. **Before and after** shows what changed and how much of each rhythm went. Your recording is never changed. To practice, open **Simulated messy EEG** under Data.
 - **Use part of the recording.** Add a **Time stretch**, choose a start and an end, and plug it into another module's time input. Views that draw the whole recording along a time axis don't take one.
@@ -44,6 +44,8 @@ Each view is a module you can put anywhere:
 | **With brain waves:** the raw waves, the wave around spikes, rhythms the spikes follow, preferred phase | | |
 | Model neuron: scorecard, next to the recording, gaps, inside the model | | |
 | | **After events:** regions that respond, fMRI after events, activation on the 3D brain and slices | **After events:** EEG after events, EEG map after events, rhythms after events |
+
+Compare, machine learning, Chart, your own modules and the simulation lab are described below.
 
 **Events.** Open a table of event times next to an EEG or fMRI recording to see what happens after each kind of event. **Event times** shows them, and passes the kind you click along a cable. Under **Events** in the side panel you can correct a time offset, choose the baseline, and set how big a swing makes a trial bad. Every EEG view says how many trials were used and how many were dropped.
 
@@ -179,7 +181,7 @@ Saved pictures carry the line too, and **Export → How sure we are** lists it f
   Measured on made-up data with even noise, slow noise and drift, with kinds of event mixed or in runs (`python/measure/events.py`). With nothing planted: EEG responses raised a false alarm 4 to 7% of the time, rhythms 3 to 6%, and 4 to 6% of scans showed any false region. fMRI intervals held the truth 95% of the time. With something planted: regions responding by one standard deviation of the noise were found 85 to 97% of the time from about 25 events, and a clear drop in a rhythm 89 to 100%. A small EEG bump (0.8 of the noise) was found only about a third of the time, so small responses need more trials.
 - EEG cleanup, in this order: a narrow notch at the power line's frequency and its multiples; bad electrodes rebuilt from the others with spherical splines (Perrin et al., 1989); and independent component analysis (FastICA, tanh). The split is done twice from different starts, and only parts that come back are suggested. What a part is likely to be comes from simple rules on its map, its spectrum and its rhythm in time.
 
-  Measured on 150 made-up recordings where the brain signal underneath is known (`python/measure/cleanup.py`): the suggestions took out at least 80% of the blinks, eye movements, muscle and heartbeat in 97 to 100% of recordings, kept 98% or more of alpha, beta and theta, and suggested no part wrongly. A good electrode was called bad in about 1 recording in 20. Rebuilt electrodes were off by about 60% of the real signal, so they aren't separate evidence. Real recordings are messier than these.
+  Measured on 150 made-up recordings where the brain signal underneath is known (`python/measure/cleanup.py`): the suggestions took out at least 80% of the blinks, eye movements, muscle and heartbeat in 95 to 100% of recordings, kept 97% or more of alpha, beta and theta in 95% of them, and suggested no part wrongly. A good electrode was called bad 3 to 10 times in 100 recordings. In the ordinary sample, an electrode recording five times too strongly was caught at all 31 positions. At three times 8 of 31 were missed, and at twice 21, so look for those yourself. Rebuilt electrodes were off by about 60% of the real signal, so they aren't separate evidence. Real recordings are messier than these.
 - Spikes with brain waves: Morlet wavelets, 26 rhythms from 2 to 100 Hz. How strongly spikes follow a rhythm is the pairwise phase consistency (Vinck et al., 2010), which doesn't grow when there are few spikes. The test slides the spikes along the recording 500 times, and one bar covers all rhythms, or all moments around the spike, at once. Intervals leave out one twentieth of the recording at a time. LFP is read at up to 16 channels and about 1,000 samples a second.
 
   Measured on made-up recordings (`python/measure/lfp.py`): with no link, following a rhythm raised a false alarm 3 to 7% of the time, and the wave around spikes 3 to 7%, in even, slow, drifting and rhythmic waves. A weak link was found every time with 320 spikes or more, and a third of the time with 80. Intervals held the truth 94 to 96% of the time, or 89% with 80 spikes. In the simulated sample, all 37 neurons built to follow nothing seemed to follow something within 100 µm of their own electrode, at frequencies as low as 2 Hz. Further away, 5 of 37 still did, but only 1 below 50 Hz, so nothing at 50 Hz or above is called clear.
@@ -257,7 +259,9 @@ These public recordings were opened to test the Workbench. They aren't part of t
 python/neurobridge/    analysis engine (NumPy, plus h5py for .nwb)
 python/tests/          checks against SciPy, scikit-learn, NetworkX and known answers
 assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), keys.js, commands.js and spaces.js (shortcuts, search and workspaces), cables.js (what can connect to what), wires.js (drawing and moving cables), runs.js (results kept for each set of settings), choices.js (what each module has chosen), neurons.js, panels.js and event-views.js (views),
-                       sure.js (the "How sure?" line), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
+                       sure.js (the "How sure?" line), explain-text.js, explain.js and explain-view.js (Explain this view), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js,
+                       tune.js (analysis settings), compare-view.js, clean-view.js, lfp-view.js, lab.js and lab-view.js (simulations), learn.js and learn-view.js (machine learning),
+                       own.js, own-view.js and sandbox.js (your own modules, kept apart in workbench/sandbox.html), tools.js (scripts for other tools), svg.js
 assets/css/theme.css   every color, font and corner, for eight themes in dark and light
 wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm
 wasm/lab.c             the simulation lab, compiled to assets/js/wb/lab.wasm (gives the same spikes as python/neurobridge/lab.py)
@@ -363,4 +367,4 @@ Things to verify by hand before showing this to other students:
 - Lesson 2: Hodgkin–Huxley
 - Accounts, saved progress across devices, leaderboards
 - Python foundations track for students who've never coded
-- Workbench: machine learning on any view's data
+- Workbench: run the exported MNE, Nilearn, Brian2 and NEURON scripts in those tools, test on real fMRI and EEG, and have a scientist review the explanations

@@ -74,7 +74,7 @@ Static site, no build step, ES modules.
 - The same view can be open many times. Find cards with `canvas.of('tuning')`, never by view name alone. Ids are `tuning`, `tuning-2`.
 - The canvas can be zoomed: turn pointer positions back into the drawing's own pixels (see `make` in `app.js`).
 - Layouts are saved in `neurobridge.canvas.v2`. The older `v1` is converted when needed and never deleted. Saved data is checked in `layout.js` and `choices.js`: add any new choice to `VALID` there.
-- Module, style and picture addresses end in `?v=27`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module, style and picture addresses end in `?v=28`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
 - After editing `wasm/*.c`, run `sh wasm/build.sh` with its name (needs clang and wasm-ld) and commit that `.wasm` file.
 - **Looks never change a result.** A card's look is in `set.style`. `P.styled` swaps `ink`, line widths and color maps while that card draws. An up-and-down axis must use `upright`, so a cut axis is always said, in the module, pictures and exports.
@@ -119,7 +119,7 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 - fMRI and EEG views. Neuron recordings: 13 views (`.nwb`, `.csv`), checked on six real recordings. Model neuron: 4 views. "How sure are we?" under every view, drawn intervals, and an export
 - Lesson 1, the integrate-and-fire neuron. Progress is saved in the browser only. Patchbay step 2a: the free canvas. Move, zoom, align, group, lock, collapse, duplicate and undo, choices kept with each card, and a phone layout
 - Patchbay step 3a: eight themes, a theme editor with warnings and fixes, theme files, and a look for each module.
-- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most? Item 3, settings, chart styles and log axes. Item 4, command bar, shortcuts, workspaces, movable panels. Item 5, EEG cleanup. Item 6, spikes with brain waves (4 views). Item 7, simulation lab. Item 8, your own modules and Chart. Item 9, machine learning (5 modules). Item 10, scripts for other tools and SVG. Item 11, explain this view
+- Plan item 1, events: 6 views, an events cable, activation on the brain. Item 2, Compare and What changed most? Item 3, settings, chart styles and log axes. Item 4, command bar, shortcuts, workspaces, movable panels. Item 5, EEG cleanup. Item 6, spikes with brain waves (4 views). Item 7, simulation lab. Item 8, your own modules and Chart. Item 9, machine learning (5 modules). Item 10, scripts for other tools and SVG. Item 11, explain this view. Item 12, tests of everything together (`final_part.py`)
 - Patchbay step 2b: cables. fMRI and EEG filters, stretches of time and trial types, each with its own kept results. Recordings as modules, reconnecting that changes the analysis, plain reasons when a cable can't connect, and hiding them
 
 **On the `accounts` branch, not merged**
@@ -145,6 +145,4 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 
 ## What's next
 
-`docs/build-plan.md`: twelve items, in order, with a checklist. The owner approved all of them on 2026-12-31.
-
-After that: finishing accounts and the final version on Firebase. Still undecided: whether the pages take the README's new name (Syntient), the support address, and a license for the code.
+All twelve items in `docs/build-plan.md` are built. Next is the owner's testing round with real recordings, and a first run of the exported scripts in MNE, Nilearn, Brian2 and NEURON, which needs the owner's yes to install them. After that: finishing accounts and the final version on Firebase. Still undecided: whether the pages take the README's new name (Syntient), the support address, and a license for the code.

@@ -1,5 +1,5 @@
 // "Explain this view": puts the words of explain-text.js together with the answer "How sure?" gives. Pure: nothing here touches the page.
-import { ANSWERS, LEVELS, PAPERS, VIEWS } from './explain-text.js?v=27';
+import { ANSWERS, LEVELS, PAPERS, VIEWS } from './explain-text.js?v=28';
 export { LEVELS, PAPERS, VIEWS };
 export const covered = Object.keys(VIEWS), level = (v) => (Object.hasOwn(LEVELS, v) ? v : 'new');
 // Sentences, each with the part of the picture it's about: "Each row is a neuron.@y Time runs along.@x"

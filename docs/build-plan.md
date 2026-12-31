@@ -6,10 +6,10 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** `item-12-final` (`main` has items 1 to 11, live)
-- **Done:** setup, and items 1 to 11
+- **Branch:** none. All twelve items are on `main`, live
+- **Done:** setup, and items 1 to 12
 - **Half finished:** nothing
-- **Next step:** item 12, the final pass: everything together (long chains, undo, reload, old layouts, exports, themes, 20 modules), dead code, docs. Then the final report
+- **Next step:** the owner's testing round, and the items under "Waiting for approval"
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
@@ -25,7 +25,7 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 - [x] 9. Machine learning
 - [x] 10. Send to other tools
 - [x] 11. Explain this view
-- [ ] 12. Final pass
+- [x] 12. Final pass
 
 ## Agreed with the owner before starting
 
@@ -75,6 +75,7 @@ Added as they are made, newest last.
 - 2026-12-31: Scripts for other tools were checked against the official source, read but never installed or run, as the plan asks. The source was only looked at outside the repo.
 - 2026-12-31: The conclusion in an explanation is the "How sure?" sentence itself, so the two can't disagree. A paper on spike sorting was left out, because its abstract isn't in PubMed and it couldn't be checked.
 - 2026-12-31: Found while testing: in the version run on your own computer, all browser tabs shared one recording, so one tab could get answers about another's. Every tab has its own now, six at most. The website never had this problem.
+- 2026-12-31: Testing everything together found two faults. Each time a view's inputs were looked up the list grew, until one module had hundreds of ports. And EEG cleanup called the three electrodes with the strongest alpha bad, in a recording with nothing wrong. A loud electrode now also has to hiss, look unlike its neighbours, or be much louder than the nearest three.
 
 ## Left out, and why
 

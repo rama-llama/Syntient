@@ -1,13 +1,13 @@
 // Modules people write themselves, and the chart builder. Their code only ever runs in the sandbox (sandbox.js), and only after
 // someone on this computer has pressed Run on exactly that code. What comes back is data: it's drawn, and written as plain text.
-import { niceTicks } from '../plot.js?v=27';
-import { axes, esc, ink, line, num, styled, text } from './panels.js?v=27';
-import { rgb } from './color.js?v=27';
-import { createSandbox } from './sandbox.js?v=27';
-import { BLANK, EXAMPLES, FORMS, MAKES, MOST, TAKES, cleanOwn, mark, nameOk, portOf } from './own.js?v=27';
-import { custom, numbersOf } from './numbers.js?v=27';
-import { train } from './neurons.js?v=27';
-import { result } from './choices.js?v=27';
+import { niceTicks } from '../plot.js?v=28';
+import { axes, esc, ink, line, num, text } from './panels.js?v=28';
+import { rgb } from './color.js?v=28';
+import { createSandbox } from './sandbox.js?v=28';
+import { BLANK, EXAMPLES, FORMS, MAKES, MOST, TAKES, cleanOwn, mark, nameOk, portOf } from './own.js?v=28';
+import { custom, numbersOf } from './numbers.js?v=28';
+import { train } from './neurons.js?v=28';
+import { result } from './choices.js?v=28';
 
 let S; export function connect(state) { S = state; }
 const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; }, plural = (k, one) => `${k.toLocaleString('en')} ${one}${k === 1 ? '' : 's'}`;
@@ -40,7 +40,7 @@ export function createOwn({ cards, told, wrap }) {
   // Has exactly this code been run here before? Worked out once for each version
   function known(own) { const k = key(own); if (!marks.has(k)) { marks.set(k, null); mark(own).then((h) => { marks.set(k, h); told(); }); } const h = marks.get(k); return h ? ok.has(h) : null; }
   async function next() {
-    if (busy || !queue.length) return; const { id, own, values, print } = queue.shift(), r = of(id); box ??= createSandbox({ url: new URL('../../../workbench/sandbox.html?v=27', import.meta.url).href, wrap });
+    if (busy || !queue.length) return; const { id, own, values, print } = queue.shift(), r = of(id); box ??= createSandbox({ url: new URL('../../../workbench/sandbox.html?v=28', import.meta.url).href, wrap });
     const job = box.start({ code: own.code, inputs: values, outs: own.outs, seconds: own.seconds || 10 }); busy = { id, job, print }; r.state = 'running'; told(id); const d = await job.done; busy = null; Object.assign(r, { print, ms: d.ms || 0, text: d.text || '', stale: false, out: d.out || null, error: d.error || null, state: d.stopped ? 'stopped' : d.error ? 'error' : 'done' }); told(id, true); next();
   }
   return {
@@ -152,4 +152,3 @@ export function script(cards, py, own) {
     const port = portOf(codeOf(my).ins, name), u = my.up(port), k = (my.own.picks?.[port] || 1) - 1; if (u?.view === 'custom') return `as_input(${v(u.act.card)}, ${k})`; const q = u && numbersOf(u, 1); if (!q) return 'None'; const list = (a) => `np.array([${Array.from(a, (x) => (Number.isFinite(x) ? +x.toPrecision(12) : 'np.nan')).join(', ')}])`; return q.kind === 'grid' ? (q.numbers.length > 20000 ? 'None   # too big to write here' : `${list(q.numbers)}.reshape(${q.rows}, ${q.cols})`) : `{${q.columns.map((x) => `${py(x.name)}: ${x.numbers ? list(x.numbers) : py(x.words)}`).join(', ')}}`; };
   return `\n# ------------------------------------------------------------- modules people wrote themselves. Custom, not checked by us.\n# On the page this code runs closed in. Here it would run with everything your account can do, so it's switched off.\n# Read it first. Then change False to True to run it.\nRUN_CUSTOM = False\nif RUN_CUSTOM:\n    import numpy as np\n    from neurobridge import custom\n\n    def spike_times(u, a=0.0, b=1e12):\n        t = np.rint(s.neu["units"][u]["spikes"] / 1e-5) * 1e-5\n        return t[(t >= a) & (t < b)]\n\n    def as_input(made, k):\n        o = made["out"][k]\n        if o["kind"] == "grid":\n            return o["numbers"].reshape(o["rows"], o["cols"])\n        return {o["name"]: np.array([o["number"]])} if o["kind"] == "number" else {c["name"]: c.get("numbers", c.get("words")) for c in o["columns"]}\n\n${order.map((c) => { const o = codeOf(c.my); return `    # ${c.name.replace(/[\r\n]+/g, ' ')}\n    ${v(c)} = custom.run(${py(o.code)}, {${o.ins.map(([n, t]) => `${py(n)}: ${give(c, n, t)}`).join(', ')}}, ${py(o.outs)})\n    print(${py(c.name)}, ${v(c)}["text"] or ${v(c)}["error"] or "done")\n`; }).join('\n')}`;
 }
-export const colsText = (o) => (o.kind === 'grid' ? 'grid' : o.columns.map((c) => c.name).join(', '));
