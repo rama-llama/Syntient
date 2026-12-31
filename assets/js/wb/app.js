@@ -1,25 +1,29 @@
-import { startEngine } from './engine.js?v=15';
-import { Brain3D } from './brain3d.js?v=15';
-import * as P from './panels.js?v=15';
-import * as U from './neurons.js?v=15';
-import * as W from './model-views.js?v=15';
-import * as X from './event-views.js?v=15';
-import * as C from './compare-view.js?v=15';
-import * as H from './sure.js?v=15';
-import { loadModel } from './model.js?v=15';
-import { loadPairs } from './pairs.js?v=15';
-import { createCanvas } from './canvas.js?v=15';
-import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=15';
-import { KIND, inputs } from './cables.js?v=15';
-import { createRuns } from './runs.js?v=15';
-import { closeMenu, el, phone } from './menus.js?v=15';
-import { SKETCH } from './sketches.js?v=15';
-import { closePanel, panelKind, syncPanel } from './panel.js?v=15';
-import { INK, lookPanel } from './look-panel.js?v=15';
-import { tunePanel } from './tune-panel.js?v=15';
-import * as T_ from './tune.js?v=15';
-import { themes } from './theme-panel.js?v=15';
-import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=15';
+import { startEngine } from './engine.js?v=17';
+import { Brain3D } from './brain3d.js?v=17';
+import * as P from './panels.js?v=17';
+import * as U from './neurons.js?v=17';
+import * as W from './model-views.js?v=17';
+import * as X from './event-views.js?v=17';
+import * as C from './compare-view.js?v=17';
+import * as H from './sure.js?v=17';
+import { loadModel } from './model.js?v=17';
+import { loadPairs } from './pairs.js?v=17';
+import { createCanvas } from './canvas.js?v=17';
+import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=17';
+import { KIND, inputs } from './cables.js?v=17';
+import { createRuns } from './runs.js?v=17';
+import { closeMenu, el, phone } from './menus.js?v=17';
+import { SKETCH } from './sketches.js?v=17';
+import { closePanel, panelKind, syncPanel } from './panel.js?v=17';
+import { INK, lookPanel } from './look-panel.js?v=17';
+import { tunePanel } from './tune-panel.js?v=17';
+import * as T_ from './tune.js?v=17';
+import { themes } from './theme-panel.js?v=17';
+import { KEYS, createKeys } from './keys.js?v=17';
+import { openKeys } from './keys-panel.js?v=17';
+import { createCommands } from './commands.js?v=17';
+import * as Y from './spaces.js?v=17';
+import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 const { esc, num, clock } = P;
@@ -443,7 +447,7 @@ function changed(fresh) {
   if (has('brain') && i.eeg) uses.add('eeg');
   set('sel-region', i.fmri && uses.has('region')); set('set-fmri', i.fmri && uses.has('fmri')); set('sel-elec', i.eeg && uses.has('elec')); set('sel-band', i.eeg && uses.has('band')); set('set-eeg', i.eeg && uses.has('eeg')); set('sel-ev', S.res?.ev && (uses.has('ev') || uses.has('evset'))); set('set-ev', i.events && uses.has('evset')); set('ev-eeg', i.eeg && uses.has('eegset')); set('ev-fmri', i.events?.motion && uses.has('glmset'));
   set('sel-unit', i.neu && uses.has('unit') && on.some((c) => c.q.uses.includes('unit'))); set('sel-mate', i.neu && uses.has('mate')); set('sel-group', i.neu && uses.has('group') && (i.neu.groups.length > 1 || i.neu.lines?.length)); set('sel-model', i.neu && uses.has('opt'));
-  document.body.classList.toggle('plain', !$('side').querySelector(':scope > :is(section, details):not([hidden])')); document.querySelector('.wb-time').hidden = !on.some(({ q }) => q.clock);
+  document.body.classList.toggle('plain', !$('side').querySelector(':scope > :is(section, details):not([hidden])')); showTab(); document.querySelector('.wb-time').hidden = !on.some(({ q }) => q.clock);
   const pairs = uses.has('mate'); if (pairs !== S.showMate) { S.showMate = pairs; if (S.res) canvas.of('raster').forEach((c) => c.v.full()); } if (S.res) pickMate(); if (S.res) wantRuns();
   canvas.cards.forEach(({ sec }) => { if (!sec.dataset.seen) { sec.dataset.seen = '1'; watch.observe(sec); } }); start(); gallery(); viewBar();
   if (!S.res) return; fresh.forEach((id) => canvas.cards.get(id)?.v.full()); sidebar(); want(); wantModel(); wantEeg(); wantWindow(); if (['look', 'tune'].includes(panelKind())) syncPanel();
@@ -538,7 +542,7 @@ async function analyse(first) {
     S.base = base; S.recs = recs; S.res = { settings: base, fmri: recs.fmri?.data, eeg: recs.eeg?.data, neu: recs.neu?.data, coupling: recs.coupling?.data ?? undefined, coupling_error: recs.coupling?.error, ...Object.fromEntries(['ev', 'erp', 'glm'].flatMap((k) => [[k, recs[k]?.data ?? undefined], [`${k}_error`, recs[k]?.error]])) };
     if (S.res.ev && !S.res.ev.labels.includes(S.ev)) S.ev = firstEvent();
     if (S.res.eeg) S.band = Math.min(S.band, S.res.eeg.bands.length - 1);
-    if (first) { if (S.res.neu) firstNeuron(); $('band').replaceChildren(...(S.res.eeg?.bands || []).map((b, i) => el('button', { type: 'button', textContent: b.name, title: `${b.lo} to ${b.hi} Hz`, onclick: () => all.band(i) }))); known = []; const lost = canvas.load(kindOf(S.info), print(S.info)); if (lost) say(`${lost === 1 ? 'One module' : `${lost} modules`} had a choice made in another recording, so ${lost === 1 ? 'it follows' : 'they follow'} the side panel again.`); }
+    if (first) { if (S.res.neu) firstNeuron(); $('band').replaceChildren(...(S.res.eeg?.bands || []).map((b, i) => el('button', { type: 'button', textContent: b.name, title: `${b.lo} to ${b.hi} Hz`, onclick: () => all.band(i) }))); known = []; const lost = canvas.load(kindOf(S.info), print(S.info)); spaceMenu(); if (nowSpace().settings && Object.keys(nowSpace().settings).length) nowSpace().settings = {}; if (lost) say(`${lost === 1 ? 'One module' : `${lost} modules`} had a choice made in another recording, so ${lost === 1 ? 'it follows' : 'they follow'} the side panel again.`); }
     refresh(); tick(); want(); wantRuns(); wantModel();
   } catch (e) { note(e.message); } finally { if (mine === turn) document.body.classList.remove('busy'); }
 }
@@ -696,7 +700,7 @@ async function openFiles() {
 // -------------------------------------------------------------------- start
 // Before any data: choose some. With data and an empty canvas: suggest a few views, or let them pick.
 function start() {
-  const box = $('start'), any = !!S.info; box.hidden = any && canvas.items.length > 0; $('add-btn').hidden = $('arrange-menu').hidden = $('export-menu').hidden = $('dock').hidden = !any; if (box.hidden) return;
+  const box = $('start'), any = !!S.info; box.hidden = any && canvas.items.length > 0; $('add-btn').hidden = $('arrange-menu').hidden = $('space-menu').hidden = $('export-menu').hidden = $('dock').hidden = !any; if (box.hidden) return;
   if (!any) {
     const card = (t, d, fn) => el('button', { type: 'button', className: 'choice', onclick: fn }, el('b', { textContent: t }), el('span', { textContent: d }));
     box.replaceChildren(el('h2', { textContent: 'What would you like to look at?' }), el('div', { className: 'choices' }, card('Neurons', '48 simulated neurons watching moving stripes', () => sample('neurons')), card('fMRI and EEG', 'A simulated brain scan with EEG', () => sample('scan')), card('Your own files', 'They stay on this computer', openDialog)));
@@ -723,7 +727,8 @@ function gallery() {
   if (!box.children.length) box.append(el('p', { className: 'side-note', textContent: 'Nothing matches. Try a simpler word.' })); box.scrollTop = top; if (focus) box.querySelector(`[data-id="${focus}"]`)?.focus();
 }
 let sayTimer; function say(t, label, fn) { const s = $('said'); s.replaceChildren(el('span', { textContent: t })); if (fn) s.append(el('button', { type: 'button', textContent: label, onclick: () => { s.classList.remove('up'); fn(); } })); s.classList.toggle('up', !!fn); clearTimeout(sayTimer); sayTimer = setTimeout(() => s.classList.remove('up'), 6000); }
-canvas = createCanvas({ root: $('views'), over: $('over'), say, views: VIEWS, make, changed, openGallery, picks, looks: (c) => { closeGallery(); look.open(c); }, tunes: { has: (c) => T_.has(c.q.id) && Object.values(T_.TUNE[c.q.id]).some((t) => relevant(c, t)), open: (c) => { closeGallery(); tune.open(c); } }, picture(c) { const was = c.sharp; c.sharp = Math.max(1, was); c.v.draw(); savePng(c); c.sharp = was; c.v.draw(); }, data, sources, carries, used: (c) => (S.res && !isTool(c.q.id) ? through(c.my, uses(c)) : []), hint: tip, mine(card) {
+const keys = createKeys();
+canvas = createCanvas({ keys, root: $('views'), over: $('over'), say, views: VIEWS, make, changed, openGallery, picks, looks: (c) => { closeGallery(); look.open(c); }, tunes: { has: (c) => T_.has(c.q.id) && Object.values(T_.TUNE[c.q.id]).some((t) => relevant(c, t)), open: (c) => { closeGallery(); tune.open(c); } }, picture(c) { const was = c.sharp; c.sharp = Math.max(1, was); c.v.draw(); savePng(c); c.sharp = was; c.v.draw(); }, data, sources, carries, used: (c) => (S.res && !isTool(c.q.id) ? through(c.my, uses(c)) : []), hint: tip, mine(card) {
   const up = (port) => { const f = card.item.from?.[port]; return f && f !== 'off' ? canvas.cards.get(f)?.my || null : null; }, act = acts(card), my = choices(S, () => card.item.set, act, up, () => card.item.from, card.item.view); act.card = card; Object.defineProperty(my, 'hold', { get: () => holdOf(card) });
   return Object.defineProperty(my, 'lacks', { get: () => plugsOf({ q: card.q, my }).filter((p) => p.need && !my.on(p.id)).map((p) => p.name) });   // inputs it can't do without, and nothing reaches
 },  sure: (c) => (S.res && c.q.ok() ? H.verdict(c.q.id, c.my) : null) });
@@ -734,7 +739,7 @@ function relevant(c, t) { return !t.when || (t.when === 'now' ? c.my.conn === 'n
 document.fonts?.addEventListener?.('loadingdone', () => refresh());      // drawn with a standard font until these arrive
 P.refreshInk(); addEventListener('themechange', () => { P.refreshInk(); refresh(); canvas.wires.update(); syncPanel(); });
 const look = lookPanel({ canvas, say, reach: P.rmax }), tune = tunePanel({ canvas, relevant });
-themes({ menu: document.querySelector('.theme-menu'), did: canvas.did, say, before() { sheet(); closeGallery(); }, room: () => canvas.see(), back: () => canvas.settle() });
+const themed = themes({ menu: document.querySelector('.theme-menu'), did: canvas.did, say, before() { sheet(); closeGallery(); }, room: () => canvas.see(), back: () => canvas.settle() });
 $('unit').onchange = (e) => all.unit(+e.target.value); $('mate').onchange = (e) => all.mate(+e.target.value);
 for (const k of ['lif', 'after', 'group']) $('m-' + k).onchange = (e) => { S.opt = { ...S.opt, [k]: e.target.checked, ...(k === 'lif' && !e.target.checked && { after: false }) }; S.hand = null; refresh(); wantModel(); };
 for (const k of Object.keys(KNOBS)) { $('m-' + k).oninput = (e) => { $(`m-${k}-out`).textContent = +e.target.value + KNOBS[k]; }; $('m-' + k).onchange = (e) => { const p = S.hand || W.settings(S); if (!p) return; S.hand = { ...p, [k]: +e.target.value }; modelSide(); wantModel(); }; }
@@ -749,8 +754,67 @@ $('s-neurons').onclick = () => sample('neurons'); $('s-scan').onclick = () => sa
 $('add-btn').onclick = () => ($('gallery').hidden ? openGallery() : closeGallery()); $('gallery-close').onclick = closeGallery; $('find').oninput = gallery;
 $('tidy').onclick = () => { $('arrange-menu').open = false; sheet(); canvas.tidy(); }; $('clear').onclick = () => { $('arrange-menu').open = false; sheet(); canvas.clear(); };
 for (const t of [$('drop'), document.body]) { t.addEventListener('dragover', (e) => e.preventDefault()); t.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); if (!e.dataTransfer.files.length) return; if (!$('open-dialog').open) openDialog(); addFiles(e.dataTransfer.files); }); }
-document.addEventListener('click', (e) => document.querySelectorAll('details.menu[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
+document.addEventListener('click', (e) => { if (!e.target.isConnected) return; document.querySelectorAll('details.menu[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });     // a button that redrew its own menu is already gone
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (document.body.dataset.sheet) return sheet(); if (canvas.big) canvas.enlarge(canvas.big); else if (!$('open-dialog').open) closeGallery(); document.querySelectorAll('details.menu[open]').forEach((d) => { d.open = false; }); });
+
+// -------------------------------------------------------------- workspaces
+// Several named canvases for each kind of recording. The open one's layout is where it always was, in the canvas's own storage.
+const SPACES = 'neurobridge.spaces.v1', knownViews = [...VIEWS.map((q) => q.id), 'from-neu', 'from-fmri', 'from-eeg', 'from-events'], stored = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+let spaces = Y.cleanSpaces(stored(SPACES), knownViews), panels = Y.cleanPanels(stored('neurobridge.panels')); const keepIt = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked: it still works, just isn't remembered */ } };
+const space = () => (canvas.kind ? (spaces[canvas.kind] ??= Y.first()) : null), nowSpace = () => { const s = space(); return s?.list.find((w) => w.id === s.now); }, saveSpaces = () => { keepIt(SPACES, spaces); spaceMenu(); };
+const FIELD = { evfrom: 'evfrom', evto: 'evto' }, sideNow = () => Object.fromEntries(Object.keys(Y.SETTINGS).map((k) => { const e = $(FIELD[k] || k); return [k, e.type === 'checkbox' ? e.checked : e.tagName === 'SELECT' ? e.value : +e.value]; }));
+function sideSet(v) { for (const [k, x] of Object.entries(Y.cleanSettings(v))) { const e = $(k); if (e.type === 'checkbox') e.checked = x; else e.value = x; } $('density-out').textContent = $('density').value + '%'; }
+// Puts the open workspace away, then opens another
+function openSpace(id) { const s = space(), was = nowSpace(), to = s.list.find((w) => w.id === id); if (!to || to === was) return; Object.assign(was, { layout: canvas.saved, settings: sideNow(), panels: { ...panels } }); s.now = id; if (Object.keys(to.settings).length) sideSet(to.settings); setPanels(to.panels); closePanel(false); closeGallery(); known = []; canvas.swap(to.layout); to.layout = null; saveSpaces(); analyse(false); say(`${to.name} is open`); }
+function addSpace(name, layout, set, pan) { const s = space(); if (s.list.length >= Y.MOST) return void say(`That’s ${Y.MOST} workspaces, the most it keeps. Delete one first.`); const w = { id: Y.newId(s), name: Y.newName(s, name), layout: layout || { items: [], groups: {}, stack: [], look: null, print: null }, settings: set || sideNow(), panels: pan || { ...panels } }; s.list.push(w); openSpace(w.id); return w; }
+function renameSpace() { const w = nowSpace(), box = $('space-list'), i = el('input', { type: 'text', value: w.name, maxLength: 40, ariaLabel: 'Name of this workspace' }), done = (ok) => { if (ok) { const n = Y.cleanName(i.value), s = space(); if (n && n !== w.name) { w.name = '\u0000'; w.name = Y.newName(s, n); } } saveSpaces(); $('space-menu').querySelector('summary').focus(); }; $('space-menu').open = true; box.replaceChildren(i, el('button', { type: 'button', textContent: 'Save this name', onclick: () => done(true) })); i.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); done(true); } else if (e.key === 'Escape') done(false); }; i.focus(); i.select(); }
+function removeSpace() { const s = space(), w = nowSpace(); if (s.list.length < 2) return say('This is the only workspace, so it stays. Clear the canvas to empty it.'); const gone = { ...w, layout: canvas.saved, settings: sideNow(), panels: { ...panels } }, next = s.list[Math.max(0, s.list.indexOf(w) - 1)] === w ? s.list[1] : s.list[Math.max(0, s.list.indexOf(w) - 1)]; openSpace(next.id); s.list = s.list.filter((k) => k !== w); saveSpaces(); say(`${gone.name} deleted`, 'Undo', () => { s.list.push(gone); openSpace(gone.id); }); }
+function sendSpace() { const w = nowSpace(), f = Y.toFile({ name: w.name, kind: canvas.kind, layout: canvas.saved, settings: sideNow(), panels }, S.opened?.names || []); save(`${w.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workspace'}.neurobridge-workspace.json`, f.text, 'application/json'); say(f.left ? `Saved. ${f.left} title${f.left === 1 ? '' : 's'} or note${f.left === 1 ? '' : 's'} looked like a file name or a web address, so ${f.left === 1 ? 'it was' : 'they were'} left out.` : 'Saved. It holds the layout and settings only, nothing from your recording.'); }
+const spaceFile = el('input', { type: 'file', accept: '.json,application/json', hidden: true, id: 'space-file' }); document.body.append(spaceFile);
+spaceFile.onchange = async () => { const f = spaceFile.files[0]; spaceFile.value = ''; if (!f) return; try { if (f.size > 3e5) throw new Error('That file is too big to be a workspace.'); takeSpace(Y.fromFile(await f.text(), knownViews)); } catch (e) { note(e.message); } };
+function takeSpace(w) {
+  if (w.kind === canvas.kind) { const n = addSpace(w.name, { ...w.layout, print: null }, w.settings, w.panels); if (n) say(`${n.name} opened: ${w.modules} module${w.modules === 1 ? '' : 's'} and ${w.cables} cable${w.cables === 1 ? '' : 's'}.`); return; }
+  const s = (spaces[w.kind] ??= Y.first()); if (s.list.length >= Y.MOST) return void say('There are too many workspaces for that kind of recording. Delete one first.'); const n = Y.newName(s, w.name); s.list.push({ id: Y.newId(s), name: n, layout: { ...w.layout, print: null }, settings: w.settings, panels: w.panels }); saveSpaces(); note(`${n} is for ${Y.KINDS[w.kind]}. It’s kept, and will be under Workspace when you open one.`);
+}
+// Where the settings and the lists sit
+function setPanels(p) { panels = Y.cleanPanels(p); const C = document.body.classList; C.toggle('side-right', panels.side === 'right'); C.toggle('lists-left', panels.lists === 'left'); C.toggle('side-off', panels.hidden); C.toggle('bar-off', !panels.bar); keepIt('neurobridge.panels', panels); showTab(); }
+const showTab = () => { $('side-show').hidden = !panels.hidden || document.body.classList.contains('plain'); }, movePanel = (patch) => { setPanels({ ...panels, ...patch }); spaceMenu(); };
+const PANEL_ACTS = () => [['Settings on the right', panels.side === 'right', () => movePanel({ side: panels.side === 'right' ? 'left' : 'right' })], ['Lists and panels on the left', panels.lists === 'left', () => movePanel({ lists: panels.lists === 'left' ? 'right' : 'left' })], ['Hide the settings', panels.hidden, () => movePanel({ hidden: !panels.hidden })], ['Hide the bottom bar', !panels.bar, () => movePanel({ bar: !panels.bar })]];
+function spaceMenu() {
+  const s = space(), box = $('space-list'), menu = $('space-menu'); if (!s) return; menu.querySelector('summary').textContent = nowSpace().name === 'Main' && s.list.length === 1 ? 'Workspace' : nowSpace().name; const at = [...box.querySelectorAll('button')].indexOf(document.activeElement);
+  const b = (t, d, fn, on, stay) => { const n = el('button', { type: 'button', onclick: () => { if (!stay) { menu.open = false; sheet(); } fn(); } }, el('b', { textContent: t }), ...(d ? [el('span', { textContent: d })] : [])); if (on !== undefined) n.setAttribute('aria-pressed', String(!!on)); return n; };
+  box.replaceChildren(...s.list.map((w) => { const n = b(w.name, w.id === s.now ? 'open now' : `${(w.layout?.items || []).filter((i) => !i.view.startsWith('from-')).length} modules`, () => openSpace(w.id), w.id === s.now); n.dataset.space = w.id; return n; }), el('hr'), b('New workspace', 'an empty canvas', () => addSpace('Workspace')), b('Copy this one', '', () => addSpace(nowSpace().name, structuredClone(canvas.saved))), b('Rename', '', renameSpace, undefined, true), ...(s.list.length > 1 ? [b('Delete this one', '', removeSpace)] : []), b('Export', 'the layout and settings, never your data', sendSpace), b('Import', 'a workspace file from someone', () => spaceFile.click()), el('hr'), ...(phone() ? [] : PANEL_ACTS().map(([t, on, fn]) => b(t, '', fn, on, true))));
+  if (at >= 0) box.querySelectorAll('button')[at]?.focus();
+}
+setPanels(panels); $('side-move').onclick = () => { movePanel({ side: panels.side === 'right' ? 'left' : 'right' }); $('side-move').focus(); }; $('side-hide').onclick = () => { movePanel({ hidden: true }); $('side-show').focus(); }; $('side-show').onclick = () => { movePanel({ hidden: false }); $('side-hide').focus(); };
+document.querySelector('.side-head').onpointerdown = (e) => { if (e.button || e.target.closest('button')) return; const go = (m) => { const right = m.clientX > innerWidth / 2; if (right !== (panels.side === 'right') && Math.abs(m.clientX - innerWidth / 2) > 40) movePanel({ side: right ? 'right' : 'left' }); }, up = () => { removeEventListener('pointermove', go); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); }; e.preventDefault(); addEventListener('pointermove', go); addEventListener('pointerup', up); addEventListener('pointercancel', up); };
+
+// ------------------------------------------------------------- commands
+const shortcuts = () => { sheet(); closeGallery(); openKeys({ keys, from: $('cmd-btn'), gone: () => canvas.settle(), did: keyWords }); };
+function keyWords() { $('cmd-btn').querySelector('kbd').textContent = keys.label('commands'); $('cmd-btn').setAttribute('aria-label', `Search everything${keys.label('commands') ? ` (${keys.label('commands')})` : ''}`); canvas.relabel(); }
+// Runs one of the shortcuts' actions. Gives back whether there was anything to do
+const DO = { commands: () => commands.open(), add: () => S.info && ($('gallery').hidden ? openGallery() : closeGallery()), side: () => (phone() ? sheet('side') : movePanel({ hidden: !panels.hidden })), foot: () => movePanel({ bar: !panels.bar }), play: () => !document.querySelector('.wb-time').hidden && play() };
+function everything() {
+  const out = [], any = !!S.info && !!S.res, need = 'Open a recording first', add = (group, name, run, more = {}) => out.push({ group, name, do: run, ...more }), picked = any ? canvas.chosen() : [], cards = any ? [...canvas.cards.values()] : [];
+  for (const k of KEYS) { if (k.id === 'commands') continue; const own = !!DO[k.id], few = k.group === 'Selected modules' && !picked.length; add('Actions', k.name, () => (own ? DO[k.id]() : canvas.act(k.id, picked)), { key: keys.label(k.id), top: ['add', 'undo', 'fit', 'side'].includes(k.id), off: !any && k.id !== 'side' ? need : few ? 'Select a module first' : '' }); }
+  add('Actions', 'Open your files', openDialog, { top: true, words: 'data load nwb edf bids import recording' }); add('Actions', 'Open the simulated neurons', () => sample('neurons'), { words: 'data sample example spikes' }); add('Actions', 'Open the simulated fMRI and EEG', () => sample('scan'), { words: 'data sample example scan brain' });
+  add('Actions', 'Clear the canvas', () => canvas.clear(), { off: any ? '' : need }); add('Actions', 'Shortcuts', shortcuts, { top: true, words: 'keyboard keys change hotkeys', about: 'See and change them' }); add('Actions', 'Show or hide cables', () => $('views').parentElement.querySelector('.float.right [aria-label="Show or hide cables"]')?.click(), { off: any && canvas.items.length ? '' : need });
+  for (const [t, on, fn] of PANEL_ACTS()) add('Actions', on ? `${t}: turn off` : t, fn, { words: 'panel move side layout' });
+  for (const c of cards) add('Go to a module', c.name, () => canvas.go(c.id), { about: detail(c), boost: 1 });
+  if (any) for (const q of VIEWS) if (loaded(q.kind) && loaded(q.of || q.kind)) add('Add a view', q.title, () => { canvas.add(q.id); closeGallery(); }, { about: q.ask, words: q.help, off: q.lack() });
+  for (const c of cards) { for (const t of Object.values(T_.TUNE[c.q.id] || {})) if (relevant(c, t)) add('Module settings', `${t.label}: ${c.name}`, () => { closeGallery(); tune.open(c); document.querySelector('.panel .find').value = t.label; document.querySelector('.panel .find').dispatchEvent(new Event('input')); }, { about: t.about, words: 'settings analysis' }); add('Module settings', `Appearance of ${c.name}`, () => { closeGallery(); look.open(c); }, { words: 'look title color colour chart style axis log bars line legend note' }); }
+  for (const l of $('side').querySelectorAll('label')) { const e = l.control; if (!e || !l.textContent.trim()) continue; const name = [...l.childNodes].filter((n) => n.nodeType === 3 || n.tagName !== 'OUTPUT').map((n) => (n.nodeType === 3 ? n.textContent : ['SELECT', 'INPUT'].includes(n.tagName) ? '' : n.textContent)).join(' ').trim(), box = e.closest('details, section'), away = e.closest('[hidden]'); add('Side panel', name, () => { if (phone()) sheet('side'); else if (panels.hidden) movePanel({ hidden: false }); for (let d = e.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; e.focus(); }, { about: box?.querySelector('summary, h2')?.textContent.trim() || '', off: !any ? need : away ? 'Add a view that uses it first' : '' }); }
+  if (any) for (const w of space().list) add('Workspaces', w.name, () => openSpace(w.id), { words: 'workspace switch open', off: w.id === space().now ? 'Open now' : '' }); for (const [t, fn, about] of [['New workspace', () => addSpace('Workspace'), 'An empty canvas'], ['Copy this workspace', () => addSpace(nowSpace().name, structuredClone(canvas.saved))], ['Rename this workspace', renameSpace], ['Delete this workspace', removeSpace], ['Export this workspace', sendSpace, 'The layout and settings, never your data'], ['Import a workspace', () => spaceFile.click()]]) add('Workspaces', t, fn, { about, off: any ? '' : need });
+  const T = globalThis.neuroTheme; for (const [k, t] of [['auto', 'Match my computer'], ['dark', 'Dark'], ['light', 'Light']]) add('Theme', t, () => T.setMode(k), { words: 'theme mode', off: T.pick === k ? 'In use' : '' }); for (const [id, t] of [...Object.entries(T.LOOKS), ...T.mine.map((m) => [m.id, m.name])]) add('Theme', t, () => T.choose(id), { words: 'theme color colour', off: T.use === id ? 'In use' : '' }); add('Theme', 'Edit this theme', () => { closeGallery(); themed.editor($('cmd-btn')); }, { words: 'colors text size fonts' });
+  if (any) for (const b of $('export-list').querySelectorAll('button')) add('Export', b.querySelector('b').textContent, () => b.click(), { about: b.querySelector('span').textContent, words: 'export save download csv' });
+  return out;
+}
+const commands = createCommands({ all: everything }); $('cmd-btn').onclick = () => { sheet(); commands.open(); };
+document.addEventListener('keydown', (e) => {
+  const id = keys.find(e); if (!DO[id] || e.defaultPrevented) return; if (id === 'commands') { if (document.querySelector('dialog[open]:not(.cmd), .cover:not([hidden])')) return; e.preventDefault(); closeMenu(); return commands.open(); }
+  if (document.querySelector('dialog[open], .cover:not([hidden]), .pop') || e.target.closest?.('input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=radio]), select, textarea') || document.activeElement?.closest?.('details[open].menu')) return; e.preventDefault(); DO[id]();
+});
+keyWords();
 
 if (innerWidth <= 860) $('set-fmri').open = false;
 // Phones: the side panel ("side") and the menus ("more") open as sheets at the bottom of the screen

@@ -17,11 +17,50 @@ body.wb { font-size: calc(15px * var(--text)); line-height: calc(20px * var(--te
 body:has(.wb-grid:not(.empty)) #export-menu > summary { background: var(--main); border-color: var(--main); color: var(--on-main); font-weight: 600; }
 
 /* ----------------------------------------------------------- page layout */
-.wb-body { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 0; }
-.plain .wb-body { grid-template-columns: minmax(0, 1fr); }
-.plain .wb-side { display: none; }
-.picking .wb-body { grid-template-columns: 248px minmax(0, 1fr) 340px; }
-.plain.picking .wb-body { grid-template-columns: minmax(0, 1fr) 340px; }
+body.wb { --side-w: 248px; --list-w: 340px; }
+.wb-body { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 0; }
+.picking .wb-body { grid-template-columns: var(--side-w) minmax(0, 1fr) var(--list-w); }
+/* People can move the settings and the lists to either side, or hide the settings */
+.wb-main { order: 2; } .wb-side { order: 0; } .gallery, .panel { order: 3; }
+.side-right .wb-side { order: 4; border-right: 0; border-left: 1px solid var(--rule); }
+.lists-left :is(.gallery, .panel) { order: 1; border-left: 0; border-right: 1px solid var(--rule); }
+.side-right .wb-body { grid-template-columns: minmax(0, 1fr) var(--side-w); }
+.side-right.picking .wb-body { grid-template-columns: minmax(0, 1fr) var(--list-w) var(--side-w); }
+.lists-left.picking .wb-body { grid-template-columns: var(--side-w) var(--list-w) minmax(0, 1fr); }
+.lists-left.side-right.picking .wb-body { grid-template-columns: var(--list-w) minmax(0, 1fr) var(--side-w); }
+body:is(.plain, .side-off) .wb-body { grid-template-columns: minmax(0, 1fr); }
+body:is(.plain, .side-off).picking .wb-body { grid-template-columns: minmax(0, 1fr) var(--list-w); }
+body:is(.plain, .side-off).lists-left.picking .wb-body { grid-template-columns: var(--list-w) minmax(0, 1fr); }
+body:is(.plain, .side-off) .wb-side { display: none; }
+.bar-off .wb-foot { display: none; }
+.side-head { display: flex; align-items: center; gap: 2px; margin: -8px -8px -8px 0; cursor: grab; touch-action: none; user-select: none; }
+.side-head span { flex: 1; }
+.side-head button { width: 28px; height: 28px; padding: 6px; border: 0; background: none; color: var(--text-2); border-radius: var(--corner); cursor: pointer; }
+.side-head button:hover { color: var(--ink); background: var(--bar); }
+.side-head svg, #cmd-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; }
+#side-show { position: absolute; left: 16px; top: 16px; z-index: 7; }
+.side-right #side-show { left: auto; right: 16px; }
+#side-show[hidden] { display: none; }
+#cmd-btn { display: flex; align-items: center; gap: 8px; }
+kbd { font: calc(12px * var(--text))/calc(16px * var(--text)) var(--mono); color: var(--text-2); }
+/* The command bar */
+.wb .cmd { padding: 0; width: min(40rem, 94vw); max-height: min(34rem, 80vh); margin-top: 12vh; overflow: hidden; }
+.cmd[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.cmd-head { display: flex; gap: 10px; padding: 12px; border-bottom: 1px solid var(--rule); }
+.cmd-head input { flex: 1; min-width: 0; font: calc(17px * var(--text))/calc(22px * var(--text)) var(--sans); padding: 9px 12px; background: var(--plot); color: var(--ink); border: 1px solid var(--field-edge); border-radius: var(--corner); }
+.cmd-head input::placeholder { color: var(--text-2); opacity: 1; }
+.cmd-list { overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 10px; }
+.cmd-list > small { display: block; padding: 10px 8px 3px; color: var(--text-2); font-size: calc(14px * var(--text)); }
+.cmd-list button { width: 100%; font: inherit; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 7px 8px; border: 1px solid transparent; border-radius: var(--corner); background: none; color: var(--ink); cursor: pointer; }
+.cmd-list button small { grid-row: 2; color: var(--text-2); font-size: calc(14px * var(--text)); line-height: calc(18px * var(--text)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-list button kbd { grid-area: 1 / 2 / span 2; align-self: center; }
+.cmd-list button[aria-selected=true] { background: var(--bar); border-color: var(--ink); }
+.cmd-list button[aria-disabled=true] { color: var(--text-2); cursor: default; }
+.cmd-list p { padding: 14px 8px; }
+.panel .keycap { font: calc(13px * var(--text))/calc(20px * var(--text)) var(--mono); min-width: 92px; padding: 5px 9px; background: var(--plot); color: var(--ink); border: 1px solid var(--field-edge); border-radius: var(--corner); cursor: pointer; }
+.panel .keycap.on { border-color: var(--main); }
+#space-list hr { border: 0; border-top: 1px solid var(--rule); margin: 4px 0; width: 100%; }
+#space-list button[aria-pressed=true] b::before { content: "✓ "; }
 .wb-main { position: relative; min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
 #over { display: contents; }
 
@@ -519,9 +558,8 @@ dialog .side-note { margin: 12px 0 0; }
 @media (min-width: 861px) and (max-width: 1280px) {
   .wb-grid:has(.source) ~ .start { padding-left: 280px; }   /* beside the recordings, not over them */
   .wb-grid:has(.source) ~ .start::before { left: 260px; width: auto; }
-  .wb-body { grid-template-columns: 208px minmax(0, 1fr); }
-  .picking .wb-body { grid-template-columns: 208px minmax(0, 1fr) 300px; }
-  .plain.picking .wb-body { grid-template-columns: minmax(0, 1fr) 300px; }
+  body.wb { --side-w: 208px; --list-w: 300px; }
+  #cmd-btn span { display: none; }
   .wb-head { gap: 12px; }
   .wb-actions .btn { padding-inline: 11px; }
 }
@@ -530,7 +568,9 @@ dialog .side-note { margin: 12px 0 0; }
   .wb-head { flex-wrap: wrap; gap: 8px 10px; padding: 10px 16px; }
   .wb-data { order: 5; flex-basis: 100%; white-space: nowrap; text-overflow: ellipsis; }
   .wb-data:empty { display: none; }
-  .wb-body, .picking .wb-body, .plain.picking .wb-body { grid-template-columns: minmax(0, 1fr); }
+  body.wb.wb .wb-body { grid-template-columns: minmax(0, 1fr); }
+  .side-head, #side-show, #cmd-btn kbd { display: none !important; }
+  .wb-actions > #cmd-btn { display: flex; }
   #more-btn { display: block; margin-left: auto; }
   .only-phone { display: block; }
   /* Modules in one column, as tall as they are on the canvas */

@@ -16,7 +16,8 @@ Each view is a module you can put anywhere:
 - **Move** a module by its title, and resize it from its corner. Drag the background to look around, and pinch or hold Ctrl or ⌘ while scrolling to zoom.
 - **Open the same view twice.** Choose **⋯ → Duplicate**, then give the copy its own neuron, region or electrode. Until you do, it follows the side panel.
 - **Work on several at once.** Hold Shift and click titles, or Shift-drag a box, to line up, space out, group, lock or collapse them.
-- **Undo** with Ctrl+Z or ⌘Z. Other keys: `1` fits everything, `2` fits what's selected, `0` is full size, `C` collapses, `L` locks, `E` enlarges. With a module's grip focused, arrow keys move it and Shift with arrows resizes it.
+- **Search everything** with Ctrl+K or ⌘K: every action, view, module, setting, theme and export. **Shortcuts** (find it there) lists every key and lets you change it. If two clash, it says which one works.
+- **Undo** with Ctrl+Z or ⌘Z. Other keys, unless you change them: `1` fits everything, `2` fits what's selected, `0` is full size, `C` collapses, `L` locks, `E` enlarges. With a module's grip focused, arrow keys move it and Shift with arrows resizes it.
 - **On a phone** modules stack in one column, with settings at the bottom of the screen.
 
 **Cables** show where each module's data comes from. An open recording is a module too, with an output for each kind of data it holds.
@@ -54,6 +55,12 @@ Each view is a module you can put anywhere:
 - It can compare firing rates, one neuron's response to trials, connections, a region's strongest links, links or responses on the 3D brain, regions' responses to events, the EEG after events, the EEG spectrum and the scalp map.
 - **What changed most?** plugs into it and lists the clearest changes first. Click one to choose it in the other views. Changes that could be chance are faint.
 - Two single stretches of time can't separate a real difference from slow drift, so that is never called clear.
+
+**Workspace** keeps several named canvases for each kind of recording, each with its modules, cables, settings and panels.
+
+- **Export** saves one as a small file to share. It holds the layout and settings only: no recording data, file names, folders, or names of trials and events. Titles or notes that look like a file name or a web address are left out, and it tells you.
+- **Import** checks every field. A file with anything unknown, or with code, HTML or a web address in it, is refused with the reason. Nothing in a file is ever run.
+- The settings can sit on either side or be hidden, and so can the lists. Drag **Settings** across, or use the Workspace menu.
 
 **Theme** (on every page) switches between dark, light and matching the computer. In the Workbench it also has eight ready-made themes: Graphite, Amber, Crimson, Ultraviolet, Silver, Copper, Magenta and Yellow. They tint the frame and never the data. Your theme follows you to every page.
 
@@ -190,7 +197,7 @@ These public recordings were opened to test the Workbench. They aren't part of t
 ```
 python/neurobridge/    analysis engine (NumPy, plus h5py for .nwb)
 python/tests/          checks against SciPy, scikit-learn, NetworkX and known answers
-assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), cables.js (what can connect to what), wires.js (drawing and moving cables), runs.js (results kept for each set of settings), choices.js (what each module has chosen), neurons.js, panels.js and event-views.js (views),
+assets/js/wb/          canvas.js, layout.js and menus.js (the canvas), keys.js, commands.js and spaces.js (shortcuts, search and workspaces), cables.js (what can connect to what), wires.js (drawing and moving cables), runs.js (results kept for each set of settings), choices.js (what each module has chosen), neurons.js, panels.js and event-views.js (views),
                        sure.js (the "How sure?" line), spikes-gl.js and brain3d.js (WebGL2), app.js, engine.js
 assets/css/theme.css   every color, font and corner, for eight themes in dark and light
 wasm/pairs.c           spike timing between pairs of neurons, compiled to assets/js/wb/pairs.wasm

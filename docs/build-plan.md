@@ -7,9 +7,9 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 ## Where I am
 
 - **Branch:** `main`
-- **Done:** setup, and items 1 to 3
+- **Done:** setup, and items 1 to 4
 - **Half finished:** nothing
-- **Next step:** start item 4 on the branch `item-4-commands`
+- **Next step:** start item 5 on the branch `item-5-cleanup`
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
@@ -17,7 +17,7 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 - [x] 1. Brain responses to events
 - [x] 2. Compare two conditions
 - [x] 3. Analysis settings and chart styles
-- [ ] 4. Commands and workspaces
+- [x] 4. Commands and workspaces
 - [ ] 5. EEG cleanup
 - [ ] 6. Spikes with brain waves
 - [ ] 7. Simulation lab
@@ -59,6 +59,7 @@ Added as they are made, newest last.
 - 2026-12-31: Fonts load in the background. Before, a stalled font server stopped the whole Workbench from starting.
 - 2026-12-31: Compare is one module that shows ten measures itself, rather than a switch on ten other views. The difference is always B minus A. Connections can only be compared between stretches of time, because a few seconds after each event is too little to work out a connection.
 - 2026-12-31: Settings belong to each module, under ⋯, Settings. Each offers a fixed list of values, so every one inside the tested range was measured or lies between two that were. Values outside it are allowed and show "Rough guide". The 0.05 cutoff itself can't be changed.
+- 2026-12-31: A workspace file leaves out every choice that names something in a recording (neuron, region, trial type, event). Imported workspaces always open as a new one, never over an old one.
 
 ## Left out, and why
 

@@ -1,14 +1,14 @@
 // The canvas: an empty space people add cards to, then move, resize, group and zoom as they like.
 // A card is one view with its own id, place and choices, so the same view can be open twice. The rules for moving things are in layout.js.
-import * as L from './layout.js?v=15';
-import { QUIET, clean, untie } from './choices.js?v=15';
-import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=15';
-import { FREE, SOURCE, below, isSource, isTool, link, recopy, relink, untangle } from './cables.js?v=15';
-import { PORT, PORT_OF } from './choices.js?v=15';
-import { createWires } from './wires.js?v=15';
+import * as L from './layout.js?v=17';
+import { QUIET, clean, untie } from './choices.js?v=17';
+import { ICON, closeMenu, el, menu, menuOpen, phone } from './menus.js?v=17';
+import { FREE, SOURCE, below, isSource, isTool, link, recopy, relink, untangle } from './cables.js?v=17';
+import { PORT, PORT_OF } from './choices.js?v=17';
+import { createWires } from './wires.js?v=17';
 
 const STORE = 'neurobridge.canvas.v2', OLD = 'neurobridge.canvas.v1', SNAP = 'neurobridge.snap', STEPS = [0.2, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2], EDGE = 16;
-const mac = /Mac|iP/.test(navigator.platform), cmd = (k) => (mac ? `⌘${k}` : `Ctrl+${k}`), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
 const localStorageGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage blocked: it still works, just isn't remembered */ } };
@@ -18,7 +18,7 @@ const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage
 // data(), carries(card, kind), used(card), hint(html, e): see wires.js.
 // looks(card): opens the panel for how a card looks.
 // sure(card): how sure we are of its answer: { level, mark, name, say, why }, or null. picks(card): the drop-downs at the top of its menu.
-export function createCanvas({ root, over, say, views, mine, make, changed, openGallery, sure, picks, picture, looks, tunes, sources, data, carries, used, hint }) {
+export function createCanvas({ root, over, say, views, mine, make, changed, openGallery, sure, picks, picture, looks, tunes, keys, sources, data, carries, used, hint }) {
   const cards = new Map(), plane = el('div', { className: 'plane' }), byView = (v) => views.find((q) => q.id === v); root.append(plane);
   let items = [], groups = {}, stack = [], look = { x: EDGE, y: EDGE, z: 1 }, rest = null, key = null, print = null, picked = new Set(), big = null, snapping = localStorageGet(SNAP) !== 'false', busy = false, away = [];   // away: saved cards this recording can't show
   let past = [], future = [], merge = null, wires = null;
@@ -130,13 +130,13 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
   function named(card) { const h = card.sec.querySelector('.vh h2'), t = card.item.set.style?.title || card.q.title; if (h.textContent !== t) h.textContent = h.title = t; if (card.sec.getAttribute('aria-label') === card.name) return; card.sec.setAttribute('aria-label', card.name); for (const [s, w] of [['.grip', (n) => `Move or resize ${n}. Arrow keys move, Shift and arrow keys resize.`], ['.m', (n) => `More for ${n}`], ['.x', (n) => `Remove ${n}`]]) card.sec.querySelector(s)?.setAttribute('aria-label', w(card.name)); }
   let queued = false; const soonWires = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; wires.update(); }); };
   const connections = (c, at) => menu({ at, title: `${c.name}: connections`, items: () => wires.sources(c) });
-  const sourceMenu = (c) => { const i = c.item; return [{ t: i.shut ? 'Open it up' : 'Collapse to its title', k: 'C', do: () => flag([c.id], 'shut') }, ...(phone() ? [] : [{ t: i.locked ? 'Unlock' : 'Lock in place', k: 'L', do: () => flag([c.id], 'locked') }, { t: 'Bring to front', do: () => front(c.id) }]), '-', { note: 'This is the recording you opened. It stays while the file is open. Use “Data” to open another.' }]; };
+  const sourceMenu = (c) => { const i = c.item; return [{ t: i.shut ? 'Open it up' : 'Collapse to its title', k: keys.label('shut'), do: () => flag([c.id], 'shut') }, ...(phone() ? [] : [{ t: i.locked ? 'Unlock' : 'Lock in place', k: keys.label('lock'), do: () => flag([c.id], 'locked') }, { t: 'Bring to front', do: () => front(c.id) }]), '-', { note: 'This is the recording you opened. It stays while the file is open. Use “Data” to open another.' }]; };
   function front(id) { const top = Math.max(0, ...items.map((i) => i.z)), i = items.find((k) => k.id === id); if (!i || (i.z === top && items.filter((k) => k.z === top).length === 1)) return; items = items.map((k) => (k.id === id ? { ...k, z: top + 1 } : k)); lay(); soon(); }
   function cardMenu(c) {
     const id = c.id, i = c.item, s = phone(), list = picks(c), order = stacked(), k = order.indexOf(id), swap = (d) => { const before = shot(); [order[k], order[k + d]] = [order[k + d], order[k]]; stack = order; commit(before); c.sec.scrollIntoView({ block: 'nearest' }); };
     return [...list.map((pick) => ({ pick })), ...(list.length && !s ? ['-'] : []), ...(s ? [{ row: [{ t: 'Move up', off: !k, do: () => swap(-1) }, { t: 'Move down', off: k === order.length - 1, do: () => swap(1) }] }, '-'] : []),
-      ...(tunes.has(c) ? [{ t: 'Settings', do: () => tunes.open(c) }] : []), { t: 'Appearance', do: () => looks(c) }, { t: 'Connections', do: () => connections(c, c.sec.querySelector(s ? '.fed' : '.m')) }, { t: 'Duplicate', k: cmd('D'), do: () => copy([id]) }, { t: i.shut ? 'Open it up' : 'Collapse to its title', k: 'C', do: () => flag([id], 'shut') }, ...(s ? [] : [{ t: i.locked ? 'Unlock' : 'Lock in place', k: 'L', do: () => flag([id], 'locked') }]),
-      { t: big === id ? 'Back to its size' : 'Enlarge', k: 'E', do: () => enlarge(id) }, ...(c.v.png ? [{ t: 'Save picture', off: !!i.shut && big !== id, do: () => picture(c) }] : []), '-', ...(s ? [] : [{ t: 'Bring to front', do: () => front(id) }]), { t: 'Remove', k: mac ? 'Delete' : 'Del', do: () => remove([id]) }];
+      ...(tunes.has(c) ? [{ t: 'Settings', k: keys.label('tune'), do: () => tunes.open(c) }] : []), { t: 'Appearance', k: keys.label('look'), do: () => looks(c) }, { t: 'Connections', k: keys.label('links'), do: () => connections(c, c.sec.querySelector(s ? '.fed' : '.m')) }, { t: 'Duplicate', k: keys.label('copy'), do: () => copy([id]) }, { t: i.shut ? 'Open it up' : 'Collapse to its title', k: keys.label('shut'), do: () => flag([id], 'shut') }, ...(s ? [] : [{ t: i.locked ? 'Unlock' : 'Lock in place', k: keys.label('lock'), do: () => flag([id], 'locked') }]),
+      { t: big === id ? 'Back to its size' : 'Enlarge', k: keys.label('big'), do: () => enlarge(id) }, ...(c.v.png ? [{ t: 'Save picture', off: !!i.shut && big !== id, do: () => picture(c) }] : []), '-', ...(s ? [] : [{ t: 'Bring to front', do: () => front(id) }]), { t: 'Remove', k: keys.label('remove'), do: () => remove([id]) }];
   }
 
   // -------------------------------------------------------- what people do
@@ -233,20 +233,25 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
   }, { passive: false });
 
   // ------------------------------------------------------------- keyboard
+  // What each shortcut does to some modules. false: nothing to do it to. keys.js says which keys they are, and people can change them.
+  const sureOf = (ids, fn) => (ids.length ? (fn(), true) : false), ACTS = {
+    undo: () => (undo(), true), redo: () => (redo(), true), copy: (ids) => sureOf(ids, () => copy(ids)), all: () => { picked = new Set(items.map((i) => i.id)); lay(); say(`${picked.size} selected`); return true; },
+    group: (ids) => { const g = sameGroup(ids); if (g) ungroup(g); else if (ids.length > 1) group(ids); else return false; return true; }, big: (ids) => sureOf(big ? [big] : ids, () => enlarge(big || ids[0])), shut: (ids) => sureOf(ids, () => flag(ids, 'shut')), lock: (ids) => sureOf(ids, () => flag(ids, 'locked')), remove: (ids) => sureOf(ids, () => remove(ids)),
+    fit: () => (fit(), true), fitsel: (ids) => sureOf(ids, () => fit(ids)), full: () => (zoom(1), true), in: () => (step(1), true), out: () => (step(-1), true), tidy: () => (tidy(), true),
+    tune: (ids) => { const c = shown.get(ids[0]); return !!c && tunes.has(c) && (tunes.open(c), true); }, look: (ids) => { const c = shown.get(ids[0]); return !!c && (looks(c), true); }, links: (ids) => { const c = shown.get(ids[0]); return !!c && (connections(c, c.sec.querySelector(phone() ? '.fed' : '.m')), true); },
+  };
+  const DRAWING = ['fit', 'fitsel', 'full', 'in', 'out'], FLAT = [...DRAWING, 'all', 'group', 'shut', 'lock', 'remove', 'big', 'tidy'];          // DRAWING: a focused 3D brain uses those keys itself. FLAT: not on a phone
+  const chosenNow = () => { const focus = document.activeElement?.closest?.('.view')?.id.slice(2); return picked.size ? [...picked] : focus ? [focus] : []; };
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || !key || menuOpen() || document.querySelector('dialog[open], .cover:not([hidden])') || e.target.closest?.('input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=radio]), select, textarea')) return;
-    const on = document.activeElement, here = !on?.closest('details[open], .gallery, .panel, .wb-side'), mod = mac ? e.metaKey : e.ctrlKey, k = e.key.toLowerCase(), focus = on?.closest?.('.view')?.id.slice(2), ids = picked.size ? [...picked] : focus ? [focus] : [], act = (fn) => { e.preventDefault(); fn(); };
-    if (mod && k === 'z') return act(e.shiftKey ? redo : undo); if (mod && k === 'y') return act(redo); if (!here || !items.length) return;
-    if (mod && k === 'd') return ids.length && act(() => copy(ids)); if (phone()) return; if (mod && k === 'a') return act(() => { picked = new Set(items.map((i) => i.id)); lay(); say(`${picked.size} selected`); }); if (mod && k === 'g') return act(() => { const g = sameGroup(ids); if (g) ungroup(g); else if (ids.length > 1) group(ids); });
-    if (mod || e.altKey) return; if (k === 'escape') { if (picked.size) { picked = new Set(); lay(); } return; }
-    if (k === 'e' && ids.length) return act(() => enlarge(big || ids[0])); if (big) return;
-    if (on?.tagName !== 'CANVAS') { const z = { 1: () => fit(), 2: () => ids.length && fit(ids), 0: () => zoom(1), '+': () => step(1), '=': () => step(1), '-': () => step(-1) }[k]; if (z) return act(z); if ((on === document.body || on === root) && picked.size && nudge(e, ids)) return; }
-    if (!ids.length) return; const does = { c: () => flag(ids, 'shut'), l: () => flag(ids, 'locked'), delete: () => remove(ids), backspace: () => remove(ids) }[k]; if (does) act(does);
+    const on = document.activeElement, here = !on?.closest('details[open], .gallery, .panel, .wb-side'), id = keys.find(e), ids = chosenNow(); if (['undo', 'redo'].includes(id)) { e.preventDefault(); return void ACTS[id](); } if (!here || !items.length) return;
+    if (e.key === 'Escape') { if (picked.size) { picked = new Set(); lay(); } return; } if (!id || !ACTS[id]) { if (!big && on?.tagName !== 'CANVAS' && (on === document.body || on === root) && picked.size && !e.metaKey && !e.ctrlKey) nudge(e, ids); return; }
+    if ((phone() && FLAT.includes(id)) || (big && id !== 'big' && FLAT.includes(id)) || (DRAWING.includes(id) && on?.tagName === 'CANVAS')) return; if (ACTS[id](ids)) e.preventDefault();
   });
 
   // ---------------------------------------------------- buttons on the canvas
   const button = (html, label, fn, cls = '') => { const b = el('button', { type: 'button', innerHTML: html, title: label, className: cls, onclick: fn }); b.setAttribute('aria-label', label); return b; };
-  const back = button(ICON.undo, `Undo (${cmd('Z')})`, undo), again = button(ICON.redo, `Redo (${mac ? '⇧⌘Z' : 'Ctrl+Y'})`, redo), percent = button('100%', 'Zoom', () => menu({ at: percent, title: 'Zoom', wide: 220, items: () => [{ t: 'Fit everything', k: '1', do: () => fit() }, { t: 'Fit what’s selected', k: '2', off: !picked.size, do: () => fit([...picked]) }, '-', { t: '50%', do: () => zoom(0.5) }, { t: '100%', k: '0', do: () => zoom(1) }, { t: '200%', do: () => zoom(2) }] }), 'pc');
+  const back = button(ICON.undo, `Undo (${keys.label('undo')})`, undo), again = button(ICON.redo, `Redo (${keys.label('redo')})`, redo), percent = button('100%', 'Zoom', () => menu({ at: percent, title: 'Zoom', wide: 220, items: () => [{ t: 'Fit everything', k: keys.label('fit'), do: () => fit() }, { t: 'Fit what’s selected', k: keys.label('fitsel'), off: !picked.size, do: () => fit([...picked]) }, '-', { t: '50%', do: () => zoom(0.5) }, { t: '100%', k: keys.label('full'), do: () => zoom(1) }, { t: '200%', do: () => zoom(2) }] }), 'pc');
   const snaps = button('Snap', 'Snap to the dots', () => { snapping = !snapping; write(SNAP, JSON.stringify(snapping)); tools(); }), hides = button('Cables', 'Show or hide cables', () => wires.choose(hides)), left = el('div', { className: 'float left' }, back, again), right = el('div', { className: 'float right' }, button(ICON.minus, 'Zoom out', () => step(-1)), percent, button(ICON.plus, 'Zoom in', () => step(1)), button('Fit', 'Fit everything on the screen', () => fit()), snaps, hides);
   const sameGroup = (ids) => { const g = new Set(ids.map((id) => cards.get(id)?.item.group)); return ids.length && g.size === 1 ? [...g][0] : null; }, chosen = el('div', { className: 'float chosen', hidden: true }); chosen.setAttribute('role', 'toolbar'); chosen.setAttribute('aria-label', 'Selected modules');
   left.setAttribute('role', 'group'); left.setAttribute('aria-label', 'Undo and redo'); right.setAttribute('role', 'group'); right.setAttribute('aria-label', 'Zoom'); over.append(left, right, chosen);
@@ -262,8 +267,17 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
     }
     const q = onScreen(g ? L.frame(items, g) : area(ids)), w = chosen.offsetWidth, h = chosen.offsetHeight, y = q.t - h - 12; chosen.style.left = `${clamp((q.l + q.r) / 2 - w / 2, 8, Math.max(8, root.clientWidth - w - 8))}px`; chosen.style.top = `${y > 8 ? y : clamp(q.b + 12, 8, root.clientHeight - h - 70)}px`;
   }
+  function tidy() { const before = shot(); stack = []; items = L.tidy(items, room() / look.z); commit(before); if (!phone() && !items.every((i) => whole(i.id))) { const b = area(); look = { ...look, x: EDGE - b.x * look.z, y: EDGE - b.y * look.z }; pan(true); } }
   matchMedia('(max-width: 860px)').addEventListener('change', () => { picked = new Set(); closeMenu(); lay(); inOrder(); pan(); wires.update(); }); addEventListener('resize', () => bar());
   wires = createWires({ plane, root, cards, get: () => items, data, carries, used, plug, follow, spot: (m) => { const [x, y] = at(m); return [(x - look.x) / look.z, (y - look.y) / look.z]; }, say, hint, picked: () => picked });
+  // New data: bring back what this person last had open for this kind of recording. A card's own neuron only means something in the recording it was chosen in.
+  function load(kind, which) {
+    [...cards.values()].forEach(drop); past = []; future = []; picked = new Set(); rest = null; key = kind; const known = [...views.map((v) => v.id), ...Object.keys(SOURCE)], here = sources().map((q) => q.id), now = read(STORE)[kind], old = read(OLD)[kind]; let lost = 0;
+    const s = now ? L.restore(now, known) : { items: L.fromGrid(old, known, (room() + 14) / 12, Math.max(84, (innerHeight - 226) / 6) + 14), groups: {}, stack: [], look: null };
+    if (s.print !== which) s.items = s.items.map((i) => { const set = untie(i.set); if (Object.keys(set).length < Object.keys(i.set).length) lost++; return { ...i, set }; });
+    ({ groups, stack } = s); const can = (i) => (isSource(i) ? here.includes(i.view) : byView(i.view).ok()); items = s.items.filter(can); away = s.items.filter((i) => !can(i)); print = which;
+    const miss = here.filter((v) => !items.some((i) => i.view === v)).map((v) => ({ id: v, view: v, x: 0, y: 0, w: L.MIN_W, h: 60 + 60 + 34 * sources().find((q) => q.id === v).rows.length + 20, z: 0, set: {} })); if (miss.length) items = L.beside([...items, ...miss], miss); look = s.look || { x: EDGE, y: EDGE, z: 1 }; items.forEach(build); lay(); inOrder(); pan(); tools(); wires.update(); changed(viewItems().map((i) => i.id)); if (items.length && !phone() && (miss.length && viewItems().length ? !items.every((i) => whole(i.id)) : !items.some((i) => inSight(i.id)))) fit(null, false); if (now || old) save(); return lost;
+  }
   pan(); tools();
 
   return {
@@ -272,14 +286,12 @@ export function createCanvas({ root, over, say, views, mine, make, changed, open
     see(id) { if (phone() || big) return; rest ||= look; last = []; requestAnimationFrame(() => { if (id ? cards.has(id) : items.length) id ? show([id]) : items.every((i) => whole(i.id)) || fit(null, false); }); }, choose, restyle, did, get items() { return viewItems(); }, get big() { return big; }, enlarge,
     of: (...ids) => [...shown.values()].filter((c) => ids.includes(c.q.id)), has: (...ids) => [...shown.values()].some((c) => ids.includes(c.q.id)),
     clear() { away = []; remove([...shown.keys()]); },
-    tidy() { const before = shot(); stack = []; items = L.tidy(items, room() / look.z); commit(before); if (!phone() && !items.every((i) => whole(i.id))) { const b = area(); look = { ...look, x: EDGE - b.x * look.z, y: EDGE - b.y * look.z }; pan(true); } },
-    // New data: bring back what this person last had open for this kind of recording. A card's own neuron only means something in the recording it was chosen in.
-    load(kind, which) {
-      [...cards.values()].forEach(drop); past = []; future = []; picked = new Set(); rest = null; key = kind; const known = [...views.map((v) => v.id), ...Object.keys(SOURCE)], here = sources().map((q) => q.id), now = read(STORE)[kind], old = read(OLD)[kind]; let lost = 0;
-      const s = now ? L.restore(now, known) : { items: L.fromGrid(old, known, (room() + 14) / 12, Math.max(84, (innerHeight - 226) / 6) + 14), groups: {}, stack: [], look: null };
-      if (s.print !== which) s.items = s.items.map((i) => { const set = untie(i.set); if (Object.keys(set).length < Object.keys(i.set).length) lost++; return { ...i, set }; });
-      ({ groups, stack } = s); const can = (i) => (isSource(i) ? here.includes(i.view) : byView(i.view).ok()); items = s.items.filter(can); away = s.items.filter((i) => !can(i)); print = which;
-      const miss = here.filter((v) => !items.some((i) => i.view === v)).map((v) => ({ id: v, view: v, x: 0, y: 0, w: L.MIN_W, h: 60 + 60 + 34 * sources().find((q) => q.id === v).rows.length + 20, z: 0, set: {} })); if (miss.length) items = L.beside([...items, ...miss], miss); look = s.look || { x: EDGE, y: EDGE, z: 1 }; items.forEach(build); lay(); inOrder(); pan(); tools(); wires.update(); changed(viewItems().map((i) => i.id)); if (items.length && !phone() && (miss.length && viewItems().length ? !items.every((i) => whole(i.id)) : !items.some((i) => inSight(i.id)))) fit(null, false); if (now || old) save(); return lost;
-    },
+    tidy, relabel() { for (const [b, id, t] of [[back, 'undo', 'Undo'], [again, 'redo', 'Redo']]) { const k = keys.label(id); b.title = k ? `${t} (${k})` : t; b.setAttribute('aria-label', b.title); } },
+    // For the command bar and workspaces. go: brings a module into sight and gives it the focus
+    act: (id, ids) => ACTS[id]?.(ids || chosenNow()) || false, chosen: chosenNow, go(id) { const c = shown.get(id); if (!c) return; front(id); show([id]); if (phone()) c.sec.scrollIntoView({ block: 'nearest' }); (c.sec.querySelector(phone() ? '.m' : '.grip')).focus({ preventScroll: true }); },
+    get kind() { return key; }, get saved() { return key ? { items: [...items, ...away], groups, stack, look, print } : null; },
+    // Another workspace: its layout takes this one's place in storage, and is opened from there
+    swap(layout) { if (!key) return 0; const kind = key, which = print; clearTimeout(timer); write(STORE, JSON.stringify({ ...read(STORE), [kind]: layout || { items: [], groups: {}, stack: [], look: null, print: which } })); return load(kind, which); },
+    load,
   };
 }
