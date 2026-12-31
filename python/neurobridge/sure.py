@@ -19,11 +19,11 @@ def t95(df):
 
 
 def t_above(t, df):
-    """Chance of a Student's t at least this large."""
-    a = np.linspace(0, 1, 2001)
+    """Chance of a Student's t at least this large. df may be one number, or one for each t."""
+    a, df = np.linspace(0, 1, 2001), np.asarray(df, float)
     lo = np.arctan(np.asarray(t, float) / np.sqrt(df))[..., None]
-    f = np.cos(lo + (np.pi / 2 - lo) * a) ** (df - 1)
-    g = np.cos(-np.pi / 2 + np.pi * a) ** (df - 1)
+    f = np.cos(lo + (np.pi / 2 - lo) * a) ** (df[..., None] - 1)
+    g = np.cos(-np.pi / 2 + np.pi * a) ** (df[..., None] - 1)
     area = lambda y: (y.sum(-1) - (y[..., 0] + y[..., -1]) / 2) / 2000
     return area(f) * (np.pi / 2 - lo[..., 0]) / (area(g) * np.pi)
 
