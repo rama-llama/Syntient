@@ -2,6 +2,7 @@
 import csv
 import gzip
 import io
+import re
 import struct
 import numpy as np
 
@@ -181,6 +182,19 @@ def _annotations(body, where, dur, gaps, notes):
     if lost:
         notes.append(f"{lost} event{'s' if lost > 1 else ''} fell outside the recorded time and {'were' if lost > 1 else 'was'} left out.")
     return sorted(out)
+
+
+def read_labels(raw):
+    """An atlas's names in the usual plain form, with no header: number, name, then a color (red, green, blue, and sometimes alpha). Or None."""
+    out = {}
+    for line in raw[:2_000_000].decode("utf-8-sig", "replace").splitlines():
+        q = line.split()
+        if not q or q[0].startswith("#"):
+            continue
+        if len(q) not in (5, 6) or not all(v.isdigit() for v in (q[0], *q[2:])) or max(map(int, q[2:])) > 255 or re.fullmatch(r"[\d.+-]+", q[1]):
+            return None
+        out[int(q[0])] = q[1]
+    return out or None
 
 
 def read_table(raw):

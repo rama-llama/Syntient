@@ -62,7 +62,9 @@ def from_annotations(found):
 def groupings(tables):
     """Ways to sort events into kinds. The column BIDS uses for it goes first."""
     out = neurons.groupings(dict(trials=tables))
-    first = lambda g: 0 if g["id"].split("/", 1)[1].lower() in ("trial_type", "kind") else 1
+    # A list too short to use goes last, such as the one marker many EEG files start with
+    few = lambda g: int(np.isfinite(tables[g["id"].split("/", 1)[0]]["start_time"]).sum()) < neurons._FEW
+    first = lambda g: (few(g), g["id"].split("/", 1)[1].lower() not in ("trial_type", "kind"))
     return [dict(g, label=g["label"].replace("all together", "all events together")) for g in sorted(out, key=first)]
 
 
