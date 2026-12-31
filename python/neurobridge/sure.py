@@ -89,7 +89,7 @@ def rates(units, duration):
     return np.maximum(c.mean(1) - w, 0), c.mean(1) + w
 
 
-def rate_curve(s, duration):
+def rate_curve(s, duration, smooth=0.5):
     """The smoothed firing rate that the page draws, with 95% limits at each moment.
 
     Spikes in one smoothing window are treated as a random count, made wider or
@@ -99,7 +99,7 @@ def rate_curve(s, duration):
     n = int(min(1200, max(60, round(duration / 0.25))))
     step = duration / n
     c = np.bincount(np.minimum((s / step).astype(int), n - 1), minlength=n).astype(float)
-    sd = max(1.0, 0.5 / step)
+    sd = max(1.0, smooth / step)
     k = np.exp(-0.5 * (np.arange(-int(np.ceil(3 * sd)), int(np.ceil(3 * sd)) + 1) / sd) ** 2)
     r = len(k) // 2
     f = lambda x, w: np.convolve(x, w)[r:r + n]
@@ -113,12 +113,12 @@ def rate_curve(s, duration):
     return dict(step=step, y=y / step, lo=np.maximum(y - 1.96 * se, 0) / step, hi=(y + 1.96 * se) / step)
 
 
-def drift(s, duration, rng, reps=1000):
+def drift(s, duration, rng, reps=1000, piece=10.0):
     """Does the rate change over the recording by more than its moment-to-moment noise?
 
     Compares long stretches with the short pieces they're made of, and shuffles the pieces to see what chance gives.
     """
-    piece = max(10.0, duration / 200)     # long enough that a neuron's quick ups and downs average out
+    piece = max(piece, duration / 200)     # long enough that a neuron's quick ups and downs average out
     groups = int(min(duration // (5 * piece), 12))
     if groups < 3:
         return None
@@ -161,8 +161,8 @@ def delay_bars(s, duration, step, half):
     return dict(lo=both(a), hi=both(z))
 
 
-def rhythm(s, duration, window=0.5):
-    """Does the neuron fire in a rhythm between 6 and 70 Hz?"""
+def rhythm(s, duration, window=0.5, slowest=6.0, fastest=70.0, least=0.03):
+    """Does the neuron fire in a rhythm, between 6 and 70 Hz unless told otherwise?"""
     n = int(window * 1000)
     m = int(duration / window)
     e = blocks(m, least=4)
@@ -172,15 +172,15 @@ def rhythm(s, duration, window=0.5):
     w = 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(n) / n)
     p = np.abs(np.fft.rfft((x - x.mean(1, keepdims=True)) * w, axis=1)) ** 2
     f = np.fft.rfftfreq(n, 1e-3)
-    keep = (f > 0) & (f <= 100)
+    keep = (f > 0) & (f <= max(100, 1.45 * fastest))
     q = np.stack([p[a:z, keep].mean(0) for a, z in zip(e[:-1], e[1:])])
-    r = bump(q, f[keep], np.arange(6.0, 71.0, 2.0), least=0.03)     # stricter misses real rhythms, looser mistakes bursts for them
+    r = bump(q, f[keep], np.arange(slowest, fastest + 1, 2.0), least=least)     # stricter misses real rhythms, looser mistakes bursts for them
     return {k: float(v) for k, v in r.items()}
 
 
-def change_with_trials(s, ev, only=None):
+def change_with_trials(s, ev, only=None, before=0.5):
     """Rate during trials minus the rate just before them, trial by trial. only: one kind of trial, by number."""
-    pre = np.minimum(0.5, np.maximum(np.r_[ev["start"][0], ev["start"][1:] - ev["stop"][:-1]], 0))
+    pre = np.minimum(before, np.maximum(np.r_[ev["start"][0], ev["start"][1:] - ev["stop"][:-1]], 0))
     ok = pre > 0.05
     if only is not None:
         ok = ok & (ev["cond"] == only)
@@ -227,8 +227,9 @@ def spike_width(u, rng, reps=300):
     return dict(value=v, lo=float(max(min(lo, v) - one, 0)), hi=float(max(hi, v) + one), sample=one)
 
 
-def neuron(rec, unit, group=None):
-    """Everything the page says about how sure it is of one neuron."""
+def neuron(rec, unit, group=None, tune=None):
+    """Everything the page says about how sure it is of one neuron. tune: settings someone changed (see tune.js)."""
+    q = {**dict(smooth=0.5, piece=10.0, slowest=6.0, fastest=70.0, least=3.0, before=0.5, refractory=1e3 * neurons.REFRACTORY), **(tune or {})}
     u, T = rec["units"][unit], rec["duration"]
     s, rng = u["spikes"], np.random.default_rng(unit)
     if len(s) < 20:       # only in a short stretch of time: files with so few are never opened
@@ -241,10 +242,10 @@ def neuron(rec, unit, group=None):
         half = 1.96 * u["wave_sd"][k] / np.sqrt(len(s))
         peak = dict(value=float(u["wave"][k]), lo=float(u["wave"][k] - half), hi=float(u["wave"][k] + half),
                     noise=float(abs(u["wave"][k]) / max(u["wave_sd"][k], 1e-9)))
-    return dict(unit=unit, spikes=len(s), rate=dict(value=len(s) / T, lo=float(lo[0]), hi=float(hi[0])), curve=rate_curve(s, T), drift=drift(s, T, rng),
-                short=share(int((np.diff(s) < neurons.REFRACTORY).sum()), len(s) - 1), gaps=gap_bars(s, T),
-                delays={"50": delay_bars(s, T, 1e-3, 50), "500": delay_bars(s, T, 5e-3, 100)}, rhythm=rhythm(s, T),
-                change=change_with_trials(s, ev) if ev else None, change_by=[change_with_trials(s, ev, i) for i in range(len(ev["labels"]))] if ev else None, favourite=favourite(s, ev, rng) if ev else None, peak=peak, width=spike_width(u, rng))
+    return dict(unit=unit, spikes=len(s), rate=dict(value=len(s) / T, lo=float(lo[0]), hi=float(hi[0])), curve=rate_curve(s, T, q["smooth"]), drift=drift(s, T, rng, piece=q["piece"]),
+                short=share(int((np.diff(s) < q["refractory"] / 1e3).sum()), len(s) - 1), gaps=gap_bars(s, T),
+                delays={"50": delay_bars(s, T, 1e-3, 50), "500": delay_bars(s, T, 5e-3, 100)}, rhythm=rhythm(s, T, slowest=q["slowest"], fastest=q["fastest"], least=q["least"] / 100),
+                change=change_with_trials(s, ev, before=q["before"]) if ev else None, change_by=[change_with_trials(s, ev, i, q["before"]) for i in range(len(ev["labels"]))] if ev else None, favourite=favourite(s, ev, rng) if ev else None, peak=peak, width=spike_width(u, rng))
 
 
 def together(z, rng, reps=300):
@@ -346,7 +347,7 @@ def network(z, basis, kind, density, neff, net, detected, seed=0):
 
 
 # ------------------------------------------------------------------------ EEG
-def spectrum(x, fs, bands, seconds=4.0, passed=None):
+def spectrum(x, fs, bands, seconds=4.0, passed=None, least=0.05):
     """Limits for every electrode's power spectrum, and whether each rhythm stands out as a peak.
 
     passed: the range a filter let through. A filter makes a bump out of anything, so a frequency is only
@@ -372,7 +373,7 @@ def spectrum(x, fs, bands, seconds=4.0, passed=None):
         if passed:
             edge, reach = slope(passed[0]) / 2 + 2 / seconds, 1.35 * np.exp(0.12)       # half a slope, the blur of a short look, and how far each comparison reaches
             at = at[(at / reach >= passed[0] + edge) & (at * reach <= passed[1] - edge)]
-        peaks.append(bump(p, f, at) if len(at) else None)
+        peaks.append(bump(p, f, at, least=least) if len(at) else None)
     tried = sum(1 for q in peaks if q)
     return dict(low=np.exp(-half), high=np.exp(half), blocks=len(p),
                 peaks=[q and dict(hz=q["hz"], height=q["height"], p=np.minimum(q["p"] * tried, 1)) for q in peaks])

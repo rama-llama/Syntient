@@ -131,13 +131,14 @@ def rates_by_time(rec, spans):
     return np.concatenate(x).astype(float), np.repeat([False, True], [len(v) for v in x])
 
 
-def responses(s, start, stop, c, step=0.02):
-    """One neuron's rate around each trial, smoothed over about 40 ms."""
+def responses(s, start, stop, c, step=0.02, smooth=0.04):
+    """One neuron's rate around each trial, smoothed over about 40 ms unless told otherwise."""
+    step = min(step, smooth)
     length = float(np.median(stop - start))
     pre, post = float(np.clip(0.3 * length, 0.1, 0.5)), min(length * 1.2, 5.0)
     step = max(step, (pre + post) / 300)
     n, _ = neurons.aligned(s, start, pre, post, step)
-    return neurons.smooth(n / step, 2.0)[:, None], (np.arange(n.shape[1]) + 0.5) * step - pre
+    return neurons.smooth(n / step, smooth / step)[:, None], (np.arange(n.shape[1]) + 0.5) * step - pre
 
 
 # --------------------------------------------------------------------- EEG

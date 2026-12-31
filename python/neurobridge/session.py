@@ -8,14 +8,15 @@ from . import compare as versus, connect, events, evoked, glm, layout, model, ne
 BANDS = [("Delta", 1, 4), ("Theta", 4, 8), ("Alpha", 8, 13), ("Beta", 13, 30), ("Gamma", 30, 45)]
 DEFAULTS = dict(lo=0.01, hi=0.1, gsr=False, kind="correlation", density=0.1,
                 eeg_lo=1.0, eeg_hi=40.0, reref=True, offset=0.0, group=None, cut=False, stretch=None,
-                ev_group=None, ev_offset=0.0, ev_win=(-0.5, 1.0), ev_base=(-0.2, 0.0), ev_reject=100.0, motion=True, fcut=False)
+                ev_group=None, ev_offset=0.0, ev_win=(-0.5, 1.0), ev_base=(-0.2, 0.0), ev_reject=100.0, motion=True, fcut=False,
+                look=2.0, psd_s=4.0, drift=128.0)
 # Which settings each part of the analysis rests on. A part is worked out once for each set of them, and kept.
 # cut: everything uses the filtered EEG, not only the recording view. fcut: the scan came through a filter, which only matters to the event model.
 # stretch: [from, to] in seconds, or None for all of it. ev_offset: how many seconds later than written the events really happened.
 _EV = ("ev_group", "ev_offset", "offset", "stretch")
-PARTS = dict(fmri=("lo", "hi", "gsr", "kind", "density", "stretch"), eeg=("eeg_lo", "eeg_hi", "reref", "cut", "offset", "stretch"),
+PARTS = dict(fmri=("lo", "hi", "gsr", "kind", "density", "stretch"), eeg=("eeg_lo", "eeg_hi", "reref", "cut", "offset", "stretch", "look", "psd_s"),
              neu=("group", "stretch"), coupling=("lo", "hi", "gsr", "eeg_lo", "eeg_hi", "reref", "cut", "offset", "stretch"),
-             ev=_EV, erp=_EV + ("ev_win", "ev_base", "ev_reject", "reref", "cut", "eeg_lo", "eeg_hi"), glm=_EV + ("motion", "fcut", "lo", "hi", "gsr"))
+             ev=_EV, erp=_EV + ("ev_win", "ev_base", "ev_reject", "reref", "cut", "eeg_lo", "eeg_hi"), glm=_EV + ("motion", "fcut", "lo", "hi", "gsr", "drift"))
 PAIRS = ("stretch", "ev_win", "ev_base")
 KEEP = 5         # how many of each part to hold on to
 LEFT = 0.5       # a rhythm counts as filtered out when less than this share of its range is left
@@ -523,7 +524,7 @@ class Session:
             if j - i < 8 * fs:
                 raise ValueError("This stretch holds under 8 seconds of EEG, which is too little. Choose a longer one.")
             x, begin = x[:, i:j], a - i / fs
-        f, psd = signal.welch(x, fs)
+        f, psd = signal.welch(x, fs, p["psd_s"])
         keep = (f > 0) & (f <= min(50, fs / 2))
         dur = x.shape[1] / fs
         if self.together:
@@ -533,7 +534,7 @@ class Session:
             step, start = max(1.0, dur / 1200), 0.0
             n = int(dur / step)
         times = start + np.arange(max(n, 1)) * step
-        sf, spec = signal.spectrogram(x, fs, times)
+        sf, spec = signal.spectrogram(x, fs, times, p["look"])
         df = sf[1] - sf[0]
         bands = [b for b in BANDS if b[1] < fs / 2 - 1]
         power = np.stack([spec[:, :, (sf >= lo) & (sf < hi)].sum(-1) * df for _, lo, hi in bands])
@@ -643,7 +644,7 @@ class Session:
         # Events before a stretch still echo in its first images, so all of them go into the model
         ev = self._part("ev", p)
         every = self._everything(p, ev)
-        how = dict(move=self.motion["x"] if self.motion and p["motion"] else None, first=first, last=last, **(dict(lo=p["lo"], hi=p["hi"], gsr=p["gsr"]) if p["fcut"] else {}))
+        how = dict(move=self.motion["x"] if self.motion and p["motion"] else None, first=first, last=last, drift=p["drift"], **(dict(lo=p["lo"], hi=p["hi"], gsr=p["gsr"]) if p["fcut"] else {}))
         r = glm.regions(f["ts"], f["tr"], every, **how)
         return dict(out=dict(r, labels=every["labels"], count=ev.out["count"], motion=how["move"] is not None), group=ev.group, ev=every, how=how)
 
@@ -657,7 +658,7 @@ class Session:
         return dict(ev.ev, start=whole["start"][keep], stop=whole["stop"][keep], cond=np.array([at[whole["labels"][c]] for c in whole["cond"][keep]], int))
 
     # ------------------------------------------------------------- on request
-    def erp_sure(self, cond, settings=None):
+    def erp_sure(self, cond, settings=None, form=0.01):
         """Where and when does the response to one kind of event really differ from the moment before it?"""
         q = self._part("erp", self._used(settings))
         e = q.trials["e"][q.trials["cond"] == cond]
@@ -666,21 +667,21 @@ class Session:
         e, t = evoked.coarser(e, q.trials["t"], self.eeg["fs"])
         after = t > 0
         tries = int((q.trials["kept"] >= evoked.LEAST).sum())
-        r = evoked.differs_from_zero(e[..., after], evoked.neighbours(self.eeg["unit"], self.eeg["placed"]), tries=tries)
+        r = evoked.differs_from_zero(e[..., after], evoked.neighbours(self.eeg["unit"], self.eeg["placed"]), tries=tries, form=form)
         return dict(r, times=t[after], trials=len(e), tries=tries, base=q.base is not None)
 
-    def erp_power(self, elec, cond, settings=None):
+    def erp_power(self, elec, cond, settings=None, form=0.01, times=1.0):
         """How each rhythm at one electrode changes after one kind of event."""
         q, fs = self._part("erp", self._used(settings)), self.eeg["fs"]
         at = q.at[q.trials["cond"] == cond]
         f = evoked.speeds(fs, q.win)
-        if elec not in q.looks:
-            q.looks[elec] = evoked.power(q.x[elec], fs, f)
+        if (elec, times) not in q.looks:
+            q.looks[elec, times] = evoked.power(q.x[elec], fs, f, times)
         base = (q.win[0], min(q.base[1], 0.0) if q.base else 0.0)
         if len(at) < evoked.LEAST:
             return dict(few=True, trials=len(at))
         tries = int((q.trials["kept"] >= evoked.LEAST).sum())
-        r, e, t = evoked.differs_from_any_moment(q.looks[elec], at, q.win, base, tries=tries)
+        r, e, t = evoked.differs_from_any_moment(q.looks[elec, times], at, q.win, base, tries=tries, form=form)
         return dict(r, change=e.mean(0), f=f, all_times=t, times=t[t > 1e-9], trials=len(e), tries=tries, base=base)
 
     def glm_shape(self, region, settings=None):
@@ -701,8 +702,8 @@ class Session:
         return neurons.population_path(self._rec(group, stretch), group)
 
     # How sure are we? See sure.py. settings: which set of results it's about. Left out, it's the last analysis.
-    def neuron_sure(self, unit, group=None, stretch=None):
-        return sure.neuron(self._rec(group, stretch), unit, group)
+    def neuron_sure(self, unit, group=None, stretch=None, tune=None):
+        return sure.neuron(self._rec(group, stretch), unit, group, tune)
 
     def population_sure(self, settings=None):
         return dict(together=sure.together(self._part("neu", self._used(settings)).out["pop"], np.random.default_rng(0)))
@@ -712,11 +713,11 @@ class Session:
         q = self._part("fmri", p)
         return sure.network(q.bold, q.basis, p["kind"], p["density"], q.out["neff"], q.out["net"], q.out["detected"])
 
-    def eeg_sure(self, settings=None):
+    def eeg_sure(self, settings=None, least=5.0):
         p = self._used(settings)
         q = self._part("eeg", p)
         bands = [(b["name"], b["lo"], b["hi"]) for b in q.out["bands"]]
-        return dict(spectrum=sure.spectrum(q.ref, self.eeg["fs"], bands, passed=(p["eeg_lo"], p["eeg_hi"]) if p["cut"] else None),
+        return dict(spectrum=sure.spectrum(q.ref, self.eeg["fs"], bands, p["psd_s"], least=least / 100, passed=(p["eeg_lo"], p["eeg_hi"]) if p["cut"] else None),
                     change=sure.comes_and_goes(q.spec, q.sf, bands), strongest=sure.strongest(q.power))
 
     def eeg_window(self, start, seconds=10.0, settings=None):
@@ -734,7 +735,7 @@ class Session:
         return dict(fc=connect.corr(z[:, i:i + w]), start=t0 + i * tr, end=t0 + min(i + w, z.shape[1]) * tr)
 
     # --------------------------------------------------------------- compare
-    def compare(self, what, a, b, unit=0, ev=None, settings=None):
+    def compare(self, what, a, b, unit=0, ev=None, settings=None, form=0.01, smooth=40.0):
         """Is B different from A? a, b: ["type", a kind of trial], ["event", a kind of event] or ["time", from, to].
 
         what: rate (every neuron), response (one neuron), links (fMRI connections), active (fMRI response to events),
@@ -751,7 +752,7 @@ class Session:
         if kind not in can[what]:
             words = dict(type="two trial types", event="two kinds of event", time="two stretches of time")
             raise ValueError(f"This can’t be compared between {words[kind]}. Use {' or '.join(words[k] for k in can[what])} instead.")
-        out = getattr(self, "_versus_" + ("eeg" if what in ("spectrum", "bands") else what))(p, a, b, spans, what=what, unit=unit, ev=ev)
+        out = getattr(self, "_versus_" + ("eeg" if what in ("spectrum", "bands") else what))(p, a, b, spans, what=what, unit=unit, ev=ev, form=form, smooth=smooth / 1e3)
         n = out.pop("n")
         q = dict(out, what=what, kind=kind, n=n, one=kind == "time", warn=versus.warnings(*n, out.pop("of", "trials"), spans))
         q.pop("of", None)
@@ -772,7 +773,7 @@ class Session:
         r = versus.rows(x, c, runs=False if spans else None)
         return dict(r, rank=_rank(r), n=(int((~c).sum()), int(c.sum())))
 
-    def _versus_response(self, p, a, b, spans, unit=0, **_):
+    def _versus_response(self, p, a, b, spans, unit=0, form=0.01, smooth=0.04, **_):
         ev, s = neurons.events(self.neu, p["group"]), self.neu["units"][unit]["spikes"]
         if spans:
             k = [(ev["start"] >= q[0]) & (ev["stop"] <= q[1]) for q in spans]
@@ -783,8 +784,8 @@ class Session:
         c = c[keep]
         if min(c.sum(), (~c).sum()) < versus.LEAST:
             raise ValueError("Fewer than 5 trials on one side. Choose longer stretches.")
-        x, t = versus.responses(s, ev["start"][keep], ev["stop"][keep], c)
-        r = versus.maps(x, c, np.zeros((0, 2), int), runs=False if spans else None)
+        x, t = versus.responses(s, ev["start"][keep], ev["stop"][keep], c, smooth=smooth)
+        r = versus.maps(x, c, np.zeros((0, 2), int), form=form, runs=False if spans else None)
         return dict(r, x=t, rank=None, n=(int((~c).sum()), int(c.sum())))
 
     def _versus_links(self, p, a, b, spans, **_):
@@ -804,7 +805,7 @@ class Session:
         r = versus.activation(self.fmri["ts"], self.fmri["tr"], q.ev, i, j, **q.how)
         return dict(r, rank=_rank(r), n=(int(q.out["count"][i]), int(q.out["count"][j])), of="events")
 
-    def _versus_eeg(self, p, a, b, spans, what, **_):
+    def _versus_eeg(self, p, a, b, spans, what, form=0.01, **_):
         fs, by = self.eeg["fs"], p["offset"] if self.together else 0.0
         if spans:
             x = self.eeg["x"] - self.eeg["x"].mean(0) if p["reref"] else self.eeg["x"]
@@ -832,10 +833,10 @@ class Session:
             rank.update(i=rank["i"] % nc, j=rank["i"] // nc)
             shape = lambda v: v.reshape(len(every), nc) if isinstance(v, np.ndarray) and v.size == nc * len(every) else v
             return dict({k: shape(v) for k, v in r.items()}, rank=rank, n=n, of=of)
-        r = versus.maps(versus.decibels(pw), c, evoked.neighbours(self.eeg["unit"], self.eeg["placed"]), runs=runs)
+        r = versus.maps(versus.decibels(pw), c, evoked.neighbours(self.eeg["unit"], self.eeg["placed"]), form=form, runs=runs)
         return dict(r, x=f, rank=_peaks(r), n=n, of=of)
 
-    def _versus_erp(self, p, a, b, spans, ev=None, **_):
+    def _versus_erp(self, p, a, b, spans, ev=None, form=0.01, **_):
         q = self._part("erp", p)
         cond = q.trials["cond"]
         if spans:
@@ -851,7 +852,7 @@ class Session:
             raise ValueError("Fewer than 5 clean events on one side.")
         e, t = evoked.coarser(q.trials["e"][keep], q.trials["t"], self.eeg["fs"])
         after = t > 0
-        r = versus.maps(e[..., after], c, evoked.neighbours(self.eeg["unit"], self.eeg["placed"]), runs=False if spans else None)
+        r = versus.maps(e[..., after], c, evoked.neighbours(self.eeg["unit"], self.eeg["placed"]), form=form, runs=False if spans else None)
         rank = _peaks(r)
         whole = versus.welch(e.reshape(len(e), -1), c)
         r.update({k: v.reshape(e.shape[1:]) for k, v in whole.items()})

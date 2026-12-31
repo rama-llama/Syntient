@@ -174,15 +174,15 @@ def speeds(fs, win, lo=3.0, hi=45.0, n=26):
     return np.geomspace(max(lo, 2.0 / max(win[1], 0.2)), min(hi, 0.4 * fs), n)
 
 
-def waves_in(f):
-    """How many waves each look covers: 3 for slow rhythms, up to 7 for fast ones."""
-    return np.clip(f / 3, 3, 7)
+def waves_in(f, times=1.0):
+    """How many waves each look covers: 3 for slow rhythms, up to 7 for fast ones. times: longer or shorter looks than usual."""
+    return np.clip(f / 3, 3, 7) * times
 
 
 STEP = 0.02        # seconds between looks
 
 
-def power(x, fs, freqs):
+def power(x, fs, freqs, times=1.0):
     """Strength of each frequency through the whole recording, for one electrode, by Morlet wavelets, in decibels.
     x: [samples]. Returns [freqs, looks], one look every STEP seconds."""
     n = len(x)
@@ -192,7 +192,7 @@ def power(x, fs, freqs):
     i = i[i < n]
     out = np.empty((len(freqs), len(i)))
     for k, q in enumerate(freqs):
-        width = q / waves_in(q)                               # in Hz: the wavelet is a bell this wide around q
+        width = q / waves_in(q, times)                               # in Hz: the wavelet is a bell this wide around q
         y = np.fft.ifft(spec * np.exp(-0.5 * ((f - q) / width) ** 2) * 2)[i]
         out[k] = 10 * np.log10(np.maximum(y.real ** 2 + y.imag ** 2, 1e-12))
     return out
