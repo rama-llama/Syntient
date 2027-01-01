@@ -75,6 +75,41 @@ class Reading(unittest.TestCase):
         self.assertIsNone(neurons.read_nwb(with_lfp(nwb(trains(2, 20)), x, 30000.0, where="acquisition/raw")).get("lfp"))
 
 
+class LongRecordings(unittest.TestCase):
+    """Shortcuts for long recordings have to give the same numbers as the plain way."""
+
+    def test_reading_big_blocks(self):
+        x = np.random.default_rng(1).normal(size=(90000, 20)).cumsum(0).astype("f4")
+        got = []
+        for chunks in (None, (1000, 7), (70000, 16)):
+            with h5py.File(io.BytesIO(), "w") as h:
+                g = h.create_group("l")
+                g.create_dataset("data", data=x, chunks=chunks)
+                g.create_dataset("starting_time", data=0.0).attrs["rate"] = 2500.0
+                got.append(lfp.read(g, None, [])["x"])
+        for q in got[1:]:
+            np.testing.assert_array_equal(q, got[0])
+
+    def test_waves_in_pieces(self):
+        x, fs = np.random.default_rng(2).normal(size=3 * lfp.PIECE + 777).cumsum(), 1000.0
+        x -= x.mean()
+        keep = lfp.PIECE
+        for f in (2.0, 9.0, 80.0):
+            a = lfp.looks(x, fs, f, 6.0)
+            lfp.PIECE = 1 << 30                 # so it's done all at once
+            b = lfp.looks(x, fs, f, 6.0)
+            lfp.PIECE = keep
+            self.assertLess(np.abs(a - b).max(), 1e-6 * np.abs(b).max())
+
+    def test_sliding(self):
+        rng = np.random.default_rng(3)
+        z, i, slide = np.exp(1j * rng.uniform(0, 7, 5000)), np.sort(rng.integers(0, 5000, 300)), rng.integers(1, 5000, 40)
+        want = [z[(i + s) % 5000].sum() for s in slide]
+        train = np.conj(np.fft.fft(np.bincount(i, minlength=5000).astype(float)))
+        np.testing.assert_allclose(lfp._slid(z, i, slide, train), want, atol=1e-8)
+        np.testing.assert_allclose(np.fft.ifft(np.fft.fft(z) * train)[slide], want, atol=1e-8)
+
+
 class Measures(unittest.TestCase):
     def test_matches_a_slow_count_of_every_pair(self):
         r = np.random.default_rng(2)

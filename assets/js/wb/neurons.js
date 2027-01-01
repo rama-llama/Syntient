@@ -203,10 +203,15 @@ export const pair = {
 // -------------------------------------------------------- possible links
 const linkc = new Map();
 export const MOST = 300;
+export const WORK = 3e8;          // pairs of spikes within 50 ms of each other. About three seconds' worth
+const below = (t, v) => { let a = 0, b = t.length; while (a < b) { const m = (a + b) >> 1; if (t[m] < v) a = m + 1; else b = m; } return a; };
+const train0 = (us, my) => us.reduce((m, u) => Math.min(m, train(u, my)[0] ?? Infinity), Infinity), stretchOf = (my) => R(my).duration;
 export const linkData = (my) => keep(linkc, R(my).v, () => {
   const r = R(my), busy = [...N().names.keys()].sort((a, b) => r.rate[b] - r.rate[a]).slice(0, MOST).sort((a, b) => a - b), from = new Int32Array(busy.length + 1); busy.forEach((u, i) => { from[i + 1] = from[i] + train(u, my).length; });
-  const all = new Int32Array(from[busy.length]); busy.forEach((u, i) => all.set(train(u, my), from[i])); const p = findLinks(all, from, N().tick).map((q) => ({ ...q, a: busy[q.a], b: busy[q.b] }));
-  return { all: p, twins: p.filter((q) => q.q < 0.05 && q.a < q.b && twin(q.a, q.b)).length, found: p.filter((q) => q.q < 0.05 && !twin(q.a, q.b)).sort((x, y) => x.q - y.q), tested: p.length, units: busy.length };
+  // Very dense recordings would freeze the page for a minute or more, so only as much as fits in a few seconds is used. The module says how much
+  const long = stretchOf(my), part = Math.min(1, WORK / Math.max(1, from[busy.length] ** 2 / long * 0.05)), cut = part < 0.95 ? train0(busy, my) + long * part / N().tick : Infinity, some = busy.map((u) => { const t = train(u, my); return cut === Infinity ? t : t.subarray(0, below(t, cut)); }); some.forEach((t, i) => { from[i + 1] = from[i] + t.length; });
+  const all = new Int32Array(from[busy.length]); some.forEach((t, i) => all.set(t, from[i])); const p = findLinks(all, from, N().tick).map((q) => ({ ...q, a: busy[q.a], b: busy[q.b] }));
+  return { all: p, twins: p.filter((q) => q.q < 0.05 && q.a < q.b && twin(q.a, q.b)).length, found: p.filter((q) => q.q < 0.05 && !twin(q.a, q.b)).sort((x, y) => x.q - y.q), tested: p.length, units: busy.length, used: cut === Infinity ? null : [long * part, long] };
 }, 4);
 export const links = {
   data() { return linkData(this.my); },

@@ -337,6 +337,15 @@ class Parts(unittest.TestCase):
         self.assertAlmostEqual(sum(c["value"] * c["trials"] for c in q["change_by"]) / 160, q["change"]["value"])
 
 
+class Labels(unittest.TestCase):
+    def test_names_without_a_header(self):
+        """Atlas names as Schaefer's and FreeSurfer's files have them: number, name, color. Anything else isn't taken for one."""
+        from neurobridge import readers
+        self.assertEqual(readers.read_labels(b"1\t7Networks_LH_Vis_1\t120\t18\t131\t0\n# note\n2 7Networks_LH_Vis_2 120 18 132 0\n"), {1: "7Networks_LH_Vis_1", 2: "7Networks_LH_Vis_2"})
+        for other in (b"onset\tduration\ttrial_type\n1\t2\tx\n", b"1 2 3 4 5 6\n2 3 4 5 6 7\n", b"1\tA\t300\t0\t0\t0\n", b"", b"0.1 0.2 0.3 0.4 0.5 0.6\n"):
+            self.assertIsNone(readers.read_labels(other))
+
+
 class LocalServer(unittest.TestCase):
     def test_many_requests_at_once(self):
         """The page asks for dozens of files at the same moment, and every one has to arrive."""

@@ -48,6 +48,19 @@ def _place(text):
     return region if layer.upper() in ("N/A", "NA", "") else f"{region}, layer {layer}"
 
 
+def _tallest(u):
+    """Files like the Allen Institute's keep one row for each neuron and electrode. This takes each neuron's tallest. [neurons, samples] or None."""
+    w, end = u["waveform_mean"], u["waveform_mean_index"][()].astype(int)
+    if w.ndim != 2 or not len(end) or end[-1] != len(w):
+        return None
+    out = np.full((len(end), w.shape[1]), np.nan)
+    for k, (a, b) in enumerate(zip(np.r_[0, end[:-1]], end)):
+        if b > a:
+            q = w[a:b].astype(float)
+            out[k] = q[np.nan_to_num(np.ptp(q, axis=1)).argmax()]
+    return out if np.isfinite(out).all() else None
+
+
 def read_nwb(source):
     """source: a path, or the file's bytes. Reads spikes, unit details and trial tables only, so big files are fine."""
     try:
@@ -96,10 +109,14 @@ def read_nwb(source):
             ids = cols.get("id", np.arange(n))
             name = [f"Unit {int(i)}" for i in ids] if getattr(ids, "dtype", np.dtype(object)).kind == "f" else list(ids)
         wave, sd, rate, scale = None, None, None, None
-        if "waveform_mean" in u and len(u["waveform_mean"]) == n:
-            w = u["waveform_mean"]
+        many = _tallest(u) if "waveform_mean_index" in u and len(u["waveform_mean_index"]) == n else None
+        if many is not None or "waveform_mean" in u and len(u["waveform_mean"]) == n:
+            w = u["waveform_mean"] if many is None else many
             if w.ndim in (2, 3) and w.size < 5e7:
-                w, sd = w[()].astype(float), u["waveform_sd"][()].astype(float) if "waveform_sd" in u and u["waveform_sd"].shape == w.shape else None
+                sd = None
+                if many is None:
+                    sd = u["waveform_sd"][()].astype(float) if "waveform_sd" in u and u["waveform_sd"].shape == w.shape else None
+                    w = w[()].astype(float)
                 if w.ndim == 3:   # keep each neuron's largest channel
                     best = np.ptp(w, axis=1).argmax(1)
                     w = w[np.arange(n), :, best]
