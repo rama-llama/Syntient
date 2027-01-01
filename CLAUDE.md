@@ -145,4 +145,4 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 
 ## What's next
 
-All twelve items in `docs/build-plan.md` are built. The testing round on real recordings is done, on the local branch `testing-real-data`, which needs the owner's yes to publish. After that: finishing accounts and the final version on Firebase. Still undecided: whether the pages take the README's new name (Syntient), the support address, and a license for the code.
+All twelve items in `docs/build-plan.md` are built. The testing round on real recordings is done and live. Next: the limits listed at the end of `docs/real-data-tests.md`, and a check by hand in Firefox, Safari and on a phone. After that: finishing accounts and the final version on Firebase. Still undecided: whether the pages take the README's new name (Syntient), the support address, and a license for the code.

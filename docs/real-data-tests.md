@@ -1,6 +1,6 @@
 # Tests on real recordings
 
-Done on 2026-12-31, on the owner's computer. Nothing was published while testing, and no recording is in this repo. To repeat them: `python3 -I test_data/get.py` fetches the data (that folder is ignored by Git), and the scripts are in `tests/real/`.
+Done on 2026-12-31, on the owner's computer. Nothing was published while testing. The fixes went live afterwards, and no recording is in this repo. To repeat them: `python3 -I test_data/get.py` fetches the data (that folder is ignored by Git), and the scripts are in `tests/real/`.
 
 Each part was checked in at least three ways: **known** (an answer the field already knows, or the authors' own labels), **other tool** (independent software), and **made up** (events, labels or timing scrambled, so anything found is a false alarm). The page itself was then used with the same files.
 

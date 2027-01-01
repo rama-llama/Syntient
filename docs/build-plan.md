@@ -6,10 +6,10 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** `testing-real-data`, on the owner's computer only. The owner asked for nothing to be published while testing
-- **Done:** items 1 to 12 (live), and the testing round on real recordings (`docs/real-data-tests.md`)
+- **Branch:** none. Everything is on `main`, live
+- **Done:** items 1 to 12, and the testing round on real recordings (`docs/real-data-tests.md`)
 - **Half finished:** nothing
-- **Next step:** with the owner's yes, merge `testing-real-data` into `main` and check the live page
+- **Next step:** the owner chooses: the limits in `docs/real-data-tests.md`, or accounts
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
@@ -84,7 +84,7 @@ Added as they are made, newest last.
 
 ## Waiting for approval
 
-- Publishing the fixes from the testing round.
+Nothing at the moment.
 
 ## The owner's message
 
