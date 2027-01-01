@@ -68,14 +68,26 @@ def read(g, electrodes, notes):
     m = np.arange(taps) - taps // 2
     low = np.sinc(0.8 * m / q) * np.hamming(taps)
     low /= low.sum()
-    out, piece, half = [], max(int(4e6 // nc), 4 * taps) // q * q, taps // 2
+    out, half = [], taps // 2 if q > 1 else 0
+    # Whole compressed blocks at a time, each unpacked once, and only those that hold a channel in use. Files with blocks of a million
+    # samples took minutes otherwise, because every small read unpacked a whole block again
+    rows, cols = d.chunks if d.ndim == 2 and d.chunks else (d.chunks[0] if d.chunks else 1, nc)
+    piece = max(int(4e6 // nc), 4 * taps)
+    piece = min(max(1, piece // rows) * rows, max(piece, int(2e8 // nc)))
+    parts = [use[use // cols == c] for c in np.unique(use // cols)]
+    tail, at = None, 0                                        # the samples the filter still needs, and where they start
     for a in range(0, keep, piece):
-        lo, hi = max(a - half, 0), min(a + piece + half, keep)
-        x = d[lo:hi] if d.ndim == 1 else d[lo:hi, :][:, use]
-        x = np.nan_to_num(np.asarray(x, np.float32).reshape(hi - lo, -1).T)
+        b = min(a + piece, keep)
+        x = d[a:b][:, None] if d.ndim == 1 else np.concatenate([d[a:b, c[0]:c[-1] + 1][:, c - c[0]] for c in parts], 1)
+        x = np.nan_to_num(np.asarray(x, np.float32).T)
         if q > 1:
-            pad = ((0, 0), (half - (a - lo), max(0, a + piece + half - hi)))
-            x = np.stack([np.convolve(v, low, "valid") for v in np.pad(x, pad, mode="edge")])[:, :min(piece, keep - a)][:, ::q]
+            x = np.pad(x, ((0, 0), (half, 0)), mode="edge") if tail is None else np.concatenate([tail, x], 1)
+            at = -half if tail is None else at
+            if b == keep:
+                x = np.pad(x, ((0, 0), (0, half)), mode="edge")
+            first = -(at + half) % q                          # the first sample out that lands on the new, slower clock
+            tail, at, y_ = x[:, -2 * half:].copy(), at + x.shape[1] - 2 * half, x
+            x = np.stack([np.convolve(v, low, "valid") for v in y_])[:, first::q]
         out.append(x.astype(np.float32))
     x = np.concatenate(out, 1)
     scale = float(d.attrs.get("conversion", 1.0)) * 1e6
@@ -107,12 +119,42 @@ def speeds(fs, seconds, n=26):
     return np.geomspace(max(2.0, 12.0 / seconds), min(100.0, .4 * fs), n)
 
 
-def looks(x, fs, f, waves):
-    """The wave at one frequency: how strong, and where in its cycle, at every moment (complex Morlet wavelet)."""
-    n = len(x)
-    size = 1 << int(np.ceil(np.log2(n + 8 * fs * waves / f)))
-    at = np.fft.fftfreq(size, 1 / fs)
-    return np.fft.ifft(np.fft.fft(x - x.mean(), size) * np.exp(-0.5 * ((at - f) / (f / waves)) ** 2) * 2)[:n]
+PIECE = 1 << 17
+
+
+def looks(x, fs, f, waves, kept=None):
+    """The wave at one frequency: how strong, and where in its cycle, at every moment (complex Morlet wavelet).
+
+    Long recordings are done in overlapping pieces, which gives the same numbers much sooner. kept: a dict that keeps the pieces'
+    spectra from one frequency to the next. Everything below 2 Hz would need longer pieces, and speeds() never asks for it there."""
+    n, reach = len(x), int(np.ceil(6 * fs * waves / (2 * np.pi * f)))          # the wavelet has faded to a hundred-millionth by here
+    bell = lambda size: np.exp(-0.5 * ((np.fft.fftfreq(size, 1 / fs) - f) / (f / waves)) ** 2) * 2
+    if n < 2 * PIECE or 4 * reach > PIECE:
+        size = 1 << int(np.ceil(np.log2(n + 8 * fs * waves / f)))
+        return np.fft.ifft(np.fft.fft(x - x.mean(), size) * bell(size))[:n]
+    kept = {} if kept is None else kept
+    if "pad" not in kept or kept["pad"] < reach:
+        pad = reach
+        step = PIECE - 2 * pad
+        y = np.pad(x - x.mean(), (pad, pad + step))
+        kept.update(pad=pad, parts=[np.fft.fft(y[a:a + PIECE]) for a in range(0, n, step)])
+    pad, g, out = kept["pad"], bell(PIECE), np.empty(n, complex)
+    step = PIECE - 2 * pad
+    for a, q in zip(range(0, n, step), kept["parts"]):
+        out[a:a + step] = np.fft.ifft(q * g)[pad:pad + min(step, n - a)]
+    return out
+
+
+def _slid(z, i, slide, train):
+    """The sum of z at every spike, with all spikes moved along by each slide. By looking them up, or with one big transform if there are many."""
+    n = len(z)
+    if len(i) * len(slide) < 6 * n * np.log2(n):
+        out = np.empty(len(slide), complex)
+        for k, s in enumerate(slide):
+            cut = np.searchsorted(i, n - s)                   # i is in order, so these wrap round to the start
+            out[k] = z[i[:cut] + s].sum() + z[i[cut:] + s - n].sum()
+        return out
+    return np.fft.ifft(np.fft.fft(z) * train)[slide]
 
 
 def follow(spikes, x, fs, seed=0, reps=500, waves=6.0, window=0.25, blocks=20):
@@ -141,12 +183,14 @@ def follow(spikes, x, fs, seed=0, reps=500, waves=6.0, window=0.25, blocks=20):
     ppc, null, phase, lo, hi, turn = np.empty(len(f)), np.empty((reps, len(f))), np.empty(len(f)), np.empty(len(f)), np.empty(len(f)), np.empty(len(f))
     bins = np.empty((len(f), 18), int)
     pair = lambda s, k: (np.abs(s) ** 2 - k) / np.maximum(k * (k - 1), 1)
+    kept, i = {}, np.sort(i)
+    block = np.minimum(i * blocks // n, blocks - 1)
     for k, q in enumerate(f):
-        z = looks(x, fs, q, waves)
+        z = looks(x, fs, q, waves, kept)
         z = z / np.maximum(np.abs(z), 1e-12)
         at = z[i]
         ppc[k], phase[k] = pair(at.sum(), m), np.angle(at.sum())
-        null[:, k] = pair(np.fft.ifft(np.fft.fft(z) * train)[slide], m)
+        null[:, k] = pair(_slid(z, i, slide, train), m)
         # Leave out one twentieth of the recording at a time, to see how much the answer moves
         part = np.bincount(block, at.real, blocks) + 1j * np.bincount(block, at.imag, blocks)
         left = pair(at.sum() - part, m - per)

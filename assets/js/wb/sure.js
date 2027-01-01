@@ -1,18 +1,18 @@
 // How sure are we? One plain answer for every view. The statistics come from python/neurobridge/sure.py;
 // this file turns them into words.
 //   level: yes (the data settle it), no (they don't), none (looked, found nothing), raw (as recorded), set (a filter or a stretch of time: a choice, not a result), rough (no number possible), off (an input it needs has no cable)
-import { ci, clock, num, pval, samples, scalpValues } from './panels.js?v=28';
-import * as U from './neurons.js?v=28';
-import * as W from './model-views.js?v=28';
-import * as X from './event-views.js?v=28';
-import * as C from './compare-view.js?v=28';
-import * as Q from './clean-view.js?v=28';
-import * as L from './lfp-view.js?v=28';
-import * as M from './lab-view.js?v=28';
-import * as O from './own-view.js?v=28';
-import * as D from './learn-view.js?v=28';
-import { TUNE, beyond, say as sayValue, words as tuneWords } from './tune.js?v=28';
-import { result } from './choices.js?v=28';
+import { ci, clock, num, pval, samples, scalpValues } from './panels.js?v=29';
+import * as U from './neurons.js?v=29';
+import * as W from './model-views.js?v=29';
+import * as X from './event-views.js?v=29';
+import * as C from './compare-view.js?v=29';
+import * as Q from './clean-view.js?v=29';
+import * as L from './lfp-view.js?v=29';
+import * as M from './lab-view.js?v=29';
+import * as O from './own-view.js?v=29';
+import * as D from './learn-view.js?v=29';
+import { TUNE, beyond, say as sayValue, words as tuneWords } from './tune.js?v=29';
+import { result } from './choices.js?v=29';
 
 export const LEVEL = { yes: ['✓', 'Clear'], no: ['~', 'Not clear'], none: ['○', 'Nothing found'], raw: ['●', 'As recorded'], set: ['◆', 'Your choice'], rough: ['?', 'Rough guide'], wait: ['…', 'Working it out'], off: ['–', 'Not connected'], own: ['✎', 'Custom, not checked by us'] };
 // S is shared by every card. my is what one card has chosen: its neuron, region, electrode and settings.
@@ -97,7 +97,7 @@ const VERDICT = {
     const a = Math.min(...q.agree), far = q.apart.filter((v) => v > 2).length, n = q.apart.length, steady = a > 0.7;
     return answer(steady && (!n || far === n) ? 'yes' : 'no', !steady ? `Two halves of the trials disagree (r as low as ${num(a)}), so the shape could be noise.` : n ? `${far} of ${n} pairs of paths are clearly apart.` : `Two halves of the trials agree (r = ${num(a)} or better).`, 'The pale tube around each path is where noise alone could move it, about 95% of the time. It comes from comparing two halves of the trials. Two paths count as apart when the distance between them is over twice what noise gives. With nothing planted, distances reached 1.9 times.');
   },
-  pair(my) { if (my.mate < 0 || my.mate === my.unit) return null; if (U.twin(my.unit, my.mate)) return answer('no', 'These may be one neuron listed twice, not two that talk.', 'A large share of their spikes happen at the same moment. That usually means the spike sorting found one neuron twice, or put some of its spikes in both lists. Two real neurons rarely match this closely.'); const d = U.pairTest(my.unit, my.mate, my), yes = d.p < 0.05; return answer(yes ? 'yes' : 'none', yes ? `This timing is unlikely to be chance (p ${pval(d.p)}).` : `Chance explains this (p = ${pval(d.p)}).`, `Spikes were moved at random within ${my.tune('window')} ms windows. 95% of shuffles stay inside the band at every delay at once. This p value is for this pair only: if you look through many pairs, about 1 in 20 will pass by luck, so trust “Possible connections” for searching. ${yes ? 'A third neuron driving both can look the same as a direct link.' : WARN}`); },
+  pair(my) { if (my.mate < 0 || my.mate === my.unit) return null; if (U.twin(my.unit, my.mate) && U.apart(my.unit, my.mate)) return answer('no', 'These fire together because of shared noise, most likely.', 'A large share of their spikes happen at the same moment, but they were recorded too far apart to be one neuron, and real links are slower than this. Electrical noise that reaches every electrode looks like this.'); if (U.twin(my.unit, my.mate)) return answer('no', 'These may be one neuron listed twice, not two that talk.', 'A large share of their spikes happen at the same moment. That usually means the spike sorting found one neuron twice, or put some of its spikes in both lists. Two real neurons rarely match this closely.'); const d = U.pairTest(my.unit, my.mate, my), yes = d.p < 0.05; return answer(yes ? 'yes' : 'none', yes ? `This timing is unlikely to be chance (p ${pval(d.p)}).` : `Chance explains this (p = ${pval(d.p)}).`, `Spikes were moved at random within ${my.tune('window')} ms windows. 95% of shuffles stay inside the band at every delay at once. This p value is for this pair only: if you look through many pairs, about 1 in 20 will pass by luck, so trust “Possible connections” for searching. ${yes ? 'A third neuron driving both can look the same as a direct link.' : WARN}`); },
   links(my) { const d = U.linkData(my), n = d.found.length; return answer(n ? 'yes' : 'none', n ? `${n} of ${d.tested.toLocaleString()} pairs pass after adjusting for testing them all.` : 'No pair passes after adjusting for testing them all.', `About 5% of the links shown are expected to be false. Real links are missed too: in the simulated sample, 4 of the 5 planted links are found. Weak links, and ones that reduce spikes, are the easiest to miss. ${n ? 'A link is a pattern in timing, not proof of a synapse.' : ''}`); },
   gaps(my) { const q = got('neu', my); if (!q) return WAIT; const s = q.short, line = my.tune('limit') / 100, over = s.lo > line, under = s.hi < line; return answer(over || under ? 'yes' : 'no', `${over ? 'Too many short gaps for one neuron' : under ? 'Few enough short gaps for one neuron' : 'Too close to call'}: ${pct(s.value, 2)}, 95% interval ${span(s, 2, 100)}%.`, `The line is ${my.tune('limit')}% of gaps under ${my.tune('refractory')} ms. Shading on the bars is a 95% interval for each, from how much 20 stretches of the recording differ. Passing doesn’t prove it’s one neuron: two quiet neurons mixed together rarely collide.`); },
   rhythm(my) { const q = got('neu', my); if (!q) return WAIT; const r = q.rhythm; if (!r) return answer('rough', 'Too little data to check for a rhythm.', 'At least 100 spikes and 10 seconds are needed.'); const yes = r.p < 0.05; return answer(yes ? 'yes' : 'none', yes ? `A rhythm near ${num(r.hz, 0)} Hz, ${pct(r.height - 1)} above its surroundings (adjusted p ${pval(r.p)}).` : `No rhythm from ${my.tune('slowest')} to ${my.tune('fastest')} Hz stands out.`, `Looks for a peak in how strongly the neuron repeats at each speed, and p is adjusted for every speed tried. It’s strict, so bursts aren’t mistaken for a rhythm: it finds about 6 in 10 of the rhythms planted in the simulated sample. The scorecard’s rhythm check asks a different question, so they can disagree. Shading on the bars is a 95% interval for each. ${yes ? '' : WARN}`); },
@@ -151,7 +151,7 @@ const VERDICT = {
   traces: (my) => answer('raw', 'Voltages as recorded, after filtering.', 'Nothing here is estimated, but blinks, muscles and loose electrodes are recorded too. Subtracting the average of all electrodes, if that’s on, spreads a bad electrode’s noise to the others.'),
   psd(my) {
     const q = got('eeg', my), out = gone(my); if (out) return out; if (!q) return WAIT; if (!q.spectrum) return answer('rough', 'The recording is too short to check.', 'At least 30 seconds are needed.'); const b = q.spectrum.peaks[my.band]; if (!b) return my.settings.cut ? answer('rough', `The filter took out the frequencies beside ${rhythmName(my).toLowerCase()}, so a peak can’t be told from the filter’s own shape.`, 'Any filter makes a bump out of a smooth slope. To check for a rhythm, let through about half as much again on each side of it.') : answer('rough', 'This rhythm is too close to the edge of the recording’s range to check.', '');
-    const p = b.p[my.elec], yes = p < 0.05; return answer(yes ? 'yes' : 'none', yes ? `${rhythmName(my)} stands out at ${lead(my)}: a peak at ${num(b.hz[my.elec], 1)} Hz, ${num(b.height[my.elec], 1)} times its surroundings (adjusted p ${pval(p)}).` : `No ${rhythmName(my).toLowerCase()} peak at ${lead(my)}. The power there is just part of the slope.`, `${clipped(my)}The band is a 95% interval at each frequency, from how much ${q.spectrum.blocks} stretches of the recording differ. A peak has to beat the frequencies a third above and below it. p is adjusted for every frequency tried, but not for looking at every electrode. ${yes ? '' : WARN}`);
+    const p = b.p[my.elec], yes = p < 0.05; return answer(yes ? 'yes' : 'none', yes ? `${rhythmName(my)} stands out at ${lead(my)}: a peak at ${num(b.hz[my.elec], 1)} Hz, ${num(b.height[my.elec], 1)} times its surroundings (adjusted p ${pval(p)}).` : `No clear ${rhythmName(my).toLowerCase()} peak at ${lead(my)}. What’s there could be part of the slope.`, `${clipped(my)}The band is a 95% interval at each frequency, from how much ${q.spectrum.blocks} stretches of the recording differ. A peak has to beat the frequencies a third above and below it. p is adjusted for every frequency tried, but not for looking at every electrode. ${yes ? '' : WARN}`);
   },
 };
 // -------------------------------------------------------- spikes and brain waves

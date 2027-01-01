@@ -1,8 +1,8 @@
 // The 2D views. Each has draw(g, w, h) and optional hover / click.
 // They read the recording, results and time from the shared state S, and what their card has chosen from this.my (see choices.js).
-import { css, rgb, netCss, readTheme, theme, withMaps } from './color.js?v=28';
-import { result } from './choices.js?v=28';
-import { niceTicks } from '../plot.js?v=28';
+import { css, rgb, netCss, readTheme, theme, withMaps } from './color.js?v=29';
+import { result } from './choices.js?v=29';
+import { niceTicks } from '../plot.js?v=29';
 
 let S;
 export function connect(state) { S = state; }

@@ -1,10 +1,10 @@
 // The neuron views. Same shape as panels.js: draw(g, w, h), with optional hover, click and drag.
-import { hex, rgb, theme } from './color.js?v=28';
-import { niceTicks } from '../plot.js?v=28';
-import { BAND, FONT, columns, form, yticks, LINE, ink, marker, rateUnit, upright, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc } from './panels.js?v=28';
-import { result } from './choices.js?v=28';
-import { SpikeArt } from './spikes-gl.js?v=28';
-import { correlogram, jitterTest, findLinks } from './pairs.js?v=28';
+import { hex, rgb, theme } from './color.js?v=29';
+import { niceTicks } from '../plot.js?v=29';
+import { BAND, FONT, columns, form, yticks, LINE, ink, marker, rateUnit, upright, text, line, axes, cursor, raster, timeTicks, timeBox, timeHit, clock, num, pval, esc } from './panels.js?v=29';
+import { result } from './choices.js?v=29';
+import { SpikeArt } from './spikes-gl.js?v=29';
+import { correlogram, jitterTest, findLinks } from './pairs.js?v=29';
 
 // S is the shared state: the recording, the results and the time. What a card has chosen is this.my (see choices.js).
 let S;
@@ -186,6 +186,7 @@ const windowOf = (my) => (my.view === 'pair' ? my.tune('window') : 10);
 export const pairTest = (a, b, my) => keep(pairc, `${R(my).v},${a},${b},${windowOf(my)}`, () => { const q = pairGrid(N(), windowOf(my) / 1e3), f = N().ticks[0], x = q.to(train(a, my), f), y = q.to(train(b, my), f); return { ...jitterTest(x, y, q.step, q.half, q.window, x.length > 30000 ? 200 : 1000, 1, Math.max(1, Math.round(5 / q.ms))), ms: q.ms, half: q.half }; });
 // Is this pair probably one neuron, listed twice? Then its share of matching spikes, or 0
 export const twin = (a, b) => (N().twins || []).find(([x, y]) => (x === a && y === b) || (x === b && y === a))?.[2] || 0;
+export const apart = (a, b) => !!(N().twins || []).find(([x, y]) => (x === a && y === b) || (x === b && y === a))?.[3];        // far from each other, so noise and not one neuron
 export const pair = {
   data() { return pairTest(this.my.unit, this.my.mate, this.my); },
   draw(g, w, h) {
@@ -202,10 +203,15 @@ export const pair = {
 // -------------------------------------------------------- possible links
 const linkc = new Map();
 export const MOST = 300;
+export const WORK = 3e8;          // pairs of spikes within 50 ms of each other. About three seconds' worth
+const below = (t, v) => { let a = 0, b = t.length; while (a < b) { const m = (a + b) >> 1; if (t[m] < v) a = m + 1; else b = m; } return a; };
+const train0 = (us, my) => us.reduce((m, u) => Math.min(m, train(u, my)[0] ?? Infinity), Infinity), stretchOf = (my) => R(my).duration;
 export const linkData = (my) => keep(linkc, R(my).v, () => {
   const r = R(my), busy = [...N().names.keys()].sort((a, b) => r.rate[b] - r.rate[a]).slice(0, MOST).sort((a, b) => a - b), from = new Int32Array(busy.length + 1); busy.forEach((u, i) => { from[i + 1] = from[i] + train(u, my).length; });
-  const all = new Int32Array(from[busy.length]); busy.forEach((u, i) => all.set(train(u, my), from[i])); const p = findLinks(all, from, N().tick).map((q) => ({ ...q, a: busy[q.a], b: busy[q.b] }));
-  return { all: p, twins: p.filter((q) => q.q < 0.05 && q.a < q.b && twin(q.a, q.b)).length, found: p.filter((q) => q.q < 0.05 && !twin(q.a, q.b)).sort((x, y) => x.q - y.q), tested: p.length, units: busy.length };
+  // Very dense recordings would freeze the page for a minute or more, so only as much as fits in a few seconds is used. The module says how much
+  const long = stretchOf(my), part = Math.min(1, WORK / Math.max(1, from[busy.length] ** 2 / long * 0.05)), cut = part < 0.95 ? train0(busy, my) + long * part / N().tick : Infinity, some = busy.map((u) => { const t = train(u, my); return cut === Infinity ? t : t.subarray(0, below(t, cut)); }); some.forEach((t, i) => { from[i + 1] = from[i] + t.length; });
+  const all = new Int32Array(from[busy.length]); some.forEach((t, i) => all.set(t, from[i])); const p = findLinks(all, from, N().tick).map((q) => ({ ...q, a: busy[q.a], b: busy[q.b] }));
+  return { all: p, twins: p.filter((q) => q.q < 0.05 && q.a < q.b && twin(q.a, q.b)).length, found: p.filter((q) => q.q < 0.05 && !twin(q.a, q.b)).sort((x, y) => x.q - y.q), tested: p.length, units: busy.length, used: cut === Infinity ? null : [long * part, long] };
 }, 4);
 export const links = {
   data() { return linkData(this.my); },

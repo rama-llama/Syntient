@@ -177,6 +177,28 @@ class RealFiles(unittest.TestCase):
         early.open([("a.nwb", nwb([x + 20 for x in trains(1, 100, 0.3)], electrodes=False))])     # a quiet neuron, not a late clock
         self.assertFalse(any("shifted" in n for n in early.notes))
 
+    def test_several_shapes_for_each_neuron(self):
+        """As the Allen Institute stores them: one row for each neuron and electrode, with an index. The tallest is the neuron's."""
+        w = np.random.default_rng(0).normal(size=(12, 30))
+        for n in range(3):
+            w[4 * n + n + 1] *= 0
+            w[4 * n + n + 1, 10] = -90.0 - n
+        i = Session().open([("a.nwb", nwb(trains(), dict(waveform_mean=w, waveform_mean_index=np.array([4, 8, 12]))))])["neu"]
+        np.testing.assert_allclose(np.asarray(i["waves"]).min(1), [-90, -91, -92])
+        self.assertEqual(i["wave_unit"], "µV")
+
+    def test_same_moment_near_and_far(self):
+        """Close together that may be one neuron listed twice. Far apart it can't be, so it's noise that reached both."""
+        a, b, c, d = trains(4, rate=8)
+        raw = lambda depth: nwb([a, a + 1e-5, b, c], dict(depth=np.array(depth, float)))
+        near, far = Session(), Session()
+        near.open([("a.nwb", raw([0, 40, 900, 1500]))])
+        far.open([("a.nwb", raw([0, 1400, 900, 1500]))])
+        self.assertEqual([t[:2] + t[3:] for t in near.neu["twins"]], [[0, 1, 0]])
+        self.assertEqual([t[:2] + t[3:] for t in far.neu["twins"]], [[0, 1, 1]])
+        self.assertTrue(any("listed twice" in n for n in near.notes) and not any("far apart" in n for n in near.notes))
+        self.assertTrue(any("can't be one neuron" in n for n in far.notes) and not any("listed twice" in n for n in far.notes))
+
     def test_waveforms_in_volts_with_the_rate_in_a_column(self):
         w = np.zeros((3, 40))
         w[:, 10], w[:, 22] = -8e-5, 3e-5

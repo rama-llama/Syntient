@@ -126,6 +126,18 @@ class Reading(unittest.TestCase):
         self.assertIsNone(events.motion_columns(["x", "y", "z"]))
 
 
+class TooFew(unittest.TestCase):
+    def test_a_lone_marker_isnt_the_first_choice(self):
+        """Many EEG files start with one marker of their own. A table with real events beside it comes first."""
+        s = Session()
+        s.open([("r.edf", edf(np.random.default_rng(0).standard_normal((4, 200 * 60)) * 20, 200, ["Cz", "Pz", "O1", "O2"]))])
+        t = "onset\tduration\ttrial_type\n"
+        s.open([("a_events.tsv", (t + "0\t1\tT0\n").encode())])
+        s.open([("b_events.tsv", (t + "".join(f"{v}\t0.5\t{'xy'[v % 2]}\n" for v in range(3, 55, 3))).encode())])
+        self.assertTrue(s.info()["events"]["groups"][0]["id"].startswith("b_events/"))
+        self.assertEqual(s.analyze()["ev"]["labels"], ["x", "y"])
+
+
 class Clusters(unittest.TestCase):
     def test_clumps_match_scipy(self):
         from scipy import ndimage

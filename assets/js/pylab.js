@@ -1,5 +1,5 @@
 // In-browser Python lab (Pyodide + NumPy). Python only downloads on the first run.
-import { Plot } from './plot.js?v=28';
+import { Plot } from './plot.js?v=29';
 
 const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
 const STORE = 'neurobridge.lif.pycode.v1';

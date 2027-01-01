@@ -1,40 +1,40 @@
-import { startEngine } from './engine.js?v=28';
-import { Brain3D } from './brain3d.js?v=28';
-import * as P from './panels.js?v=28';
-import * as U from './neurons.js?v=28';
-import * as W from './model-views.js?v=28';
-import * as X from './event-views.js?v=28';
-import * as C from './compare-view.js?v=28';
-import * as Q from './clean-view.js?v=28';
-import * as L from './lfp-view.js?v=28';
-import * as M from './lab-view.js?v=28';
-import * as O from './own-view.js?v=28';
-import * as Z from './numbers.js?v=28';
-import * as D from './learn-view.js?v=28';
-import * as J from './tools.js?v=28';
-import { svgContext } from './svg.js?v=28';
-import { zip } from './zip.js?v=28';
-import { connect as explainConnect, explainPanel } from './explain-view.js?v=28';
-import { RUN, STARTERS } from './lab.js?v=28';
-import * as H from './sure.js?v=28';
-import { loadModel } from './model.js?v=28';
-import { loadPairs } from './pairs.js?v=28';
-import { createCanvas } from './canvas.js?v=28';
-import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=28';
-import { KIND, inputs } from './cables.js?v=28';
-import { createRuns } from './runs.js?v=28';
-import { closeMenu, el, phone } from './menus.js?v=28';
-import { SKETCH } from './sketches.js?v=28';
-import { closePanel, panelKind, syncPanel } from './panel.js?v=28';
-import { INK, lookPanel } from './look-panel.js?v=28';
-import { tunePanel } from './tune-panel.js?v=28';
-import * as T_ from './tune.js?v=28';
-import { themes } from './theme-panel.js?v=28';
-import { KEYS, createKeys } from './keys.js?v=28';
-import { openKeys } from './keys-panel.js?v=28';
-import { createCommands } from './commands.js?v=28';
-import * as Y from './spaces.js?v=28';
-import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=28';
+import { startEngine } from './engine.js?v=29';
+import { Brain3D } from './brain3d.js?v=29';
+import * as P from './panels.js?v=29';
+import * as U from './neurons.js?v=29';
+import * as W from './model-views.js?v=29';
+import * as X from './event-views.js?v=29';
+import * as C from './compare-view.js?v=29';
+import * as Q from './clean-view.js?v=29';
+import * as L from './lfp-view.js?v=29';
+import * as M from './lab-view.js?v=29';
+import * as O from './own-view.js?v=29';
+import * as Z from './numbers.js?v=29';
+import * as D from './learn-view.js?v=29';
+import * as J from './tools.js?v=29';
+import { svgContext } from './svg.js?v=29';
+import { zip } from './zip.js?v=29';
+import { connect as explainConnect, explainPanel } from './explain-view.js?v=29';
+import { RUN, STARTERS } from './lab.js?v=29';
+import * as H from './sure.js?v=29';
+import { loadModel } from './model.js?v=29';
+import { loadPairs } from './pairs.js?v=29';
+import { createCanvas } from './canvas.js?v=29';
+import { FILTERS, choices, isTool, partOf, print, result } from './choices.js?v=29';
+import { KIND, inputs } from './cables.js?v=29';
+import { createRuns } from './runs.js?v=29';
+import { closeMenu, el, phone } from './menus.js?v=29';
+import { SKETCH } from './sketches.js?v=29';
+import { closePanel, panelKind, syncPanel } from './panel.js?v=29';
+import { INK, lookPanel } from './look-panel.js?v=29';
+import { tunePanel } from './tune-panel.js?v=29';
+import * as T_ from './tune.js?v=29';
+import { themes } from './theme-panel.js?v=29';
+import { KEYS, createKeys } from './keys.js?v=29';
+import { openKeys } from './keys-panel.js?v=29';
+import { createCommands } from './commands.js?v=29';
+import * as Y from './spaces.js?v=29';
+import { hex, rgb, netRgb, netCss, ramp, theme } from './color.js?v=29';
 
 const $ = (id) => document.getElementById(id);
 const { esc, num, clock } = P;
@@ -277,7 +277,7 @@ function pairFoot(my, p) {
   if (same) return `${Math.round(same * 100)}% of the quieter one’s spikes match the other’s to within half a millisecond.`;
   return d.p < 0.05 ? `${b} fires ${d.more ? 'more' : 'less'} often ${lag ? `${lag} ms ${d.peak > 0 ? 'after' : 'before'}` : 'at the same moment as'} ${a} than chance explains (p ${P.pval(d.p)}).` : `Nothing here that chance can’t explain (p = ${P.pval(d.p)}).`;
 }
-function linksFoot(my) { const d = U.linkData(my), n = d.found.length; return el('span', { className: 'nets', innerHTML: `${n ? '' : 'No links found. '}${swatch('var(--neu)', 'more spikes')}${swatch('var(--fmri)', 'fewer spikes')}<span>${n} of ${d.tested.toLocaleString()} pairs pass, with about 5% of those expected to be false.${d.units < S.info.neu.names.length ? ` Only the ${d.units} busiest neurons were checked.` : ''}${d.twins ? ` ${d.twins === 1 ? 'One pair that looks' : `${d.twins} pairs that look`} like the same neuron twice ${d.twins === 1 ? 'was' : 'were'} left out.` : ''}</span>` }); }
+function linksFoot(my) { const d = U.linkData(my), n = d.found.length; return el('span', { className: 'nets', innerHTML: `${n ? '' : 'No links found. '}${swatch('var(--neu)', 'more spikes')}${swatch('var(--fmri)', 'fewer spikes')}<span>${n} of ${d.tested.toLocaleString()} pairs pass, with about 5% of those expected to be false.${d.units < S.info.neu.names.length ? ` Only the ${d.units} busiest neurons were checked.` : ''}${d.twins ? ` ${d.twins === 1 ? 'One pair' : `${d.twins} pairs`} firing at the very same moment ${d.twins === 1 ? 'was' : 'were'} left out: one neuron listed twice, or shared noise.` : ''}${d.used ? ` There are so many spikes that only the first ${num(d.used[0] / 60, 0)} of ${num(d.used[1] / 60, 0)} minutes were used. Plug in a Time stretch to choose another part.` : ''}</span>` }); }
 function pathFoot(my) { const q = result(my, 'path'); if (!q) return ''; const e = q.explained.map((v) => Math.round(v * 100)), a = q.agree && Math.min(...q.agree); return `Shows ${e.reduce((x, y) => x + y, 0)}% of the pattern. ${a === null ? '' : a > 0.7 ? `Two halves of the trials agree (r = ${num(a)} or better).` : `Two halves of the trials disagree (r as low as ${num(a)}), so don’t trust the shape.`}`; }
 
 function cellsPanel({ my }, body, head) {
@@ -747,7 +747,7 @@ function exportMenu() {
   }
   for (const c of canvas.of('custom')) (S.own.of(c.id).out || []).forEach((o) => o.kind !== 'number' && !S.own.of(c.id).stale && add(`${called(c)}: ${o.name}`, 'Custom, not checked by us (.csv)', async () => save(`custom_${o.name}.csv`, `# Custom, not checked by us. Made by ${called(c)}\n${Z.csv(o)}`.replace(/\r/g, ''), 'text/csv')));
   for (const c of canvas.of('chart')) { const t = !c.my.hold && O.source(c.my); if (t) add(`${called(c)}: numbers`, Z.custom(c.my) ? 'Custom, not checked by us (.csv)' : 'what the chart draws (.csv)', async () => save('chart.csv', `${Z.custom(c.my) ? '# Custom, not checked by us\n' : ''}${Z.csv(t)}`, 'text/csv')); }
-  const said = (k) => `Not yet run. ${k === 'neuron' ? 'Written for' : 'Checked against'} ${J.CHECKED[k].join(' ')}`; if (S.info.eeg) add('For MNE-Python', `EEG, events and a script (.zip). ${said('mne')}`, () => toTool('mne')); if (S.info.fmri) add('For Nilearn', `region signals, events and a script (.zip). ${said('nilearn')}`, () => toTool('nilearn')); if (S.info.lab && !S.info.lab.empty && S.lab.out) { add('For Brian2', `the simulation as a script (.py). ${said('brian2')}`, () => toTool('brian2')); if (J.forNeuron(S.lab.plan)) add('For NEURON', `its Hodgkin-Huxley neurons as a script (.py). ${said('neuron')}`, () => toTool('neuron')); }
+  const said = (k) => `Tried in ${J.CHECKED[k].join(' ')}`; if (S.info.eeg) add('For MNE-Python', `EEG, events and a script (.zip). ${said('mne')}`, () => toTool('mne')); if (S.info.fmri) add('For Nilearn', `region signals, events and a script (.zip). ${said('nilearn')}`, () => toTool('nilearn')); if (S.info.lab && S.lab.out && S.lab.plan?.groups.length) { add('For Brian2', `the simulation as a script (.py). ${said('brian2')}`, () => toTool('brian2')); if (J.forNeuron(S.lab.plan)) add('For NEURON', `its Hodgkin-Huxley neurons as a script (.py). ${said('neuron')}`, () => toTool('neuron')); }
   if (S.info.neu && !S.info.lab?.empty) add('Spikes and trials', 'as plain tables (.zip)', dataFiles);
   const pairs = canvas.of('compare').filter((c) => !c.my.hold && C.got(c.my)); for (const c of pairs) add(pairs.length > 1 ? `${called(c)}: ${C.WHAT[C.what(c.my)].t}` : `Comparison: ${C.WHAT[C.what(c.my)].t}`, `A, B and the difference, with intervals (.csv)`, async () => save(`comparison_${C.what(c.my)}.csv`, C.csv(c.my), 'text/csv'));
   // One pair for each different model on the canvas

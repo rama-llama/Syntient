@@ -1,5 +1,5 @@
-"""Sends work to other tools, and saves pictures as SVG. Run by workbench_e2e.py. The tools themselves aren't installed, so the
-scripts are read and compiled, not run."""
+"""Sends work to other tools, and saves pictures as SVG. Run by workbench_e2e.py. Here the
+scripts are read and compiled. tests/real/ runs them in the tools themselves."""
 import ast
 import io
 import zipfile
@@ -29,7 +29,7 @@ def sending(p, URL):
     # 24. EEG and fMRI: the data arrives whole, and the script carries the choices over
     s = Session(); s.load_sample(); s.analyze(); g = page(); g.goto(URL + "?sample=scan"); g.wait_for_selector(".sets"); add(g, "erp", "waves", "matrix"); plug(g, "erp", "eeg", "waves"); g.fill("#v-waves input >> nth=1", "30"); g.keyboard.press("Tab"); g.wait_for_timeout(100); settled(g)
     f = files(get(g, "For MNE-Python")); assert set(f) == {"neurobridge_mne.py", "neurobridge_eeg.vhdr", "neurobridge_eeg.vmrk", "neurobridge_eeg.eeg", "events.tsv"}; x = np.frombuffer(f["neurobridge_eeg.eeg"], "<f4").reshape(-1, len(s.eeg["names"])).T; np.testing.assert_allclose(x, s.eeg["x"], rtol=1e-6); head = f["neurobridge_eeg.vhdr"].decode(); assert head.startswith("Brain Vision Data Exchange Header File Version 1.0") and f"SamplingInterval={1e6 / s.eeg['fs']:.10g}" in head and "Ch1=" in head
-    code = f["neurobridge_mne.py"].decode(); ast.parse(code); assert "raw.filter(1, 30)" in code and "NOT YET RUN" in code and '"Picture"' in code; rows = f["events.tsv"].decode().splitlines(); assert rows[0] == "onset\tduration\ttrial_type" and len(rows) == 64
+    code = f["neurobridge_mne.py"].decode(); ast.parse(code); assert "raw.filter(1, 30)" in code and "were run in MNE-Python" in code and '"Picture"' in code; rows = f["events.tsv"].decode().splitlines(); assert rows[0] == "onset\tduration\ttrial_type" and len(rows) == 64
     f = files(get(g, "For Nilearn")); ast.parse(f["neurobridge_nilearn.py"].decode()); t = [r.split("\t") for r in f["region_signals.tsv"].decode().splitlines()]; assert t[0] == s.fmri["names"]; np.testing.assert_allclose(np.array(t[1:], float).T, s.fmri["ts"], atol=1e-5); assert len(f["regions.tsv"].decode().splitlines()) == 101
     say("ok  tools: MNE and Nilearn get the whole data and the choices")
 

@@ -88,7 +88,7 @@ Compare, machine learning, Chart, your own modules and the simulation lab are de
 | Brian2 | the simulation lab | a script |
 | NEURON | the lab's Hodgkin-Huxley neurons | a script |
 
-**None of these scripts has been run yet**, because the tools aren't installed where this is built. Every function and argument was checked against the source of MNE 1.13.2, Nilearn 0.14.1 and Brian2 2.11.0. NEURON 9.0.2's own parts are compiled, so those couldn't be checked beyond the examples that come with it. Each script lists what it does differently. **Spikes and trials** saves plain tables, which NeuroBridge opens again. Any module's **⋯ → Save as SVG** gives a picture that stays sharp at any size. The 3D brain and a few others are saved as a picture inside the SVG.
+**They were run in the real tools**: MNE 1.13.2, Nilearn 0.14.1, Brian2 2.11.0 and NEURON 9.0.2, on simulated examples. Firing rates match to within chance and the size of a time step, and connections closely (correlation 0.96 to 0.99). Not every mix of settings was tried. Nilearn calls more regions responding than NeuroBridge does. On real scans with made-up events, its usual noise setting found a false region in a third of runs, and in 95% when events came in blocks, against 3 to 7% here.
 
 **Your own modules.** Add **Your own module** and write a few lines of Python, or start from one of six examples. What goes in becomes ports on its left: spikes, trials, an fMRI or EEG signal, or numbers from another module. What comes out becomes ports on its right. NumPy and Python's own library are there. Errors say which line.
 
@@ -245,7 +245,9 @@ result = s.analyze(lo=0.01, hi=0.1)
 
 ### Tested on
 
-These public recordings were opened to test the Workbench. They aren't part of this project or this site. All are CC BY 4.0, from the [DANDI Archive](https://dandiarchive.org).
+Real EEG, fMRI and neuron recordings, against MNE, Nilearn, SciPy, scikit-learn, Brian2 and NEURON, and with scrambled events: [what was tested, and how it went](docs/real-data-tests.md).
+
+These public recordings of neurons were opened earlier. They aren't part of this project or this site. All are CC BY 4.0, from the [DANDI Archive](https://dandiarchive.org).
 
 - Gao et al. (2022), *A cortico-cerebellar loop for motor planning*, [000007](https://doi.org/10.48324/dandi.000007/0.220126.1903)
 - Economo & Svoboda (2022), *Mouse anterior lateral motor cortex (ALM) in delay response task*, [000006](https://doi.org/10.48324/dandi.000006/0.220126.1855)

@@ -1,13 +1,13 @@
-// Writes scripts for other tools: MNE-Python, Nilearn, Brian2 and NEURON. Pure: it turns settings into text. None of these scripts
-// has been run, because the tools aren't installed where NeuroBridge is built. Every function and argument was checked against the
-// official releases named below. Each script lists what it does differently.
+// Writes scripts for other tools: MNE-Python, Nilearn, Brian2 and NEURON. Pure: it turns settings into text. Each has been run in the
+// version named below, on simulated examples (tests/real/scripts_from_page.py takes them out through the page). Each script lists what
+// it does differently.
 export const CHECKED = { mne: ['MNE-Python', '1.13.2'], nilearn: ['Nilearn', '0.14.1'], brian2: ['Brian2', '2.11.0'], neuron: ['NEURON', '9.0.2'] };
 const q = (s) => JSON.stringify(String(s)), list = (a) => `[${a.map((v) => (typeof v === 'number' ? v : q(v))).join(', ')}]`, id = (n) => String(n).normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(?=\d)/, 'n').slice(0, 40) || 'part', one = (t) => String(t).replace(/[\r\n]+/g, ' ').replace(/"""/g, "'''").replace(/\\/g, '/');
 const top = (tool, what, need, differs) => `"""${one(what)}, in ${CHECKED[tool][0]}.
 
 Written by NeuroBridge (https://github.com/rama-llama/Syntient).
 
-NOT YET RUN. Nobody has run this script yet. ${tool === 'neuron' ? `It was written for NEURON ${CHECKED.neuron[1]}, whose own parts are compiled, so they couldn’t be checked.` : `Its functions were checked against the source of ${CHECKED[tool].join(' ')}.`} Expect to fix something.
+Scripts like this one were run in ${CHECKED[tool].join(' ')}, on simulated examples. Not every mix of settings was tried, and another version may need changes.
 Needs: ${need}
 
 What will differ from NeuroBridge:
@@ -25,7 +25,7 @@ import mne
 
 raw = mne.io.read_raw_brainvision("neurobridge_eeg.vhdr", preload=True)      # as it was opened, in volts
 raw.set_montage("standard_1020", match_case=False, on_missing="warn")
-${m.line && line ? `\n# Power line noise, and its multiples\nraw.notch_filter(np.arange(${line}, raw.info["sfreq"] / 2, ${line}))\n` : ''}${m.bad?.length ? `\n# Rebuild bad electrodes from the others\nraw.info["bads"] = ${list(m.bad)}\nraw.interpolate_bads(reset_bads=True)\n` : ''}${m.drop?.length ? `\n# Take out blinks, heartbeat and the like. Look at the parts, then write their numbers in \`remove\`\nica = mne.preprocessing.ICA(n_components=0.99, random_state=1, max_iter="auto")\nica.fit(raw.copy().filter(1.0, None))\nica.plot_components()\nremove = []\nica.exclude = remove\nica.apply(raw)\n` : ''}${s.reref ? '\n# Average reference\nraw.set_eeg_reference("average")\n' : ''}${cut ? `\n# The filter that was plugged in\nraw.filter(${s.eeg_lo}, ${s.eeg_hi})\n` : ''}${s.stretch ? `\n# Only this stretch of time\nraw.crop(tmin=${s.stretch[0]}, tmax=${s.stretch[1]})\n` : ''}
+${m.line && line ? `\n# Power line noise, and its multiples\nraw.notch_filter(np.arange(${+line.toFixed(3)}, raw.info["sfreq"] / 2, ${+line.toFixed(3)}))\n` : ''}${m.bad?.length ? `\n# Rebuild bad electrodes from the others\nraw.info["bads"] = ${list(m.bad)}\nraw.interpolate_bads(reset_bads=True)\n` : ''}${m.drop?.length ? `\n# Take out blinks, heartbeat and the like. Look at the parts, then write their numbers in \`remove\`\nica = mne.preprocessing.ICA(n_components=0.99, random_state=1, max_iter="auto")\nica.fit(raw.copy().filter(1.0, None))\nica.plot_components()\nremove = []\nica.exclude = remove\nica.apply(raw)\n` : ''}${s.reref ? '\n# Average reference\nraw.set_eeg_reference("average")\n' : ''}${cut ? `\n# The filter that was plugged in\nraw.filter(${s.eeg_lo}, ${s.eeg_hi})\n` : ''}${s.stretch ? `\n# Only this stretch of time\nraw.crop(tmin=${s.stretch[0]}, tmax=${s.stretch[1]})\n` : ''}
 # Power spectrum, in pieces of ${spectrum} seconds
 spectrum = raw.compute_psd(method="welch", fmin=0.5, fmax=min(${Math.min(50, Math.floor(fs / 2))}, raw.info["sfreq"] / 2), n_fft=int(${spectrum} * raw.info["sfreq"]), n_overlap=int(${spectrum / 2} * raw.info["sfreq"]))
 spectrum.plot()
@@ -63,7 +63,7 @@ for kind in kinds:
 
 // ------------------------------------------------------------------ fMRI
 export function nilearn({ title, s, tr, placed, events = null, motion = false, simulated }) {
-  const partial = s.kind === 'partial', d = ['NeuroBridge filters with cosine waves, and this script with a Butterworth filter, so links will be close but not the same.', 'The region signals are the averages NeuroBridge already took. To start from the scan itself, use nilearn.maskers.NiftiLabelsMasker.', ...(s.gsr ? ['The whole-brain average is the average over regions here.'] : []), ...(events ? ['How noisy each slow wave is gets worked out differently: autocorrelation here, cosine waves in NeuroBridge. Intervals and p values will differ a little.', ...(motion ? ['Your head movement file isn’t in here. Add its columns to the design with add_regs.'] : [])] : []), ...(placed ? [] : ['The places of the regions are only a guess, so the picture of the brain is too.'])];
+  const partial = s.kind === 'partial', d = ['NeuroBridge filters with cosine waves, and this script with a Butterworth filter, so links will be close but not the same.', ...(events ? ['Expect Nilearn to call more regions responding. On real scans with made-up events, its usual noise setting (ar1) found a false region in a third of runs, or in most runs when events came in blocks. NeuroBridge found one in 3 to 7%.'] : []), 'The region signals are the averages NeuroBridge already took. To start from the scan itself, use nilearn.maskers.NiftiLabelsMasker.', ...(s.gsr ? ['The whole-brain average is the average over regions here.'] : []), ...(events ? ['How noisy each slow wave is gets worked out differently: autocorrelation here, cosine waves in NeuroBridge. Intervals and p values will differ a little.', ...(motion ? ['Your head movement file isn’t in here. Add its columns to the design with add_regs.'] : [])] : []), ...(placed ? [] : ['The places of the regions are only a guess, so the picture of the brain is too.'])];
   return `${top('nilearn', `${simulated ? 'Simulated fMRI' : 'fMRI'}: ${title}`, 'pip install nilearn matplotlib. The files beside this script', d)}
 import numpy as np
 import pandas as pd
@@ -148,7 +148,7 @@ from brian2 import *
 import numpy as np
 
 prefs.codegen.target = "numpy"      # slower, but needs no compiler. Take this out to use one
-defaultclock.dt = ${plan.groups.some((g) => g.model === 'hh') && plan.drives.some((x) => x.kind === 'noisy') ? Math.min(plan.dt, 0.01) : plan.dt}*ms
+defaultclock.dt = ${plan.groups.some((g) => g.model === 'hh') ? Math.min(plan.dt, plan.drives.some((x) => x.kind === 'noisy') ? 0.01 : 0.025) : plan.dt}*ms
 seed(${plan.seed})
 
 ${arrays.join('\n')}${arrays.length ? '\n' : ''}${out.join('\n')}

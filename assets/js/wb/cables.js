@@ -3,10 +3,10 @@
 // A module's inputs are on its left and its outputs on its right. Without a cable of its own, an input takes everything
 // from the recording. A card keeps where else its data comes from in `from`: { spikes: 'raster' } means "the neuron chosen
 // in the Spike raster", and 'off' means nothing is plugged in. A card passes on the one neuron, region, electrode or model it's about.
-import { INS, RECORDS, isPart } from './lab.js?v=28';
-import { BLANK, TAKES, portsFor } from './own.js?v=28';
-import { TABLES } from './learn.js?v=28';
-import { FILTERS, PORT, PORT_OF, accepts, isTool } from './choices.js?v=28';
+import { INS, RECORDS, isPart } from './lab.js?v=29';
+import { BLANK, TAKES, portsFor } from './own.js?v=29';
+import { TABLES } from './learn.js?v=29';
+import { FILTERS, PORT, PORT_OF, accepts, isTool } from './choices.js?v=29';
 
 export { PORT, accepts, isTool };
 // kind: what the cable carries. tone: its color. one: how to say what a module passes on.

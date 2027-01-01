@@ -176,6 +176,10 @@ class Session:
         self.neu = rec
 
     def _table(self, name, raw, tr, fs, table):
+        plain = readers.read_labels(raw)
+        if plain:
+            self.labels = plain
+            return True
         head, rows = readers.read_table(raw)
         low = [h.lower() for h in head]
         if "index" in low and "name" in low:

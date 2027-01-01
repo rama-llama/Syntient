@@ -1,10 +1,10 @@
 // Views of what happens after events: in the EEG (average response, scalp map, changes in rhythms) and in the scan
 // (which regions respond, and the shape of the response). Same form as panels.js: draw(g, w, h), with hover and click.
-import { rgb, theme } from './color.js?v=28';
-import { niceTicks } from '../plot.js?v=28';
-import { BAND, axes, clock, columns, form, cursor, ink, line, marker, num, pval, raster, scalp, text, timeBox, timeHit, timeTicks, esc } from './panels.js?v=28';
-import { condColor } from './neurons.js?v=28';
-import { result } from './choices.js?v=28';
+import { rgb, theme } from './color.js?v=29';
+import { niceTicks } from '../plot.js?v=29';
+import { BAND, axes, clock, columns, form, cursor, ink, line, marker, num, pval, raster, scalp, text, timeBox, timeHit, timeTicks, esc } from './panels.js?v=29';
+import { condColor } from './neurons.js?v=29';
+import { result } from './choices.js?v=29';
 
 let S;
 export function connect(state) { S = state; }
