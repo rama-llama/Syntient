@@ -6,10 +6,10 @@ The plan for items 1 to 12, agreed with the owner on 2026-12-31. It replaces all
 
 ## Where I am
 
-- **Branch:** none. All twelve items are on `main`, live
-- **Done:** setup, and items 1 to 12
+- **Branch:** `testing-real-data`, on the owner's computer only. The owner asked for nothing to be published while testing
+- **Done:** items 1 to 12 (live), and the testing round on real recordings (`docs/real-data-tests.md`)
 - **Half finished:** nothing
-- **Next step:** the owner's testing round, and the items under "Waiting for approval"
+- **Next step:** with the owner's yes, merge `testing-real-data` into `main` and check the live page
 - **Tests:** `python3 tests/all.py` runs every suite side by side (about 35 s)
 
 ## Checklist
@@ -84,7 +84,7 @@ Added as they are made, newest last.
 
 ## Waiting for approval
 
-- Installing MNE, Nilearn, Brian2 and NEURON (all from PyPI) on the owner's computer, to run the item 10 scripts for the first time. MNE and Nilearn are BSD, Brian2 is CECILL-2.1 and NEURON has its own license. They'd only be used for testing, never shipped. Until then the scripts say "not yet run".
+- Publishing the fixes from the testing round.
 
 ## The owner's message
 

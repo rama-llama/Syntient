@@ -245,7 +245,9 @@ result = s.analyze(lo=0.01, hi=0.1)
 
 ### Tested on
 
-These public recordings were opened to test the Workbench. They aren't part of this project or this site. All are CC BY 4.0, from the [DANDI Archive](https://dandiarchive.org).
+Real EEG, fMRI and neuron recordings, against MNE, Nilearn, SciPy, scikit-learn, Brian2 and NEURON, and with scrambled events: [what was tested, and how it went](docs/real-data-tests.md).
+
+These public recordings of neurons were opened earlier. They aren't part of this project or this site. All are CC BY 4.0, from the [DANDI Archive](https://dandiarchive.org).
 
 - Gao et al. (2022), *A cortico-cerebellar loop for motor planning*, [000007](https://doi.org/10.48324/dandi.000007/0.220126.1903)
 - Economo & Svoboda (2022), *Mouse anterior lateral motor cortex (ALM) in delay response task*, [000006](https://doi.org/10.48324/dandi.000006/0.220126.1855)

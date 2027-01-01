@@ -29,4 +29,8 @@ None of this is part of the site.
 | Playwright | Clicking through the page in tests | Apache 2.0 |
 | SciPy, scikit-learn, NetworkX | Checking the engine's answers | BSD 3-Clause |
 
+MNE-Python, mne-icalabel, Nilearn, ONNX Runtime, Selenium (BSD, MIT or Apache 2.0), Brian2 (CeCILL 2.1) and NEURON (its own license, listed on PyPI as "other") were installed from PyPI on 2026-12-31, only to test against. Every file's checksum was compared with PyPI's. Pillow 13.0.0, which they bring along, has a known fault in a function that isn't used here (CVE-2026-137940) and no newer version yet.
+
+Recordings used for testing are listed in `real-data-tests.md`. They're never shipped.
+
 `lld` comes from LLVM's own release page (github.com/llvm/llvm-project, `llvmorg-23.1.5`).

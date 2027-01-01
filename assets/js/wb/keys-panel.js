@@ -1,7 +1,7 @@
 // The panel where shortcuts are changed. keys.js has the rules.
-import { ICON, el } from './menus.js?v=28';
-import { KEYS, combo, label, refuse, warn } from './keys.js?v=28';
-import { hint, openPanel, section, syncPanel } from './panel.js?v=28';
+import { ICON, el } from './menus.js?v=29';
+import { KEYS, combo, label, refuse, warn } from './keys.js?v=29';
+import { hint, openPanel, section, syncPanel } from './panel.js?v=29';
 
 const nameOf = (id) => KEYS.find((k) => k.id === id).name;
 export function openKeys({ keys, from, gone, did }) {

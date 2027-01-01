@@ -1,11 +1,11 @@
 // Machine learning on the page: Features, Labels, Model, Results and Find groups. The rules are in learn.js, and the sums in
 // python/neurobridge/learn.py. Results and Find groups use the data their Features module does, with its filters and stretch of time.
-import { niceTicks } from '../plot.js?v=28';
-import { BAND, axes, clock, esc, ink, line, marker, num, pval, styled, text } from './panels.js?v=28';
-import { rgb } from './color.js?v=28';
-import { contrast } from './check.js?v=28';
-import { result } from './choices.js?v=28';
-import { MODELS, PICKS, TABLES, TABS, USUAL, learnerWords, usualTable } from './learn.js?v=28';
+import { niceTicks } from '../plot.js?v=29';
+import { BAND, axes, clock, esc, ink, line, marker, num, pval, styled, text } from './panels.js?v=29';
+import { rgb } from './color.js?v=29';
+import { contrast } from './check.js?v=29';
+import { result } from './choices.js?v=29';
+import { MODELS, PICKS, TABLES, TABS, USUAL, learnerWords, usualTable } from './learn.js?v=29';
 
 let S; export function connect(state) { S = state; }
 const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k); return n; }, pc = (v) => `${Math.round(v * 100)}%`, plural = (k, one) => `${k.toLocaleString('en')} ${one}${k === 1 ? '' : 's'}`, low = (t) => (/^(EEG|fMRI)/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
@@ -115,7 +115,7 @@ export function verdict(id, my, say, wait, warn) {
   if (id === 'feats') { const q = got(my, 'learn_table'); return q ? say('raw', `${q.x.shape[0]} trials by ${plural(q.x.shape[1], 'input')}: ${low(TABLES[whatOf(my)].t)}.`, `${TABLES[whatOf(my)].about} It uses ${num(q.win[0], 2)} to ${num(q.win[1], 2)} seconds after each trial starts. Nothing has been learned or tested yet. ${q.notes.join(' ')}`) : wait; }
   if (id === 'labels') { const k = chosenKinds(my); return say('set', k.length < 2 ? 'Choose at least two kinds.' : `Tells apart ${k.length > 4 ? `${k.length} kinds` : k.map((v) => `“${v}”`).join(', ')}.`, 'This says what the model has to tell apart. Trying many sets of kinds and keeping the best makes luck look real.'); }
   if (id === 'learner') { const m = { model: USUAL, ...my.own.learner }; return say('set', `${learnerWords(m)}.`, `${MODELS[m.model].about} No model is best everywhere. Choose one before you look at the results, not after.`); }
-  if (id === 'groups') { const q = got(my, 'learn_groups'); if (!q) return wait; return say(q.p < 0.05 ? 'yes' : 'none', q.p < 0.05 ? `They fall into about ${q.k} groups (p ${pval(q.p)}).` : `No groups stand out (p ${pval(q.p)}).`, `Any method will cut a cloud into groups if you ask it to, so this was compared with 200 made-up sets that have none: a smooth cloud of the same shape, and rows spread evenly, which is what slow drift looks like. It has to beat both. On made-up data with no groups it found some 0 to 1% of the time. It found three clear groups 98% of the time, and faint ones 24%.${q.p < 0.05 ? ' Groups can come from how the recording was made, and their number is only a guess.' : ` ${warn}`}`); }
+  if (id === 'groups') { const q = got(my, 'learn_groups'); if (!q) return wait; return say(q.p < 0.05 ? 'yes' : 'none', q.p < 0.05 ? q.k >= 6 ? `They aren’t one smooth cloud (p ${pval(q.p)}), but how many groups there are isn’t settled.` : `They fall into about ${q.k} groups (p ${pval(q.p)}).` : `No groups stand out (p ${pval(q.p)}).`, `Any method will cut a cloud into groups if you ask it to, so this was compared with 200 made-up sets that have none: a smooth cloud of the same shape, and rows spread evenly, which is what slow drift looks like. It has to beat both. On made-up data with no groups it found some 0 to 1% of the time. It found three clear groups 98% of the time, and faint ones 24%.${q.p < 0.05 ? `${q.k >= 6 ? ' Six is the most it looks for. Reaching it usually means the rows are spread out unevenly, not that there are six kinds: on one real recording it split one cell type into five.' : ''} Groups can come from how the recording was made, and their number is only a guess.` : ` ${warn}`}`); }
   const { score: q, luck: l } = answer(my), m = learner(my), n = count(my); if (!q) return wait; const many = n > 1 ? ` You’ve tried ${n} ways of doing this on this recording. The best of several looks better than it really is.` : '', how = `Balanced accuracy: how often it’s right for each kind, averaged, on trials it never learned from. Chance is ${pc(q.chance)}.`;
   if (m.model === 'guess') return say('raw', `Guessing gets ${pc(q.score)} right.`, `${MODELS.guess.about} ${how}`); if (!l) return wait; const base = `${pc(q.score)} right (95% interval ${pc(q.lo)} to ${pc(q.hi)}). Chance is ${pc(q.chance)}`;
   if (l.p === null) return say('rough', `${base}. Too few runs to test.`, `${how} Trials of one kind come in runs, and there are only ${q.units} of them, too few to tell from slow drift.${many}`);

@@ -74,7 +74,7 @@ Static site, no build step, ES modules.
 - The same view can be open many times. Find cards with `canvas.of('tuning')`, never by view name alone. Ids are `tuning`, `tuning-2`.
 - The canvas can be zoomed: turn pointer positions back into the drawing's own pixels (see `make` in `app.js`).
 - Layouts are saved in `neurobridge.canvas.v2`. The older `v1` is converted when needed and never deleted. Saved data is checked in `layout.js` and `choices.js`: add any new choice to `VALID` there.
-- Module, style and picture addresses end in `?v=28`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
+- Module, style and picture addresses end in `?v=29`. The number must be the same everywhere, or the browser loads a module twice and state splits. When anything in `assets/` changes, raise it in every `.html` and `.js` file at once so visitors don't get a mix of old and new.
 - A new Python file must be added to `FILES` in `engine-worker.js`. A new engine call must be added to `CALLS` in `python/neurobridge/__main__.py`.
 - After editing `wasm/*.c`, run `sh wasm/build.sh` with its name (needs clang and wasm-ld) and commit that `.wasm` file.
 - **Looks never change a result.** A card's look is in `set.style`. `P.styled` swaps `ink`, line widths and color maps while that card draws. An up-and-down axis must use `upright`, so a cut axis is always said, in the module, pictures and exports.
@@ -130,12 +130,12 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 - It is well behind `main`, which has a new look since. Expect conflicts in every page, the styles and `README.md`.
 
 **Not proven yet**
-- Six real recordings were opened, all from one archive. No published result has been reproduced yet, and no scientist has checked the answers. fMRI and EEG have still only seen simulated data.
+- Real EEG, fMRI and neurons were tested three ways (`docs/real-data-tests.md`, scripts in `tests/real/`, data in `test_data/`, which Git ignores). Few people in each, and no scientist has checked the answers.
 - "May be one neuron listed twice" was checked against probe depth in two files only. Two real neurons that fire together very tightly could be flagged.
-- Filters and machine learning have only been tried on simulated data. Trying many filters or stretches isn't corrected for, only warned about. An EEG file filtered before it was opened can still show a false rhythm at that filter's edge.
-- EEG cleanup has only seen made-up EEG, where problems mix in more simply than on a real head.
-- LFP has only been seen in made-up files. How far real spikes leak isn't known. Settings were tested one at a time, never two together.
-- Compare and the event views have only seen simulated data. With kinds in runs, Compare misses about half of clear EEG differences. Small EEG responses are often missed with 20 trials: one 0.8 times the noise was found a third of the time.
+- Trying many filters or stretches isn't corrected for, only warned about. An EEG file filtered before it was opened can still show a false rhythm at that filter's edge.
+- EEG cleanup agrees with ICLabel on most real parts, but can take a third or more of a rhythm from people who moved a lot.
+- How far real spikes leak into LFP isn't known. LFP in a separate file can't be opened. Settings were tested one at a time, never two together.
+- With kinds in runs, Compare misses about half of clear EEG differences. Small EEG responses are often missed with 20 trials: one 0.8 times the noise was found a third of the time.
 - Themes were checked with a standard model of red-green color blindness, not with colorblind people. Blue-yellow color blindness isn't checked.
 - Drift checks and the population path don't allow for trials that come in runs.
 - The sandbox has only been attacked in Chrome, and only by us. The free canvas and cables were tested in Chrome only, with made-up touches, not on a real phone, tablet, Safari or Firefox.
@@ -145,4 +145,4 @@ python3 tests/e2e/workbench_e2e.py       # playwright, Google Chrome, h5py. Uses
 
 ## What's next
 
-All twelve items in `docs/build-plan.md` are built. Next is the owner's testing round with real recordings, and a first run of the exported scripts in MNE, Nilearn, Brian2 and NEURON, which needs the owner's yes to install them. After that: finishing accounts and the final version on Firebase. Still undecided: whether the pages take the README's new name (Syntient), the support address, and a license for the code.
+All twelve items in `docs/build-plan.md` are built. The testing round on real recordings is done, on the local branch `testing-real-data`, which needs the owner's yes to publish. After that: finishing accounts and the final version on Firebase. Still undecided: whether the pages take the README's new name (Syntient), the support address, and a license for the code.
